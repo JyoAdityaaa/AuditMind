@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Upload Documents - AuditMind</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <link rel="stylesheet" href="/static/css/landing.css">
+  <link rel="stylesheet" href="/static/css/upload.css">
+</head>
+<body class="landing-page upload-page">
+
+  <!-- TOP NAVIGATION -->
+  <header class="main-header">
+        <div class="header-container">
+            <a href="/" class="logo-group" aria-label="AuditMind Homepage">
+                <!-- Hand-drawn brain + magnifying glass logo -->
+                <svg class="sketch-logo-icon" viewBox="0 0 40 40" width="40" height="40" fill="none" stroke="currentColor">
+                    <!-- Outer sketchy circle -->
+                    <path d="M 20,4 C 30,5 37,12 36,20 C 35,28 28,36 20,36 C 11,35 4,28 4,20 C 5,11 11,3 20,4 Z" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <!-- Brain left hemisphere -->
+                    <path d="M 20,10 C 14,11 11,15 11,20 C 11,24 14,27 20,27" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <!-- Brain right hemisphere -->
+                    <path d="M 20,10 C 26,11 29,15 29,20 C 29,24 26,27 20,27" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <!-- Magnifying glass handle -->
+                    <path d="M 23,23 L 32,32" stroke-width="3" stroke-linecap="round"/>
+                    <!-- Connection core -->
+                    <circle cx="20" cy="18" r="3" fill="#7FD1C4" stroke-width="1" />
+                </svg>
+                <span class="logo-text">AuditMind</span>
+            </a>
+            
+            <nav class="main-nav" aria-label="Primary Navigation">
+                <ul>
+                    <li><a href="/#how-it-works" class="nav-link">How It Works</a></li>
+                    <li><a href="/#features" class="nav-link">Features</a></li>
+                    <li><a href="/upload" class="nav-link">Upload Sandbox</a></li>
+                </ul>
+            </nav>
+
+            <div class="nav-actions">
+                <a href="/upload" class="btn btn-primary btn-pill">
+                    Try Dashboard
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="2" y1="8" x2="14" y2="8"></line>
+                        <polyline points="9 3 14 8 9 13"></polyline>
+                    </svg>
+                </a>
+            </div>
+        </div>
+    </header>
+
+  <!-- ILLUSTRATED BANNER -->
+  <header class="upload-banner">
+    <div class="banner-content">
+      <h1 class="banner-title">Upload Your Documents</h1>
+      <p class="banner-subtitle">Feed your financial ledgers and tax forms into the intelligence pipeline.</p>
+    </div>
+    <!-- Shortened SVG sketch banner -->
+    <div class="banner-illustration">
+      <svg viewBox="0 0 800 200" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M 0,200 Q 200,150 400,200 T 800,180 L 800,200 Z" class="sketch-fill-cream sketch-path" style="stroke:none"/>
+        <path d="M 0,200 Q 200,150 400,200 T 800,180" class="sketch-path"/>
+        <!-- Background folders/files -->
+        <g transform="translate(150, 120) scale(0.6)">
+          <path d="M 0,0 L 40,0 L 40,50 L 0,50 Z" class="sketch-path sketch-fill-teal"/>
+          <path d="M 30,0 L 30,10 L 40,10" class="sketch-path"/>
+          <path d="M 10,20 L 30,20 M 10,30 L 25,30" class="sketch-path"/>
+        </g>
+        <g transform="translate(600, 140) scale(0.8) rotate(-10)">
+          <path d="M 0,0 L 40,0 L 40,50 L 0,50 Z" class="sketch-path sketch-fill-cream"/>
+          <path d="M 30,0 L 30,10 L 40,10" class="sketch-path"/>
+          <circle cx="20" cy="30" r="8" class="sketch-path"/>
+          <line x1="15" y1="35" x2="10" y2="45" class="sketch-path"/>
+        </g>
+      </svg>
+    </div>
+  </header>
+
+  <!-- UPLOAD DASHBOARD -->
+  <main class="dashboard-container">
+    <div class="dashboard-card">
+      
+      <!-- Clear Documents Section -->
+      <div class="clear-section" id="clear-section">
+        <div class="clear-info">
+          <p class="clear-label">⚠️ Old documents still in database?</p>
+          <p class="clear-desc">Clear all previous documents before uploading a new one to avoid mixed results.</p>
+        </div>
+        <button class="btn-clear" id="btn-clear">Clear All Documents</button>
+      </div>
+
+      <!-- Drag & Drop Zone -->
+      <div class="upload-dropzone" id="upload-dropzone" role="button" tabindex="0" aria-label="Upload document area. Click or drag and drop files here.">
+        <div class="dropzone-icon">
+          <svg viewBox="0 0 24 24" width="48" height="48">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <h3 class="dropzone-title">Click or drag & drop files here</h3>
+        <p class="dropzone-desc">Supported formats: PDF, TXT (Max 50MB)</p>
+        <input type="file" id="file-input" multiple accept=".pdf,.txt" class="visually-hidden" aria-hidden="true">
+      </div>
+
+      <!-- File List -->
+      <div class="file-list-container" id="file-list-container" style="display: none;">
+        <h4 class="list-title">Selected Files</h4>
+        <ul class="file-list" id="file-list" aria-label="List of selected files">
+          <!-- Files will be injected here via JS -->
+        </ul>
+      </div>
+
+      <!-- Process Action -->
+      <div class="dashboard-actions">
+        <button class="btn-primary" id="btn-process" disabled>Process Documents</button>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- SCRIPTS -->
+  <script src="/static/js/upload.js"></script>
+</body>
+</html>

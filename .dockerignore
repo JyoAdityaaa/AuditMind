@@ -1,0 +1,37 @@
+# ============================================================
+# AuditMind — .dockerignore
+# Keeps the Docker image small and secure
+# ============================================================
+
+# Virtual environment (rebuilt inside container)
+venv/
+.venv/
+ENV/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Secrets (set via HF Space Settings, not baked into image)
+.env
+
+# Git metadata
+.git/
+.gitignore
+
+# Logs and temp files (created fresh at runtime)
+logs/
+temp/
+
+# Sample documents (not needed in production)
+sample_docs/
+
+# IDE files
+.vscode/
+.idea/
+.cursor/
+
+# OS files
+Thumbs.db
+.DS_Store

@@ -1,0 +1,149 @@
+# ============================================================
+# AuditMind — .gitignore
+# ============================================================
+
+# ------------------------------------------------------------
+# 🔐 SECRET / CONFIG — NEVER commit these
+# ------------------------------------------------------------
+.env
+*.pem
+*.key
+*.secret
+
+# ------------------------------------------------------------
+# 🐍 Python artifacts
+# ------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+eggs/
+wheels/
+*.whl
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+*.manifest
+*.spec
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+
+# ------------------------------------------------------------
+# 📋 Logs
+# ------------------------------------------------------------
+*.log
+logs/
+auditmind.log
+
+# ------------------------------------------------------------
+# 🤖 ML / Model cache (these are large, download on first run)
+# ------------------------------------------------------------
+.cache/
+models/
+*.bin
+*.safetensors
+sentence_transformers/
+
+# HuggingFace cache (usually in user home, but just in case)
+huggingface/
+
+# ------------------------------------------------------------
+# 📦 Database / Vector store local files
+# ------------------------------------------------------------
+*.db
+*.sqlite
+*.qdrant/
+qdrant_storage/
+
+# ------------------------------------------------------------
+# 🗒️ Backup files (IDE/editor auto-created)
+# ------------------------------------------------------------
+*.bak
+*.orig
+*.swp
+*.swo
+*~
+
+# ------------------------------------------------------------
+# 🖥️ OS generated files
+# ------------------------------------------------------------
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# Linux
+*~
+
+# ------------------------------------------------------------
+# 🛠️ IDE / Editor files
+# ------------------------------------------------------------
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.cursor/
+*.code-workspace
+
+# ------------------------------------------------------------
+# 📄 Scratch / Prototype files (not production code)
+# ------------------------------------------------------------
+scratch/
+ai_studio_code*.html
+
+# ------------------------------------------------------------
+# 📁 Sample documents (too large / not source code)
+# ------------------------------------------------------------
+sample_docs/
+*.pdf
+sample_audit_2025.txt
+Synthetic_Annual_Report_TestCorp.pdf
+
+# ------------------------------------------------------------
+# 🧪 Test outputs
+# ------------------------------------------------------------
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+nosetests.xml
+coverage.xml
+*.cover
+
+# ------------------------------------------------------------
+# 📦 Node (if frontend tooling is added later)
+# ------------------------------------------------------------
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

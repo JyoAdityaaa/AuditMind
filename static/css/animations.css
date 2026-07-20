@@ -1,0 +1,152 @@
+/* ============================================
+   AuditMind — Animation Keyframes
+   animations.css
+   ============================================ */
+
+/* === SCANNING LINE — Document analysis indicator === */
+@keyframes scan-line {
+  0%   { transform: translateY(0); opacity: 0; }
+  10%  { opacity: 0.6; }
+  90%  { opacity: 0.6; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+
+/* === STAGGERED REVEAL — Agent log steps === */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* === STATUS PULSE — Live agent dot === */
+@keyframes status-pulse {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 1; }
+}
+
+/* === CARD ENTRANCE — Response materializes === */
+@keyframes card-entrance {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* === FADE IN — Generic fade === */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* === FADE IN UP — Scroll reveal for landing sections === */
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* === SLIDE DOWN — Input transition === */
+@keyframes slide-to-bottom {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(100vh - 120px));
+  }
+}
+
+/* === SPINNER — Loading dots === */
+@keyframes dot-pulse {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+/* === DATA PULSE — Pipeline animation glow === */
+@keyframes data-pulse-travel {
+  0%   { offset-distance: 0%; opacity: 0; }
+  5%   { opacity: 1; }
+  95%  { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+
+/* === NODE GLOW — Pipeline node activation === */
+@keyframes node-activate {
+  from {
+    box-shadow: 0 0 0 0 hsla(234, 55%, 58%, 0);
+    border-color: var(--border-subtle);
+  }
+  to {
+    box-shadow: 0 0 16px 2px hsla(234, 55%, 58%, 0.3);
+    border-color: var(--accent-indigo);
+  }
+}
+
+/* === PROGRESS RING — Upload SVG === */
+@keyframes progress-ring-fill {
+  from { stroke-dashoffset: 251.2; }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* === SVG LINE DRAW — Blueprint lines === */
+@keyframes line-draw {
+  from { stroke-dashoffset: 1000; }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* === SUBTLE FLOAT — Ambient motion === */
+@keyframes subtle-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+/* === HERO DOT GRID DRIFT — Background animation === */
+@keyframes grid-drift {
+  0%   { transform: translate(0, 0); }
+  100% { transform: translate(20px, 20px); }
+}
+
+/* === TOAST — Notification slide in === */
+@keyframes toast-in {
+  from {
+    transform: translateX(100%) translateY(0);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes toast-out {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+/* === ACCESSIBILITY: Respect prefers-reduced-motion === */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
