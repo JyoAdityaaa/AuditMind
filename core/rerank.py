@@ -1,22 +1,86 @@
 import os
+import time
+import logging
+import threading
 from dotenv import load_dotenv
 from sentence_transformers import CrossEncoder
-from qdrant_client import QdrantClient
 # We import our hybrid search from our search.py script to get search candidates
 from core.search import hybrid_search
+
+logger = logging.getLogger("AuditMind")
 
 # 1. Load environment variables
 load_dotenv()
 
-print("Loading local reranker model (BAAI/bge-reranker-base)...")
-# This loads the cross-encoder reranker model. 
-# It runs on CPU and compares queries and documents directly.
-reranker = CrossEncoder(
-    "BAAI/bge-reranker-base", 
-    device="cpu"
-)
+_reranker_instance = None
+_reranker_lock = threading.Lock()
 
-def rerank_candidates(query, candidates, top_n=2):
+class ONNXCrossEncoder:
+    """
+    ONNX Runtime Int8 Quantized Cross-Encoder wrapper.
+    Exposes an identical .predict(pairs) interface matching SentenceTransformers CrossEncoder.
+    """
+    def __init__(self, model_dir: str):
+        import onnxruntime
+        from optimum.onnxruntime import ORTModelForSequenceClassification
+        from transformers import AutoTokenizer
+        print(f"Loading ONNX Int8 Quantized reranker from '{model_dir}' (intra_op_num_threads=2)...")
+        
+        session_options = onnxruntime.SessionOptions()
+        session_options.intra_op_num_threads = 4
+        session_options.inter_op_num_threads = 2
+        
+        self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
+        self.model = ORTModelForSequenceClassification.from_pretrained(
+            model_dir, 
+            file_name="model_quantized.onnx",
+            session_options=session_options
+        )
+
+    def predict(self, pairs):
+        if not pairs:
+            return []
+        inputs = self.tokenizer(
+            pairs, 
+            padding=True, 
+            truncation=True, 
+            max_length=512, 
+            return_tensors="pt"
+        )
+        outputs = self.model(**inputs)
+        logits = outputs.logits.squeeze(-1).detach().cpu().numpy()
+        return logits
+
+def get_reranker_model():
+    """
+    Thread-safe lazy loader for the reranker model.
+    Prefers ONNX Int8 quantized model if exported; falls back to PyTorch CrossEncoder.
+    """
+    global _reranker_instance
+    if _reranker_instance is None:
+        with _reranker_lock:
+            if _reranker_instance is None:
+                base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+                onnx_dir = os.path.join(base_dir, "models", "bge-reranker-base-onnx-int8")
+                
+                if os.path.exists(onnx_dir) and os.path.exists(os.path.join(onnx_dir, "model_quantized.onnx")):
+                    try:
+                        _reranker_instance = ONNXCrossEncoder(onnx_dir)
+                        print("ONNX Int8 Quantized CrossEncoder loaded successfully.")
+                    except Exception as e:
+                        print(f"Could not load ONNX model ({e}), falling back to PyTorch CrossEncoder...")
+                        _reranker_instance = CrossEncoder("BAAI/bge-reranker-base", max_length=512, device="cpu")
+                else:
+                    print("Loading local PyTorch reranker model (BAAI/bge-reranker-base)...")
+                    _reranker_instance = CrossEncoder("BAAI/bge-reranker-base", max_length=512, device="cpu")
+    return _reranker_instance
+
+def __getattr__(name):
+    if name == "reranker":
+        return get_reranker_model()
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
+
+def rerank_candidates(query, candidates, top_n=8):
     """
     Takes a query and a list of Qdrant point objects,
     pairs them, scores them with the Cross-Encoder, and returns the sorted top_n.
@@ -24,25 +88,61 @@ def rerank_candidates(query, candidates, top_n=2):
     if not candidates:
         return []
 
-    # 1. Prepare input pairs for the cross-encoder: [ [query, doc1], [query, doc2], ... ]
-    pairs = []
-    for point, _ in candidates:
-        chunk_text = point.payload["text"]
-        pairs.append([query, chunk_text])
+    # 1. Prepare input pairs. Split long chunks using a sliding window.
+    flat_pairs = []
+    pair_to_point_idx = []
+    
+    for idx, (point, _) in enumerate(candidates):
+        # Use embed_text for scoring if available — it contains the context prefix
+        # that was used during vector indexing, keeping reranker and retrieval aligned.
+        chunk_text = point.payload.get("embed_text") or point.payload["text"]
+        char_len = len(chunk_text)
+        if char_len > 1800:
+            # Overlapping windows of 1800 chars, ~200 char overlap
+            stride = 1600
+            for start in range(0, char_len, stride):
+                segment = chunk_text[start:start+1800]
+                flat_pairs.append([query, segment])
+                pair_to_point_idx.append(idx)
+                if start + 1800 >= char_len:
+                    break
+        else:
+            flat_pairs.append([query, chunk_text])
+            pair_to_point_idx.append(idx)
     
     # 2. Predict relevance scores (higher means more relevant)
-    print(f"Reranking {len(candidates)} candidates...")
-    scores = reranker.predict(pairs)
+    logger.info(f"Reranking {len(candidates)} candidates (expanded to {len(flat_pairs)} segments)...")
+    if os.getenv("DEBUG_RERANK"):
+        for i, (query_text, chunk_text) in enumerate(flat_pairs):
+            char_len = len(chunk_text)
+            est_tokens = char_len // 4
+            flag = "  *** TRUNCATION RISK (>500 est. tokens) ***" if est_tokens > 500 else ""
+            print(f"  [TOKEN DIAG] Segment {i+1} for Candidate {pair_to_point_idx[i]+1}: {char_len} chars, ~{est_tokens} tokens{flag}")
+            
+    model = get_reranker_model()
+    t_rerank_start = time.time()
+    with _reranker_lock:
+        scores = model.predict(flat_pairs)
+    t_rerank = time.time() - t_rerank_start
+    print(f"  [STAGE 4] Cross-Encoder Reranking ({len(candidates)} candidates, {len(flat_pairs)} segments): {t_rerank:.3f} s")
     
-    # 3. Combine point with its new cross-encoder score
+    # 3. Aggregate max score per point (MaxP)
+    max_scores = {}
+    for pair_idx, score in enumerate(scores):
+        pt_idx = pair_to_point_idx[pair_idx]
+        if pt_idx not in max_scores or score > max_scores[pt_idx]:
+            max_scores[pt_idx] = score
+
+    # Combine point with its new max cross-encoder score
     reranked_results = []
-    for idx, score in enumerate(scores):
-        point_obj = candidates[idx][0]
-        # Convert float32 score to regular python float for printing
-        reranked_results.append((point_obj, float(score)))
+    for pt_idx, score in max_scores.items():
+        if score >= -2.0:
+            point_obj = candidates[pt_idx][0]
+            # Convert float32 score to regular python float for printing
+            reranked_results.append((point_obj, float(score)))
         
     # 4. Sort by the reranker score in descending order
-    reranked_results.sort(key=lambda x: x[1], reverse=True)
+    reranked_results.sort(key=lambda x: (x[1], str(x[0].id)), reverse=True)
     
     return reranked_results[:top_n]
 

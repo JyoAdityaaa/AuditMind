@@ -44,7 +44,7 @@
             </nav>
 
             <div class="nav-actions">
-                <a href="/upload" class="btn btn-primary btn-pill">
+                <a href="/app" class="btn btn-primary btn-pill">
                     Try Dashboard
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
                         <line x1="2" y1="8" x2="14" y2="8"></line>
@@ -86,11 +86,22 @@
   <main class="dashboard-container">
     <div class="dashboard-card">
       
+      <!-- Indexed Workspace Documents Section -->
+      <div id="workspace-docs-section" style="margin-bottom: 24px; padding: 16px; border-radius: 12px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.08);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px;">
+          <h4 style="font-size: 14px; font-weight: 600; margin: 0; color: var(--text-primary);">Indexed Workspace Documents</h4>
+          <a href="/app" id="header-go-to-app" style="display:none; font-size:12px; font-weight:600; color:#4338CA; background:#EEF2FF; padding:5px 12px; border-radius:6px; text-decoration:none; border:1px solid #C7D2FE; transition: all 0.2s;">Open Chat Assistant →</a>
+        </div>
+        <div id="workspace-docs-list" style="display: flex; flex-direction: column; gap: 8px;">
+          <div style="font-size: 12px; color: #888;">Loading workspace documents...</div>
+        </div>
+      </div>
+
       <!-- Clear Documents Section -->
       <div class="clear-section" id="clear-section">
         <div class="clear-info">
-          <p class="clear-label">⚠️ Old documents still in database?</p>
-          <p class="clear-desc">Clear all previous documents before uploading a new one to avoid mixed results.</p>
+          <p class="clear-label">⚠️ Workspace Cleanup</p>
+          <p class="clear-desc">Remove individual documents above or reset all documents from the vector database.</p>
         </div>
         <button class="btn-clear" id="btn-clear">Clear All Documents</button>
       </div>
@@ -118,7 +129,9 @@
       </div>
 
       <!-- Process Action -->
-      <div class="dashboard-actions">
+      <div class="dashboard-actions" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <a href="/app" id="btn-go-app" class="btn-go-app" style="display:none; align-items:center; gap:8px; padding: 12px 20px; background: #4F46E5; color: #fff; font-family: var(--font-sans); font-size: 14px; font-weight: 600; border-radius: var(--radius-sm); text-decoration: none; transition: all 0.3s ease; box-shadow: 0 4px 12px rgba(79,70,229,0.25);">Open Chat Assistant →</a>
+        <div style="flex:1;"></div>
         <button class="btn-primary" id="btn-process" disabled>Process Documents</button>
       </div>
 

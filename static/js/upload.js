@@ -18,6 +18,76 @@
     setupDragAndDrop();
     setupProcessButton();
     setupClearButton();
+    loadWorkspaceDocs();
+  }
+
+  async function loadWorkspaceDocs() {
+    const container = document.getElementById('workspace-docs-list');
+    const headerGoApp = document.getElementById('header-go-to-app');
+    const btnGoApp = document.getElementById('btn-go-app');
+    if (!container) return;
+
+    try {
+      const response = await fetch('/workspace/documents');
+      if (!response.ok) return;
+
+      const docs = await response.json();
+      container.innerHTML = '';
+
+      if (docs.length === 0) {
+        container.innerHTML = `<div style="font-size:12px; color:#888;">No documents currently in workspace. Upload one below.</div>`;
+        if (headerGoApp) headerGoApp.style.display = 'none';
+        if (btnGoApp) btnGoApp.style.display = 'none';
+        return;
+      }
+
+      if (headerGoApp) headerGoApp.style.display = 'inline-block';
+      if (btnGoApp) btnGoApp.style.display = 'inline-flex';
+
+      docs.forEach(doc => {
+        const item = document.createElement('div');
+        item.style.cssText = 'padding: 12px 14px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between; gap: 12px;';
+
+        item.innerHTML = `
+          <div style="display:flex; align-items:center; gap:12px; flex:1; overflow:hidden;">
+            <div style="width:34px; height:34px; border-radius:6px; background:rgba(99,102,241,0.15); color:var(--landing-accent,#6366f1); display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:16px;">📄</div>
+            <div style="overflow:hidden;">
+              <div style="font-size:13px; font-weight:600; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${doc.doc_name}</div>
+              <div style="font-size:11px; color:#888;">${doc.entity_name} • ${doc.fiscal_year} • ${doc.chunk_count} Chunks (${doc.page_count} Pages)</div>
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+            <a href="/app" style="background:#EEF2FF; border:1px solid #C7D2FE; color:#4338CA; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap; transition:all 0.2s;">Ask Questions →</a>
+            <button class="btn-delete-workspace-doc" data-id="${doc.doc_id}" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">Delete</button>
+          </div>
+        `;
+        container.appendChild(item);
+
+        const delBtn = item.querySelector('.btn-delete-workspace-doc');
+        delBtn.addEventListener('click', async () => {
+          if (!confirm(`Delete '${doc.doc_name}' from vector store?`)) return;
+          delBtn.disabled = true;
+          delBtn.textContent = 'Deleting...';
+          try {
+            const res = await fetch(`/documents/${encodeURIComponent(doc.doc_id)}`, { method: 'DELETE' });
+            if (res.ok) {
+              loadWorkspaceDocs();
+            } else {
+              alert('Failed to delete document');
+              delBtn.disabled = false;
+              delBtn.textContent = 'Delete';
+            }
+          } catch (err) {
+            alert('Error: ' + err.message);
+            delBtn.disabled = false;
+            delBtn.textContent = 'Delete';
+          }
+        });
+      });
+
+    } catch (err) {
+      console.log('Error loading workspace docs:', err.message);
+    }
   }
 
   function setupClearButton() {
@@ -215,6 +285,8 @@
       
       renderFileList();
     }
+
+    loadWorkspaceDocs();
 
     // Check if all queued/processing are done (ignoring errors)
     if (selectedFiles.some(f => f.status === 'done') && !selectedFiles.some(f => f.status === 'queued' || f.status === 'processing')) {

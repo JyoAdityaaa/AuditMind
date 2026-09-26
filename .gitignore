@@ -6,9 +6,17 @@
 # 🔐 SECRET / CONFIG — NEVER commit these
 # ------------------------------------------------------------
 .env
+.env.*
+!.env.example
+*.env
 *.pem
 *.key
 *.secret
+*.pfx
+*.p12
+credentials*.json
+client_secret*.json
+service_account*.json
 
 # ------------------------------------------------------------
 # 🐍 Python artifacts
@@ -57,7 +65,11 @@ auditmind.log
 # 🤖 ML / Model cache (these are large, download on first run)
 # ------------------------------------------------------------
 .cache/
-models/
+models/*
+!models/bge-reranker-base-onnx-int8/
+models/bge-reranker-base-onnx-int8/*
+!models/bge-reranker-base-onnx-int8/*.onnx
+!models/bge-reranker-base-onnx-int8/*.json
 *.bin
 *.safetensors
 sentence_transformers/
@@ -120,6 +132,13 @@ $RECYCLE.BIN/
 # ------------------------------------------------------------
 scratch/
 ai_studio_code*.html
+temp/
+uploads/
+temp.py
+test_*.py
+diagnostic*.py
+*_backup.py
+*_old.py
 
 # ------------------------------------------------------------
 # 📁 Sample documents (too large / not source code)

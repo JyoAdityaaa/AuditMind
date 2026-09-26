@@ -4,48 +4,49 @@
    ============================================ */
 
 :root {
-  /* === SURFACE LAYERS === */
-  --bg-deep:        #FFFFFF;
-  --bg-base:        #FFFFFF;
-  --bg-elevated:    hsl(0, 0%, 100%);
-  --bg-glass:       hsla(0, 0%, 100%, 0.8);
+  /* === PALETTE 1: EXECUTIVE SLATE & INDIGO (STRIPE & LINEAR LIGHT STYLE) === */
+  --bg-deep:        #F8FAFC;  /* Soft porcelain slate background */
+  --bg-base:        #F8FAFC;
+  --bg-surface:     #FFFFFF;  /* Pure white cards */
+  --bg-elevated:    #FFFFFF;
+  --bg-glass:       rgba(255, 255, 255, 0.95);
 
   /* === TEXT HIERARCHY === */
-  --text-primary:   var(--landing-ink);
-  --text-secondary: hsl(215, 15%, 45%);
-  --text-muted:     hsl(215, 12%, 60%);
+  --text-primary:   #0F172A;  /* Deep Slate 900 — high-contrast crisp readability */
+  --text-secondary: #334155;  /* Slate 700 */
+  --text-muted:     #64748B;  /* Slate 500 */
 
-  /* === LANDING SPECIFIC (INK-SKETCH) === */
-  --landing-bg:     #F5F0E8;
-  --landing-ink:    #1A1A1A;
-  --landing-accent: #7FD1C4;
-  --landing-accent-soft: rgba(127, 209, 196, 0.2);
+  /* === LANDING & BRAND ACCENTS === */
+  --landing-bg:     #F1F5F9;  /* Crisp light slate sidebar */
+  --landing-ink:    #0F172A;
+  --landing-accent: #4F46E5;  /* Sharp Indigo 600 */
+  --landing-accent-soft: rgba(79, 70, 229, 0.08);
   --landing-font-serif: 'Playfair Display', Georgia, serif;
 
   /* === ACCENT COLORS === */
-  --accent-indigo:  var(--landing-accent);
-  --accent-violet:  hsl(258, 48%, 55%);
-  --accent-emerald: hsl(152, 55%, 45%);
-  --accent-amber:   hsl(38, 85%, 55%);
-  --accent-rose:    hsl(0, 65%, 55%);
+  --accent-indigo:  #4F46E5;  /* Indigo 600 */
+  --accent-violet:  #7C3AED;  /* Violet 600 */
+  --accent-emerald: #059669;  /* Emerald 600 */
+  --accent-amber:   #D97706;  /* Amber 600 */
+  --accent-rose:    #E11D48;  /* Rose 600 */
 
   /* === ACCENT TRANSLUCENT === */
-  --accent-indigo-soft: hsla(234, 55%, 58%, 0.15);
-  --accent-emerald-soft: hsla(152, 55%, 45%, 0.15);
-  --accent-amber-soft: hsla(38, 85%, 55%, 0.15);
-  --accent-rose-soft: hsla(0, 65%, 55%, 0.15);
+  --accent-indigo-soft: rgba(79, 70, 229, 0.1);
+  --accent-emerald-soft: rgba(5, 150, 105, 0.1);
+  --accent-amber-soft: rgba(217, 119, 6, 0.1);
+  --accent-rose-soft: rgba(225, 29, 72, 0.1);
 
   /* === BORDERS === */
-  --border-subtle:  hsla(220, 20%, 85%, 1);
-  --border-focus:   hsla(234, 55%, 58%, 0.5);
+  --border-subtle:  #E2E8F0;  /* Crisp Slate 200 border */
+  --border-focus:   #4F46E5;
 
   /* === SHADOWS === */
-  --shadow-card:    0 2px 8px hsla(222, 30%, 4%, 0.05);
-  --shadow-elevated: 0 4px 16px hsla(222, 30%, 4%, 0.08);
-  --shadow-glow-indigo: 0 0 20px hsla(234, 55%, 58%, 0.15);
+  --shadow-card:    0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-glow-indigo: 0 0 16px rgba(79, 70, 229, 0.2);
 
   /* === TYPOGRAPHY === */
-  --font-sans: 'Playfair Display', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
 
   --fs-xs:   11px;

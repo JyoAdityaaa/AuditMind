@@ -7,9 +7,12 @@ FROM python:3.13-slim
 # Set working directory inside the container
 WORKDIR /app
 
-# Install minimal system build tools (needed by some Python packages)
+# Install minimal system build tools and OCR binaries
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    ghostscript \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements first (Docker caches this layer if requirements don't change)
@@ -26,9 +29,5 @@ RUN mkdir -p data logs temp
 EXPOSE 7860
 
 # Start with 1 worker to keep RAM under control on free tier
-# Timeout set to 120s to allow time for Gemini API responses
-CMD ["gunicorn", "main:app", \
-     "-w", "1", \
-     "-k", "uvicorn.workers.UvicornWorker", \
-     "--bind", "0.0.0.0:7860", \
-     "--timeout", "120"]
+EXPOSE 7860
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7860"]

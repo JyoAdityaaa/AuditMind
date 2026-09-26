@@ -15,6 +15,12 @@ __pycache__/
 
 # Secrets (set via HF Space Settings, not baked into image)
 .env
+.env.*
+!.env.example
+*.key
+*.pem
+*.secret
+credentials*.json
 
 # Git metadata
 .git/
@@ -35,3 +41,16 @@ sample_docs/
 # OS files
 Thumbs.db
 .DS_Store
+
+# Scratch, test, log and backup files
+scratch/
+uploads/
+.pytest_cache/
+*.log
+temp.py
+test_*.py
+diagnostic*.py
+*.bak
+*_backup.py
+*_old.py
+

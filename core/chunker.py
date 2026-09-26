@@ -1,13 +1,136 @@
 import re
 import os
 import uuid
+import logging
 import collections
 from typing import List, Dict, Any
+
+import datetime
+
+logger = logging.getLogger("AuditMind")
+
+try:
+    import fitz
+except ImportError:
+    fitz = None
+
+try:
+    import pypdf
+except ImportError:
+    pypdf = None
 
 try:
     import pdfplumber
 except ImportError:
     pdfplumber = None
+
+def pdf_has_scanned_pages(file_path: str, min_chars_threshold: int = 30) -> bool:
+    """
+    Fast check to determine if a PDF contains any scanned or image-only pages.
+    Returns True if at least one page has less than `min_chars_threshold` characters.
+    """
+    if not file_path.lower().endswith(".pdf") or not os.path.exists(file_path):
+        return False
+    if fitz is None:
+        return False
+    try:
+        doc = fitz.open(file_path)
+        for page in doc:
+            text = page.get_text("text").strip()
+            if len(text) < min_chars_threshold:
+                doc.close()
+                return True
+        doc.close()
+        return False
+    except Exception as e:
+        logger.warning(f"PyMuPDF page inspection failed on {file_path}: {e}")
+        return False
+
+from core.page_classifier import classify_page
+from core.table_extractor import extract_tables, _bboxes_overlap
+
+def extract_document_metadata(file_path: str) -> Dict[str, Any]:
+    """
+    Extracts high-level document metadata (entity_name, fiscal_year, report_type, page_count)
+    from PDF/TXT file content and filename.
+    """
+    filename = os.path.basename(file_path)
+    base_name = os.path.splitext(filename)[0]
+    
+    page_count = 1
+    sample_text = ""
+    
+    if file_path.lower().endswith('.pdf'):
+        if fitz:
+            try:
+                with fitz.open(file_path) as pdf:
+                    page_count = len(pdf)
+                    pages_to_read = min(3, page_count)
+                    sample_text = "\n".join([pdf[i].get_text() or "" for i in range(pages_to_read)])
+            except Exception as e:
+                logger.debug(f"Metadata extraction failed (fitz): {e}")
+        if not sample_text and pypdf:
+            try:
+                reader = pypdf.PdfReader(file_path)
+                page_count = len(reader.pages)
+                pages_to_read = min(3, page_count)
+                sample_text = "\n".join([reader.pages[i].extract_text() or "" for i in range(pages_to_read)])
+            except Exception as e:
+                logger.debug(f"Metadata extraction failed (pypdf): {e}")
+    else:
+        try:
+            with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                sample_text = f.read(5000)
+        except Exception:
+            pass
+            
+    # 1. Entity Name Extraction
+    entity_name = None
+    # Regex pattern for legal entity names (e.g. Acme Corporation Limited)
+    entity_match = re.search(r'([A-Z][A-Za-z0-9\s\,\\\&\.]{2,40}\s+(?:Limited|Ltd|Corporation|Corp|Inc|Pvt\s+Ltd|LLP|Services))', sample_text)
+    if entity_match:
+        entity_name = entity_match.group(1).strip()
+    else:
+        entity_name = base_name.replace('_', ' ').replace('-', ' ').title()
+
+    # 2. Fiscal Year Extraction
+    fy_match = re.search(r'\b(FY\s*20\d\d(?:\s*[-–\xad]\s*\d\d|\s*[-–\xad]\s*20\d\d)?|20\d\d[-–\xad]\d\d|20\d\d[-–\xad]20\d\d)\b', sample_text + " " + base_name, re.IGNORECASE)
+    if fy_match:
+        fiscal_year = fy_match.group(1).strip()
+    else:
+        year_match = re.search(r'\b(20[12]\d)\b', sample_text + " " + base_name)
+        fiscal_year = f"FY {year_match.group(1)}" if year_match else "N/A"
+
+    # 3. Report Type Extraction
+    report_type = "Auditor's Report"
+    st_lower = (sample_text + " " + base_name).lower()
+    if "consolidated" in st_lower:
+        report_type = "Consolidated Report"
+    elif "standalone" in st_lower:
+        report_type = "Standalone Report"
+    elif "caro" in st_lower:
+        report_type = "CARO Report"
+    elif "annual report" in st_lower:
+        report_type = "Annual Report"
+    elif "internal audit" in st_lower:
+        report_type = "Internal Audit Report"
+    elif "tax audit" in st_lower:
+        report_type = "Tax Audit Report"
+    elif "compliance certificate" in st_lower:
+        report_type = "Compliance Certificate"
+    elif "management letter" in st_lower:
+        report_type = "Management Letter"
+
+    return {
+        "doc_id": base_name,
+        "doc_name": filename,
+        "entity_name": entity_name,
+        "fiscal_year": fiscal_year,
+        "report_type": report_type,
+        "page_count": page_count,
+        "upload_timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
+    }
+
 
 def table_to_markdown(table: List[List[Any]]) -> str:
     """
@@ -37,11 +160,392 @@ def table_to_markdown(table: List[List[Any]]) -> str:
         
     return "\n".join(md_rows)
 
-def group_chars_into_lines(chars: List[Dict[str, Any]], tolerance: float = 3.0) -> List[Dict[str, Any]]:
+# =============================================================================
+# STRATEGY 1 — ENUMERATED SECTION DETECTION & LABELED PROPOSITION SPLITTING
+# Fixes: adjacent paragraphs (Para 2 vs Para 3) getting conflated at LLM time
+#        because their chunk text had no explicit source-paragraph label.
+# =============================================================================
+
+def reconstruct_signature_block(text: str) -> str:
     """
-    Groups characters sharing roughly the same vertical 'top' coordinate into lines.
-    Reconstructs text with spacing and determines average font size and boldness.
+    Detects flattened horizontal signature blocks and pivots them into a markdown table.
     """
+    lines = text.split('\n')
+    
+    ca_count = sum(1 for line in lines if line.strip() == "Chartered Accountants")
+    sd_count = sum(1 for line in lines if line.strip() == "Sd/-")
+    
+    if ca_count < 2 or sd_count < 2 or ca_count != sd_count:
+        return text
+        
+    n = ca_count
+    firms, reg_nos, names, m_nos, udins = [], [], [], [], []
+    
+    first_ca_idx = -1
+    for i, l in enumerate(lines):
+        if l.strip() == "Chartered Accountants":
+            first_ca_idx = i
+            break
+            
+    if first_ca_idx != -1:
+        i = first_ca_idx - 1
+        collected_firms = []
+        while i >= 0 and len(collected_firms) < n:
+            l = lines[i].strip()
+            if l:
+                collected_firms.append(l)
+            i -= 1
+        firms = collected_firms[::-1]
+        
+    for i, l in enumerate(lines):
+        l = l.strip()
+        if not l: continue
+        
+        if l.startswith("Firm Regn"):
+            reg_nos.append(l)
+        elif l == "Sd/-":
+            name_idx = i + 1
+            while name_idx < len(lines) and not lines[name_idx].strip():
+                name_idx += 1
+            if name_idx < len(lines):
+                names.append(lines[name_idx].strip())
+        elif l.startswith("M. No.") or l.startswith("M.No.") or l.startswith("Membership No"):
+            m_nos.append(l)
+        elif l.startswith("UDIN"):
+            udins.append(l)
+            
+    firms = (firms + [""] * n)[:n]
+    reg_nos = (reg_nos + [""] * n)[:n]
+    names = (names + [""] * n)[:n]
+    m_nos = (m_nos + [""] * n)[:n]
+    udins = (udins + [""] * n)[:n]
+    
+    md_lines = []
+    md_lines.append("| Firm Name | Firm Registration | Partner Name | Membership No. | UDIN |")
+    md_lines.append("|---|---|---|---|---|")
+    for i in range(n):
+        r_firm = firms[i].replace("|", "")
+        r_reg = reg_nos[i].replace("|", "")
+        r_name = names[i].replace("|", "")
+        r_mno = m_nos[i].replace("|", "")
+        r_udin = udins[i].replace("|", "")
+        md_lines.append(f"| {r_firm} | {r_reg} | {r_name} | {r_mno} | {r_udin} |")
+        
+    table_str = "\n".join(md_lines)
+    
+    last_udin_idx = -1
+    for i in range(len(lines)-1, -1, -1):
+        if lines[i].strip().startswith("UDIN"):
+            last_udin_idx = i
+            break
+            
+    if last_udin_idx == -1:
+        for i in range(len(lines)-1, -1, -1):
+            if lines[i].strip().startswith("M. No."):
+                last_udin_idx = i
+                break
+                
+    actual_prefix_end = first_ca_idx
+    collected = 0
+    while actual_prefix_end > 0 and collected < n:
+        actual_prefix_end -= 1
+        if lines[actual_prefix_end].strip():
+            collected += 1
+            
+    prefix_text = "\n".join(lines[:actual_prefix_end]).strip()
+    
+    suffix_text = ""
+    if last_udin_idx != -1 and last_udin_idx + 1 < len(lines):
+        suffix_text = "\n".join(lines[last_udin_idx+1:]).strip()
+        
+    new_text = []
+    if prefix_text:
+        new_text.append(prefix_text)
+    new_text.append("\n" + table_str + "\n")
+    if suffix_text:
+        new_text.append(suffix_text)
+        
+    return "\n".join(new_text)
+
+def detect_enumerated_block(text: str) -> bool:
+    """
+    Returns True if a prose block contains adjacent numbered/lettered sub-clauses
+    that risk being conflated during retrieval (e.g. 'Para 2' and 'Para 3').
+    Only applied to sections with at least 2 distinct enumeration markers.
+    """
+    patterns = [
+        r'\bPara\s+\d+',           # Para 1, Para 2, Para 3
+        r'^\s*\d+\.\s+[A-Z]',      # 1. Statement...
+        r'^\s*\([a-z]\)\s+',       # (a), (b), (c)
+        r'^\s*\(i+v?\)\s+',        # (i), (ii), (iii), (iv)
+    ]
+    matches = sum(1 for p in patterns if re.search(p, text, re.IGNORECASE | re.MULTILINE))
+    return matches >= 2
+
+
+def split_labeled_propositions(
+    text: str, section_label: str, max_chars: int, overlap_chars: int
+) -> List[str]:
+    """
+    Splits prose with enumerated/numbered sub-clauses into labeled proposition chunks.
+    Each chunk is prefixed with its sub-clause label DIRECTLY IN THE TEXT so the label
+    survives into vector embeddings and into whatever text the LLM ultimately reads.
+
+    REPLACES: plain split_text_recursively for enumerated sections only.
+    Applied only when detect_enumerated_block() returns True.
+    """
+    # Split on enumeration boundaries
+    split_pattern = r'(?=\bPara\s+\d+|^\s*\d+\.\s+[A-Z]|\([a-z]\)\s+|\(i+v?\s*\))'
+    parts = re.split(split_pattern, text, flags=re.IGNORECASE | re.MULTILINE)
+
+    labeled_chunks = []
+    for part in parts:
+        part = part.strip()
+        if not part:
+            continue
+        # Extract the enumeration label from the start of this part
+        label_match = re.match(
+            r'^(Para\s+\d+|\d+\.\s*|\([a-z]\)|\(i+v?\s*\))',
+            part, re.IGNORECASE
+        )
+        if label_match:
+            label = label_match.group(0).strip().rstrip('.')
+            prefixed = f"{section_label} — {label}: {part}"
+        else:
+            prefixed = f"{section_label}: {part}" if len(part) > 30 else part
+
+        sub = split_text_recursively(prefixed, max_chars, overlap_chars)
+        labeled_chunks.extend(sub)
+
+    if not labeled_chunks:
+        return split_text_recursively(f"{section_label}: {text}", max_chars, overlap_chars)
+    return labeled_chunks
+
+
+# =============================================================================
+# STRATEGY 2 — TABLE ROW SERIALIZATION
+# Fixes: structured tables (CARO 2020, financial coverage) never retrieved because
+#        raw markdown pipe rows produce near-zero-variance embeddings.
+# =============================================================================
+
+def serialize_table_rows(headers: List[str], rows: List[List[Any]], table_title: str) -> List[str]:
+    """
+    Converts table data into natural-language sentences for high-quality embeddings.
+    Dynamically built from column headers + cell values — not hardcoded per table.
+    Handles both normal (entities as rows) and pivoted (entities as columns) tables.
+    """
+    if not headers or not rows:
+        return []
+    
+    num_cols = len(headers)
+    num_rows = len(rows)
+    
+    # Detection for pivoted table
+    is_pivoted = False
+    if num_rows < 15 and num_cols >= 2:
+        proper_noun_count = 0
+        for h in headers:
+            h_str = str(h).strip()
+            if any(k in h_str for k in ["& Co", "LLP", "Limited", "Pvt", "Associates"]):
+                proper_noun_count += 1
+            elif h_str.istitle() and len(h_str.split()) > 1:
+                proper_noun_count += 1
+        if proper_noun_count >= 2:
+            is_pivoted = True
+
+    sentences = []
+    
+    if is_pivoted:
+        # Check if the first column is a label column or an entity column
+        h0 = str(headers[0]).strip()
+        is_first_col_label = not (
+            any(k in h0 for k in ["& Co", "LLP", "Limited", "Pvt", "Associates"]) or 
+            (h0.istitle() and len(h0.split()) > 1)
+        )
+        
+        start_col = 1 if is_first_col_label else 0
+        
+        # Generate one sentence per entity column
+        for col_idx in range(start_col, num_cols):
+            entity = str(headers[col_idx]).strip()
+            if not entity:
+                continue
+                
+            pairs = []
+            for row in rows:
+                padded = (list(row) + [''] * num_cols)[:num_cols]
+                padded = [str(c or '').strip().replace('\n', ' ') for c in padded]
+                
+                val = padded[col_idx]
+                if not val:
+                    continue
+                    
+                if is_first_col_label:
+                    row_label = padded[0]
+                    if row_label:
+                        pairs.append(f"{row_label}: {val}")
+                    else:
+                        pairs.append(val)
+                else:
+                    pairs.append(val)
+                
+            sentence = f"{table_title}: {entity}"
+            if pairs:
+                sentence += " — " + ", ".join(pairs)
+            sentence += "."
+            sentences.append(sentence)
+            
+    else:
+        # Original logic: One sentence per row
+        def is_serial_or_date(s: str) -> bool:
+            sc = s.strip()
+            if not sc: return True
+            if re.match(r'^[\d\.,]+$', sc): return True
+            if re.match(r'^\d{1,2}[-/]\d{1,2}[-/]\d{2,4}$', sc): return True
+            if re.match(r'^\d{4}[-/]\d{1,2}[-/]\d{1,2}$', sc): return True
+            if re.match(r'^\d{4}-\d{2}$', sc): return True
+            return False
+            
+        for row in rows:
+            padded = (list(row) + [''] * num_cols)[:num_cols]
+            padded = [str(c or '').strip().replace('\n', ' ') for c in padded]
+            
+            subject = next((c for c in padded if c and not is_serial_or_date(c)), 'Entry')
+            
+            pairs = []
+            for h, v in zip(headers[1:], padded[1:]):
+                h_str = str(h).strip()
+                v_str = v.strip()
+                if not h_str or not v_str:
+                    continue
+                pairs.append(f"{h_str}: {v_str}")
+                
+            sentence = f"{table_title}: {subject}"
+            if pairs:
+                sentence += " — " + ", ".join(pairs)
+            sentence += "."
+            sentences.append(sentence)
+            
+    return sentences
+
+
+def table_to_row_chunks(
+    table: List[List[Any]],
+    page_num: int,
+    filename: str,
+    section: str,
+    table_bbox: List[float],
+    table_idx: int,
+    max_chars: int = 1200,
+    overlap_chars: int = 200,
+    preceding_context: str = ""
+) -> List[Dict[str, Any]]:
+    """
+    Converts a detected table into:
+    1. Individual NL-serialized row chunks  (source_type='table_row')  — one per data row.
+       These embed with high semantic quality for entity/clause-specific queries.
+    2. One full markdown summary chunk      (source_type='table_markdown') — for broad queries.
+
+    preceding_context: The prose sentence(s) immediately before this table on the page.
+    Prepended to embed_text so the embedding captures the table's meaning/topic,
+    not just its raw cell values (critical for low-vocabulary tables like lists of company names).
+
+    REPLACES: split_markdown_table approach which produced low-quality embeddings.
+    Metadata fields source_type and table_title are preserved for traceability.
+    """
+    if not table or not table[0]:
+        return []
+
+    result = []
+    headers = [str(cell or '').strip().replace('\n', ' ') for cell in table[0]]
+    table_title = (
+        section
+        if section and section not in ('Introduction/Header', 'Document Body')
+        else 'Table'
+    )
+
+    table_group_id = str(uuid.uuid4())
+    
+    # --- Full markdown chunk (broad / summary queries) ---
+    current_table_rows = [table[0]]
+    md_chunks = []
+    
+    for row in table[1:]:
+        test_table = current_table_rows + [row]
+        test_md = table_to_markdown(test_table)
+        if len(test_md) > max_chars and len(current_table_rows) > 1:
+            md_chunks.append(table_to_markdown(current_table_rows))
+            current_table_rows = [table[0], row]
+        else:
+            current_table_rows.append(row)
+            
+    if len(current_table_rows) > 1:
+        md_chunks.append(table_to_markdown(current_table_rows))
+        
+    # Build context prefix — trim to ~300 chars to avoid swamping the table content
+    context_prefix = ""
+    if preceding_context and preceding_context.strip():
+        ctx = preceding_context.strip()[:300]
+        context_prefix = f"{ctx}\n\n"
+
+    for i, md_full in enumerate(md_chunks):
+        if not md_full: continue
+        part_label = f" (Part {i+1})" if len(md_chunks) > 1 else " (full)"
+        result.append({
+            'chunk_id': str(uuid.uuid4()),
+            'group_id': table_group_id,
+            'text': f"[Document: {filename} | Section: {section} | Page: {page_num} | Table {table_idx+1}{part_label}]\n\n{md_full}",
+            'embed_text': f"{context_prefix}{table_title}\n\n{md_full}",
+            'source_file': filename,
+            'section': section,
+            'page': page_num,
+            'bbox': table_bbox,
+            'source_type': 'table_markdown',
+            'table_title': table_title,
+        })
+
+    # --- One NL sentence per data row/column (entity/clause-specific queries) ---
+    nl_sentences = serialize_table_rows(headers, table[1:], table_title)
+    
+    for idx, nl in enumerate(nl_sentences):
+        if not nl:
+            continue
+            
+        # If the serialized string exceeds max_chars, split it safely
+        nl_parts = split_text_recursively(nl, max_chars, overlap_chars)
+        
+        for part_idx, part_text in enumerate(nl_parts):
+            part_label = f" Part {part_idx+1}" if len(nl_parts) > 1 else ""
+            result.append({
+                'chunk_id': str(uuid.uuid4()),
+                'group_id': table_group_id,
+                'text': f"[Document: {filename} | Section: {section} | Page: {page_num} | Table {table_idx+1} Item {idx+1}{part_label}]\n\n{part_text}",
+                'embed_text': f"{context_prefix}{part_text}",
+                'source_file': filename,
+                'section': section,
+                'page': page_num,
+                'bbox': table_bbox,
+                'source_type': 'table_row',
+                'table_title': table_title,
+            })
+            
+    return result
+
+
+def merge_bboxes(bboxes: List[Any]) -> List[float]:
+    """
+    Merges a list of line bboxes [x0, top, x1, bottom] into a single bounding box [min_x0, min_top, max_x1, max_bottom].
+    """
+    valid_bboxes = [b for b in bboxes if b and isinstance(b, (list, tuple)) and len(b) == 4]
+    if not valid_bboxes:
+        return []
+    min_x0 = min(b[0] for b in valid_bboxes)
+    min_top = min(b[1] for b in valid_bboxes)
+    max_x1 = max(b[2] for b in valid_bboxes)
+    max_bottom = max(b[3] for b in valid_bboxes)
+    return [round(float(min_x0), 2), round(float(min_top), 2), round(float(max_x1), 2), round(float(max_bottom), 2)]
+
+def _group_chars_into_lines_single(chars: List[Dict[str, Any]], tolerance: float = 3.0, column: str = "") -> List[Dict[str, Any]]:
     if not chars:
         return []
         
@@ -89,25 +593,240 @@ def group_chars_into_lines(chars: List[Dict[str, Any]], tolerance: float = 3.0) 
                 is_bold = True
                 break
                 
-        line_data.append({
+        line_dict = {
             'text': line_text.strip(),
             'size': avg_size,
             'is_bold': is_bold,
             'top': line[0]['top'],
             'bbox': [min(c['x0'] for c in line), min(c['top'] for c in line), max(c['x1'] for c in line), max(c['bottom'] for c in line)]
-        })
+        }
+        if column:
+            line_dict['column'] = column
+        line_data.append(line_dict)
         
     return line_data
 
+def group_chars_into_lines(chars: List[Dict[str, Any]], tolerance: float = 3.0, page_num: int = None) -> List[Dict[str, Any]]:
+    """
+    Groups characters sharing roughly the same vertical 'top' coordinate into lines.
+    Reconstructs text with spacing and determines average font size and boldness.
+    Detects borderless 2-column layouts via central vertical gutters to prevent text splicing.
+    """
+    if not chars:
+        return []
+        
+    # Attempt to detect a central vertical gutter for 2-column borderless layouts
+    min_x = min(c['x0'] for c in chars)
+    max_x = max(c['x1'] for c in chars)
+    content_width = max_x - min_x
+    
+    # Look for a gutter in the middle 40% of the page content
+    center_min = min_x + (content_width * 0.3)
+    center_max = min_x + (content_width * 0.7)
+    
+    # 1. First, group characters into rough physical lines
+    chars_sorted = sorted(chars, key=lambda c: c['top'])
+    temp_lines = []
+    current_line = []
+    current_top = None
+    for c in chars_sorted:
+        if current_top is None:
+            current_top = c['top']
+            current_line.append(c)
+        elif abs(c['top'] - current_top) <= 3.0:
+            current_line.append(c)
+        else:
+            temp_lines.append(current_line)
+            current_line = [c]
+            current_top = c['top']
+    if current_line: temp_lines.append(current_line)
+
+    # 2. Find the largest gap in the center region for each line
+    valid_gaps = []
+    for line in temp_lines:
+        line.sort(key=lambda c: c['x0'])
+        intervals = []
+        for c in line:
+            if not intervals:
+                intervals.append([c['x0'], c['x1']])
+            else:
+                if c['x0'] <= intervals[-1][1] + 5.0: # 5pt space tolerance
+                    intervals[-1][1] = max(intervals[-1][1], c['x1'])
+                else:
+                    intervals.append([c['x0'], c['x1']])
+        
+        largest_line_gap = 0
+        l_gap_start, l_gap_end = 0, 0
+        for i in range(len(intervals) - 1):
+            gap_start = intervals[i][1]
+            gap_end = intervals[i+1][0]
+            gap_size = gap_end - gap_start
+            if gap_start >= center_min and gap_end <= center_max:
+                if gap_size > largest_line_gap and gap_size >= 15.0:
+                    largest_line_gap = gap_size
+                    l_gap_start = gap_start
+                    l_gap_end = gap_end
+        if largest_line_gap > 0:
+            valid_gaps.append((l_gap_start, l_gap_end))
+
+    # 3. Take the median of the gaps to get the consistent column block boundary
+    gutter_start = 0
+    gutter_end = 0
+    largest_gap = 0
+    if valid_gaps:
+        valid_gaps.sort(key=lambda x: x[0])
+        gutter_start = valid_gaps[len(valid_gaps) // 2][0]
+        valid_gaps.sort(key=lambda x: x[1])
+        gutter_end = valid_gaps[len(valid_gaps) // 2][1]
+        largest_gap = gutter_end - gutter_start
+                
+    if largest_gap >= 15.0:
+        if page_num is not None:
+            logger.debug(f"[Gutter Fallback] Page {page_num}: Detected borderless 2-column layout. Gutter at x=[{gutter_start:.1f}, {gutter_end:.1f}]")
+            
+        gutter_mid = (gutter_start + gutter_end) / 2
+        
+        # Build left_chars using word-snapping to find left column Y-gaps safely
+        left_chars = []
+        for line in temp_lines:
+            line.sort(key=lambda c: c['x0'])
+            words = []
+            current_word = []
+            for c in line:
+                if not current_word:
+                    current_word.append(c)
+                elif c['x0'] - current_word[-1]['x1'] < 5.0:
+                    current_word.append(c)
+                else:
+                    words.append(current_word)
+                    current_word = [c]
+            if current_word: words.append(current_word)
+            for word in words:
+                word_mid = (word[0]['x0'] + word[-1]['x1']) / 2
+                if word_mid < gutter_mid:
+                    left_chars.extend(word)
+                    
+        left_lines = _group_chars_into_lines_single(left_chars, tolerance)
+        
+        y_gaps = []
+        max_bottom = left_lines[0]['bbox'][3] if left_lines else 0
+        for i in range(1, len(left_lines)):
+            curr_top = left_lines[i]['bbox'][1]
+            y_gaps.append(curr_top - max_bottom)
+            max_bottom = max(max_bottom, left_lines[i]['bbox'][3])
+            
+        y_gaps.sort()
+        median_y_gap = y_gaps[len(y_gaps)//2] if y_gaps else 3.5
+        
+        row_boundaries_y = []
+        max_bottom = left_lines[0]['bbox'][3] if left_lines else 0
+        for i in range(1, len(left_lines)):
+            curr_top = left_lines[i]['bbox'][1]
+            y_gap = curr_top - max_bottom
+            # A new row starts if gap > 1.5*median_y_gap AND the text is bold
+            if y_gap > 1.5 * median_y_gap and left_lines[i].get('is_bold'):
+                row_boundaries_y.append(curr_top - 1.0) # Split slightly above the new row
+            max_bottom = max(max_bottom, left_lines[i]['bbox'][3])
+            
+        # Assign ALL original chars to rows based on these boundaries
+        rows_chars = [ [] for _ in range(len(row_boundaries_y) + 1) ]
+        for c in chars:
+            char_mid_y = (c['top'] + c['bottom']) / 2
+            placed = False
+            for i, boundary_y in enumerate(row_boundaries_y):
+                if char_mid_y < boundary_y:
+                    rows_chars[i].append(c)
+                    placed = True
+                    break
+            if not placed:
+                rows_chars[-1].append(c)
+                
+        # Process each row independently, keeping left/right paired per row
+        final_lines = []
+        for row_idx, r_chars in enumerate(rows_chars):
+            if not r_chars: continue
+            
+            # Re-group this row's chars into temp lines to build words properly
+            r_chars.sort(key=lambda c: c['top'])
+            r_temp = []
+            curr_r_line = []
+            curr_r_top = None
+            for c in r_chars:
+                if curr_r_top is None:
+                    curr_r_top = c['top']
+                    curr_r_line.append(c)
+                elif abs(c['top'] - curr_r_top) <= 3.0:
+                    curr_r_line.append(c)
+                else:
+                    r_temp.append(curr_r_line)
+                    curr_r_line = [c]
+                    curr_r_top = c['top']
+            if curr_r_line: r_temp.append(curr_r_line)
+            
+            r_left_chars = []
+            r_right_chars = []
+            
+            for line in r_temp:
+                line.sort(key=lambda c: c['x0'])
+                words = []
+                curr_word = []
+                for c in line:
+                    if not curr_word:
+                        curr_word.append(c)
+                    elif c['x0'] - curr_word[-1]['x1'] < 5.0:
+                        curr_word.append(c)
+                    else:
+                        words.append(curr_word)
+                        curr_word = [c]
+                if curr_word: words.append(curr_word)
+                for word in words:
+                    word_mid = (word[0]['x0'] + word[-1]['x1']) / 2
+                    if word_mid < gutter_mid:
+                        r_left_chars.extend(word)
+                    else:
+                        r_right_chars.extend(word)
+            
+            left_lines = _group_chars_into_lines_single(r_left_chars, tolerance, column=f"Row {row_idx+1} - Left")
+            right_lines = _group_chars_into_lines_single(r_right_chars, tolerance, column=f"Row {row_idx+1} - Right")
+            
+            final_lines.extend(left_lines)
+            final_lines.extend(right_lines)
+            
+        return final_lines
+    else:
+        return _group_chars_into_lines_single(chars, tolerance)
+
 def split_text_recursively(text: str, max_chars: int, overlap_chars: int) -> List[str]:
     """
-    Splits long section texts recursively at sentence or word boundaries if they exceed max_chars.
+    Splits long section texts recursively at sentence, newline, or word boundaries if they exceed max_chars.
     """
     if len(text) <= max_chars:
         return [text]
         
-    # Split by sentence endings
+    # Split by sentence endings first
     sentences = re.split(r'(?<=[.!?])\s+', text)
+    
+    # Fallback to newline splitting if text lacks sentence punctuation
+    if len(sentences) <= 1:
+        sentences = [line.strip() for line in text.split('\n') if line.strip()]
+        
+    # Fallback to word splitting if still a single block
+    if len(sentences) <= 1:
+        words = text.split(' ')
+        chunks = []
+        current = ""
+        for word in words:
+            if not current:
+                current = word
+            elif len(current) + len(word) + 1 <= max_chars:
+                current += " " + word
+            else:
+                chunks.append(current)
+                current = current[-overlap_chars:] + " " + word if len(current) > overlap_chars else word
+        if current:
+            chunks.append(current)
+        return chunks
+        
     chunks = []
     current = ""
     
@@ -126,180 +845,345 @@ def split_text_recursively(text: str, max_chars: int, overlap_chars: int) -> Lis
         
     return chunks
 
-def split_markdown_table(md_table: str, max_chars: int) -> List[str]:
-    """
-    Splits a markdown table by complete rows if it exceeds max_chars,
-    ensuring the header (first two lines) is included in every chunk.
-    """
-    if len(md_table) <= max_chars:
-        return [md_table]
-        
-    lines = md_table.strip().split('\n')
-    # If the table doesn't even have data rows, just return it
-    if len(lines) <= 2:
-        return [md_table]
-        
-    header = lines[0] + "\n" + lines[1]
-    
-    chunks = []
-    current_chunk = header
-    
-    for row in lines[2:]:
-        # If adding the row exceeds max_chars (and we already have some data rows)
-        if len(current_chunk) + len(row) + 1 > max_chars and current_chunk != header:
-            chunks.append(current_chunk)
-            current_chunk = header + "\n" + row
-        else:
-            current_chunk += "\n" + row
-            
-    if current_chunk != header:
-        chunks.append(current_chunk)
-        
-    return chunks
+import difflib
 
-def chunk_pdf(file_path: str, max_chars: int = 1200, overlap_chars: int = 150) -> List[Dict[str, Any]]:
-    """
-    Parses a PDF using layout-aware styling heuristics and table-to-markdown extraction.
-    """
-    if not pdfplumber:
-        # Fallback to plain text reading if pdfplumber is not available
-        return chunk_plaintext(file_path, max_chars, overlap_chars)
+def _is_numeric_cell(cell: Any) -> bool:
+    text = str(cell or "").strip()
+    if not text:
+        return False
+    cleaned = re.sub(r'^[^\d\(]+', '', text)
+    cleaned = re.sub(r'[^\d\)]+$', '', cleaned)
+    cleaned = cleaned.replace(',', '').strip('()')
+    if not cleaned:
+        return False
+    try:
+        float(cleaned)
+        return True
+    except ValueError:
+        return False
+
+def _extract_headers(cells: List[List[Any]]) -> List[List[Any]]:
+    if not cells:
+        return []
+    headers = []
+    for row in cells:
+        has_numeric = any(_is_numeric_cell(c) for c in row)
+        if has_numeric and len(headers) > 0:
+            break
+        headers.append(row)
+        if has_numeric:
+            break
+    if len(headers) == len(cells):
+        return [cells[0]]
+    return headers
+
+def _is_empty_col(cells: List[List[Any]], col_idx: int) -> bool:
+    for row in cells:
+        if col_idx < len(row) and str(row[col_idx] or "").strip():
+            return False
+    return True
+
+def _get_empty_cols(cells: List[List[Any]]) -> set:
+    if not cells:
+        return set()
+    num_cols = max(len(row) for row in cells)
+    empty = set()
+    for i in range(num_cols):
+        if _is_empty_col(cells, i):
+            empty.add(i)
+    return empty
+
+def _columns_compatible(col_count1: int, empty_cols1: set, col_count2: int, empty_cols2: set) -> bool:
+    if col_count1 == col_count2:
+        return True
+    if col_count1 == col_count2 + 1 and empty_cols1:
+        return True
+    if col_count2 == col_count1 + 1 and empty_cols2:
+        return True
+    return False
+
+def _fuzzy_match_rows(row1: List[Any], row2: List[Any]) -> bool:
+    s1 = " | ".join(str(c or "").strip().lower() for c in row1)
+    s2 = " | ".join(str(c or "").strip().lower() for c in row2)
+    if not s1 or not s2:
+        return False
+    return difflib.SequenceMatcher(None, s1, s2).ratio() > 0.85
+
+def _get_repeating_headers_footers(pdf: "fitz.Document", margin_top: float = 0.20, margin_bottom: float = 0.80, threshold_pct: float = 0.40) -> set:
+    total_pages = len(pdf)
+    if total_pages == 0:
+        return set()
         
+    occurrence_threshold = max(2, int(total_pages * threshold_pct))
+    from collections import defaultdict
+    margin_text_pages = defaultdict(set)
+    
+    for page_idx in range(total_pages):
+        page = pdf[page_idx]
+        height = page.rect.height
+        if height == 0: continue
+        
+        blocks = page.get_text("blocks")
+        for b in blocks:
+            if b[6] != 0: continue
+            text = b[4].strip()
+            if not text or len(text) < 3: continue
+            
+            y0, y1 = b[1], b[3]
+            in_margin = (y1 < height * margin_top) or (y0 > height * margin_bottom)
+            if in_margin:
+                margin_text_pages[text].add(page_idx)
+                
+    repeating = set()
+    for text, pages in margin_text_pages.items():
+        if len(pages) >= occurrence_threshold:
+            repeating.add(text)
+    return repeating
+
+def chunk_pdf(file_path: str, max_chars: int = 1200, overlap_chars: int = 200) -> List[Dict[str, Any]]:
+    """
+    Parses a PDF using PyMuPDF (fitz) text block extraction.
+    Replaces the legacy pdfplumber layout engine with robust, C++ based parsing.
+    """
     filename = os.path.basename(file_path)
     chunks = []
     
-    with pdfplumber.open(file_path) as pdf:
-        current_section = "Introduction/Header"
-        section_start_page = 1
-        section_accumulator = []
-        section_bboxes = []
+    if not fitz:
+        logger.warning(f"PyMuPDF (fitz) is not available. Cannot parse PDF {filename}.")
+        return []
         
-        for page_idx, page in enumerate(pdf.pages):
-            page_num = page_idx + 1
+    try:
+        pdf = fitz.open(file_path)
+        plumber_pdf = pdfplumber.open(file_path) if pdfplumber else None
+        
+        repeating_margin_blocks = _get_repeating_headers_footers(pdf)
+        
+        try:
+            current_section = "Document Body"
+            table_idx = 0
             
-            # 1. Extract and format tables
-            table_bboxes = []
-            markdown_tables = []
+            # --- Added state tracking for multi-page tables ---
+            last_table_headers = None
+            last_table_bottom_y = None
+            last_table_page_num = None
+            last_table_col_count = None
+            last_table_empty_cols = set()
+            last_page_text_below_table = False
             
-            try:
-                tables = page.find_tables()
-                for t in tables:
-                    table_bboxes.append(t.bbox)
-                    extracted = t.extract()
-                    if extracted:
-                        md = table_to_markdown(extracted)
-                        if md:
-                            markdown_tables.append(md)
-            except Exception as e:
-                # Defensive logging, don't crash
-                print(f"Table extraction failed on page {page_num}: {e}")
+            for page_idx in range(len(pdf)):
+                page = pdf[page_idx]
+                page_num = page_idx + 1
+                plumber_page = plumber_pdf.pages[page_idx] if plumber_pdf and page_idx < len(plumber_pdf.pages) else None
                 
-            # 2. Extract non-table characters to analyze styling
-            def is_inside_any_table(c):
-                x0, top, x1, bottom = c['x0'], c['top'], c['x1'], c['bottom']
-                for bbox in table_bboxes:
-                    bx0, btop, bx1, bbottom = bbox
-                    if x0 >= bx0 - 2 and x1 <= bx1 + 2 and top >= btop - 2 and bottom <= bbottom + 2:
-                        return True
-                return False
+                # 1. Classify Page
+                profile = classify_page(page, plumber_page, page_num)
                 
-            non_table_chars = [c for c in page.chars if not is_inside_any_table(c)]
-            
-            # Calculate dynamic baseline font size for page
-            sizes = [c['size'] for c in non_table_chars if 'size' in c]
-            avg_font_size = sum(sizes) / len(sizes) if sizes else 10.0
-            
-            # Reconstruct lines
-            lines = group_chars_into_lines(non_table_chars)
-            
-            # 3. Process lines to identify headers & build sections
-            for line in lines:
-                text = line['text']
-                if not text:
-                    continue
+                # Route chunk parameters based on profile
+                page_max_chars = max_chars
+                page_overlap_chars = overlap_chars
+                if profile.column_count == 2:
+                    page_max_chars = min(max_chars, 800)
+                    page_overlap_chars = min(overlap_chars, 100)
+                if profile.avg_font_size > 14.0:
+                    page_max_chars = min(page_max_chars, 600)
                     
-                # Header heuristics:
-                # - Matches numbered/labeled header patterns
-                # - Or font size is significantly larger than average page font
-                # - Or it is bold, short, and starts with capital letter
-                is_header_pattern = bool(re.match(r'^(Section\s+\d+|[0-9]+(\.[0-9]+)*\s+[A-Za-z])', text, re.IGNORECASE))
-                is_header_size = (line['size'] > avg_font_size + 1.5) and (len(text) < 80)
-                is_header_bold = line['is_bold'] and (len(text) < 80) and text[0].isupper()
+                # Extract blocks before tables so we can use them for continuation detection
+                # Filter out dynamic repeating headers/footers here to protect continuation checks and body text
+                raw_blocks = page.get_text("blocks")
+                blocks = []
+                page_height = page.rect.height
+                for b in raw_blocks:
+                    if b[6] != 0: continue
+                    text = b[4].strip()
+                    if not text: continue
+                    
+                    bbox = [b[0], b[1], b[2], b[3]]
+                    in_margin = (bbox[3] < page_height * 0.20) or (bbox[1] > page_height * 0.80)
+                    if in_margin and text in repeating_margin_blocks:
+                        continue
+                    blocks.append(b)
+                    
+                blocks.sort(key=lambda b: (b[1], b[0]))
                 
-                if is_header_pattern or is_header_size or is_header_bold:
-                    # Flush previous section before starting a new one
-                    if section_accumulator:
-                        section_text = "\n".join(section_accumulator)
-                        # Split recursively if too large
-                        sub_chunks = split_text_recursively(section_text, max_chars, overlap_chars)
-                        for chunk in sub_chunks:
-                            chunks.append({
-                                'chunk_id': str(uuid.uuid4()),
-                                'text': f"[Document: {filename} | Section: {current_section} | Page: {section_start_page}]\n\n{chunk}",
-                                'embed_text': chunk,
-                                'source_file': filename,
-                                'section': current_section,
-                                'page': section_start_page,
-                                'bbox': section_bboxes.copy()
-                            })
-                        section_accumulator = []
-                        section_bboxes = []
+                # 2. Extract Tables
+                extracted_tables = []
+                if profile.table_density > 0.1 or profile.has_table_candidate:
+                    extracted_tables = extract_tables(page, plumber_page, page_num, profile.has_table_candidate)
+                    for i, ext_table in enumerate(extracted_tables):
+                        curr_col_count = ext_table.col_count
+                        curr_empty_cols = _get_empty_cols(ext_table.cells)
                         
-                    current_section = text
-                    section_start_page = page_num
-                    section_bboxes.append(line.get('bbox'))
-                else:
-                    section_accumulator.append(text)
-                    section_bboxes.append(line.get('bbox'))
+                        is_continuation = False
+                        
+                        if i == 0 and last_table_headers is not None:
+                            cond1 = (page_num == last_table_page_num + 1)
+                            cond2 = _columns_compatible(last_table_col_count, last_table_empty_cols, curr_col_count, curr_empty_cols)
+                            cond3 = not last_page_text_below_table
+                            
+                            header_margin_y = page.rect.height * 0.08
+                            cond4 = True
+                            for b in blocks:
+                                bbox = [b[0], b[1], b[2], b[3]]
+                                if bbox[3] < ext_table.bbox[1] and bbox[1] > header_margin_y:
+                                    cond4 = False
+                                    break
+                                    
+                            if cond1 and cond2 and cond3 and cond4:
+                                is_continuation = True
+
+                        # Collect the prose text block immediately preceding this table
+                        # (within 80pt above) to use as embedding context for the table.
+                        table_preceding_context = ""
+                        table_top_y = ext_table.bbox[1]
+                        for b in blocks:
+                            b_bottom = b[3]
+                            if b_bottom <= table_top_y and b_bottom >= table_top_y - 80:
+                                candidate = b[4].strip()
+                                if len(candidate) > 20:  # skip tiny labels
+                                    table_preceding_context = candidate
+                                
+                        if is_continuation:
+                            if len(ext_table.cells) > 0 and _fuzzy_match_rows(ext_table.cells[0], last_table_headers[0]):
+                                strip_count = min(len(last_table_headers), len(ext_table.cells))
+                                ext_table.cells = ext_table.cells[strip_count:]
+                                
+                            ext_table.cells = last_table_headers + ext_table.cells
+                            table_chunks = table_to_row_chunks(
+                                table=ext_table.cells,
+                                page_num=page_num,
+                                filename=filename,
+                                section=current_section,
+                                table_bbox=ext_table.bbox,
+                                table_idx=table_idx - 1,
+                                max_chars=page_max_chars,
+                                overlap_chars=page_overlap_chars,
+                                preceding_context=table_preceding_context
+                            )
+                            chunks.extend(table_chunks)
+                            last_table_bottom_y = ext_table.bbox[3]
+                            last_table_page_num = page_num
+                        else:
+                            table_chunks = table_to_row_chunks(
+                                table=ext_table.cells,
+                                page_num=page_num,
+                                filename=filename,
+                                section=current_section,
+                                table_bbox=ext_table.bbox,
+                                table_idx=table_idx,
+                                max_chars=page_max_chars,
+                                overlap_chars=page_overlap_chars,
+                                preceding_context=table_preceding_context
+                            )
+                            chunks.extend(table_chunks)
+                            table_idx += 1
+                            
+                            last_table_headers = _extract_headers(ext_table.cells)
+                            last_table_bottom_y = ext_table.bbox[3]
+                            last_table_page_num = page_num
+                            last_table_col_count = curr_col_count
+                            last_table_empty_cols = curr_empty_cols
+                            
+                # 2.5 End of page gap check for next page continuation
+                footer_margin_y = page.rect.height * 0.92
+                last_page_text_below_table = False
+                if last_table_page_num == page_num:
+                    for b in blocks:
+                        bbox = [b[0], b[1], b[2], b[3]]
+                        if bbox[1] > last_table_bottom_y and bbox[3] < footer_margin_y:
+                            last_page_text_below_table = True
+                            break
+                
+                section_accumulator = []
+                section_bboxes = []
+                
+                for b in blocks:
+                    bbox = [b[0], b[1], b[2], b[3]]
                     
-            # 4. Process tables independently for the current page/section
-            for i, md_table in enumerate(markdown_tables):
-                # Flush the prose accumulator FIRST before processing the table
+                    # Prevent double-chunking of tables
+                    is_table_content = False
+                    for ext_table in extracted_tables:
+                        if _bboxes_overlap(bbox, ext_table.bbox, threshold=0.5):
+                            is_table_content = True
+                            break
+                    if is_table_content:
+                        continue
+                        
+                    text = b[4].strip()
+                    if not text:
+                        continue
+                        
+                    lines = text.split('\n')
+                    is_header = False
+                    
+                    if len(lines) == 1 and len(text) < 80:
+                        if re.match(r'^(Section\s+\d+|[0-9]+(\.[0-9]+)*\s+[A-Za-z]|Clause\s+\d+|Note\s+\d+)', text, re.IGNORECASE):
+                            is_header = True
+                            
+                    if is_header:
+                        if section_accumulator:
+                            section_text = "\n\n".join(section_accumulator)
+                            merged_bbox = merge_bboxes(section_bboxes) if section_bboxes else []
+                            
+                            if detect_enumerated_block(section_text):
+                                sub_chunks = split_labeled_propositions(
+                                    section_text, current_section, page_max_chars, page_overlap_chars
+                                )
+                            else:
+                                section_text = reconstruct_signature_block(section_text)
+                                sub_chunks = split_text_recursively(section_text, page_max_chars, page_overlap_chars)
+                                
+                            group_id = str(uuid.uuid4())
+                            for chunk in sub_chunks:
+                                chunks.append({
+                                    'chunk_id': str(uuid.uuid4()),
+                                    'group_id': group_id,
+                                    'text': f"[Document: {filename} | Section: {current_section} | Page: {page_num}]\n\n{chunk}",
+                                    'embed_text': chunk,
+                                    'source_file': filename,
+                                    'section': current_section,
+                                    'page': page_num,
+                                    'bbox': merged_bbox
+                                })
+                            section_accumulator = []
+                            section_bboxes = []
+                            
+                        current_section = text
+                        
+                    else:
+                        section_accumulator.append(text)
+                        section_bboxes.append(bbox)
+                        
                 if section_accumulator:
-                    section_text = "\n".join(section_accumulator)
-                    sub_chunks = split_text_recursively(section_text, max_chars, overlap_chars)
+                    section_text = "\n\n".join(section_accumulator)
+                    merged_bbox = merge_bboxes(section_bboxes) if section_bboxes else []
+                    
+                    if detect_enumerated_block(section_text):
+                        sub_chunks = split_labeled_propositions(
+                            section_text, current_section, page_max_chars, page_overlap_chars
+                        )
+                    else:
+                        section_text = reconstruct_signature_block(section_text)
+                        sub_chunks = split_text_recursively(section_text, page_max_chars, page_overlap_chars)
+                        
+                    group_id = str(uuid.uuid4())
                     for chunk in sub_chunks:
                         chunks.append({
                             'chunk_id': str(uuid.uuid4()),
-                            'text': f"[Document: {filename} | Section: {current_section} | Page: {section_start_page}]\n\n{chunk}",
+                            'group_id': group_id,
+                            'text': f"[Document: {filename} | Section: {current_section} | Page: {page_num}]\n\n{chunk}",
                             'embed_text': chunk,
                             'source_file': filename,
                             'section': current_section,
-                            'page': section_start_page,
-                            'bbox': section_bboxes.copy()
+                            'page': page_num,
+                            'bbox': merged_bbox
                         })
-                    section_accumulator = []
-                    section_bboxes = []
-                    
-                # Now split and append the table in isolation
-                table_chunks = split_markdown_table(md_table, max_chars)
-                table_bbox = [table_bboxes[i]] if i < len(table_bboxes) else []
-                for chunk in table_chunks:
-                    chunks.append({
-                        'chunk_id': str(uuid.uuid4()),
-                        'text': f"[Document: {filename} | Section: {current_section} | Page: {section_start_page}]\n\n{chunk}",
-                        'embed_text': chunk,
-                        'source_file': filename,
-                        'section': current_section,
-                        'page': section_start_page,
-                        'bbox': table_bbox
-                    })
-                
-        # Flush final accumulated section text
-        if section_accumulator:
-            section_text = "\n".join(section_accumulator)
-            sub_chunks = split_text_recursively(section_text, max_chars, overlap_chars)
-            for chunk in sub_chunks:
-                chunks.append({
-                    'chunk_id': str(uuid.uuid4()),
-                    'text': f"[Document: {filename} | Section: {current_section} | Page: {section_start_page}]\n\n{chunk}",
-                    'embed_text': chunk,
-                    'source_file': filename,
-                    'section': current_section,
-                    'page': section_start_page,
-                    'bbox': section_bboxes.copy()
-                })
-                
+        finally:
+            if plumber_pdf:
+                plumber_pdf.close()
+            pdf.close()
+    except Exception as e:
+        logger.warning(f"PDF parsing failed on {filename}: {e}")
+        
     return chunks
 
 def chunk_plaintext(file_path: str, max_chars: int = 1200, overlap_chars: int = 150) -> List[Dict[str, Any]]:
@@ -308,9 +1192,16 @@ def chunk_plaintext(file_path: str, max_chars: int = 1200, overlap_chars: int = 
     """
     filename = os.path.basename(file_path)
     chunks = []
-    
-    with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
-        content = f.read()
+
+    try:
+        with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+            content = f.read()
+    except FileNotFoundError:
+        logger.warning(f"chunk_plaintext: file not found — {file_path}")
+        return []
+    except Exception as e:
+        logger.warning(f"chunk_plaintext: failed to open {file_path}: {e}")
+        return []
         
     paragraphs = [p.strip() for p in re.split(r'\n\s*\n', content) if p.strip()]
     
@@ -319,25 +1210,27 @@ def chunk_plaintext(file_path: str, max_chars: int = 1200, overlap_chars: int = 
     section_accumulator = []
     
     for idx, para in enumerate(paragraphs):
-        # Plain text header heuristics: check if single-line paragraph matches numbered sections
         lines = para.split('\n')
         is_header = False
         if len(lines) == 1 and len(para) < 100:
-            if re.match(r'^(Section\s+\d+|[0-9]+(\.[0-9]+)*\s+[A-Za-z])', para, re.IGNORECASE):
+            if re.match(r'^(Section\s+\d+|[0-9]+(\.[0-9]+)*\s+[A-Za-z]|Clause\s+\d+|Note\s+\d+)', para, re.IGNORECASE):
                 is_header = True
                 
         if is_header:
             if section_accumulator:
                 section_text = "\n\n".join(section_accumulator)
                 sub_chunks = split_text_recursively(section_text, max_chars, overlap_chars)
+                group_id = str(uuid.uuid4())
                 for chunk in sub_chunks:
                     chunks.append({
                         'chunk_id': str(uuid.uuid4()),
+                        'group_id': group_id,
                         'text': f"[Document: {filename} | Section: {current_section} | Block: {section_start_block}]\n\n{chunk}",
                         'embed_text': chunk,
                         'source_file': filename,
                         'section': current_section,
-                        'page': section_start_block
+                        'page': section_start_block,
+                        'bbox': []
                     })
                 section_accumulator = []
             current_section = para
@@ -348,23 +1241,126 @@ def chunk_plaintext(file_path: str, max_chars: int = 1200, overlap_chars: int = 
     if section_accumulator:
         section_text = "\n\n".join(section_accumulator)
         sub_chunks = split_text_recursively(section_text, max_chars, overlap_chars)
+        group_id = str(uuid.uuid4())
         for chunk in sub_chunks:
             chunks.append({
                 'chunk_id': str(uuid.uuid4()),
+                'group_id': group_id,
                 'text': f"[Document: {filename} | Section: {current_section} | Block: {section_start_block}]\n\n{chunk}",
                 'embed_text': chunk,
                 'source_file': filename,
                 'section': current_section,
-                'page': section_start_block
+                'page': section_start_block,
+                'bbox': []
             })
             
     return chunks
 
-def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 150) -> List[Dict[str, Any]]:
+def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 200) -> List[Dict[str, Any]]:
     """
     Routing chunker that automatically picks PDF layout chunking or plaintext chunking based on extension.
+    Attaches document-level metadata (doc_id, doc_name, entity_name, fiscal_year, report_type, page_count, upload_timestamp)
+    to every chunk dictionary.
     """
+    meta = extract_document_metadata(file_path)
+    
     if file_path.lower().endswith('.pdf'):
-        return chunk_pdf(file_path, max_chars, overlap_chars)
+        if pdf_has_scanned_pages(file_path):
+            raise ValueError("This document contains scanned/image pages that cannot be processed yet — OCR support is planned for a future phase.")
+        raw_chunks = chunk_pdf(file_path, max_chars, overlap_chars)
     else:
-        return chunk_plaintext(file_path, max_chars, overlap_chars)
+        raw_chunks = chunk_plaintext(file_path, max_chars, overlap_chars)
+        
+    for chunk in raw_chunks:
+        chunk['doc_id'] = meta['doc_id']
+        chunk['doc_name'] = meta['doc_name']
+        chunk['entity_name'] = meta['entity_name']
+        chunk['fiscal_year'] = meta['fiscal_year']
+        chunk['report_type'] = meta['report_type']
+        chunk['page_count'] = meta['page_count']
+        chunk['upload_timestamp'] = meta['upload_timestamp']
+        
+    return raw_chunks
+
+
+
+# =============================================================================
+# STRATEGY 3 — POST-INGESTION CHUNK QUALITY VALIDATION
+# Call validate_chunk_quality(chunks) after chunk_document() to verify that:
+#   (a) table_row chunks exist with entity/clause content (CARO table check)
+#   (b) enumerated prose chunks carry their paragraph labels (Para 2 vs Para 3 check)
+# Run standalone: python -m core.chunker <path_to_pdf>
+# =============================================================================
+
+def validate_chunk_quality(chunks: List[Dict[str, Any]]) -> None:
+    """
+    Post-ingestion diagnostic. Keyword-matches chunks against two known failure
+    queries and prints top-5 results per query with source_type, page, and text preview.
+    """
+    test_queries = [
+        {
+            'name': 'CARO 2020 Table Coverage',
+            'keywords': ['caro', 'clause', 'qualification', 'adverse', 'joint venture', 'subsidiary'],
+            'want_type': 'table_row',
+        },
+        {
+            'name': 'Para 2 vs Para 3 Label Distinction',
+            'keywords': ['para 2', 'para 3', 'other statutory auditors', 'unaudited',
+                         'management certified', 'not audited'],
+            'want_type': None,
+        },
+    ]
+
+    sep = '=' * 70
+    print(f'\n{sep}')
+    print('CHUNK QUALITY VALIDATION REPORT')
+    print(sep)
+
+    by_type: Dict[str, int] = {}
+    for c in chunks:
+        t = c.get('source_type', 'prose')
+        by_type[t] = by_type.get(t, 0) + 1
+
+    print(f'\nTotal chunks: {len(chunks)}')
+    for t, count in sorted(by_type.items()):
+        print(f'  {t:20s}: {count}')
+
+    for q in test_queries:
+        print(f"\n--- Query: '{q['name']}' ---")
+        kws = [k.lower() for k in q['keywords']]
+
+        scored = []
+        for chunk in chunks:
+            text = (chunk.get('embed_text') or chunk.get('text') or '').lower()
+            score = sum(1 for kw in kws if kw in text)
+            if score > 0:
+                scored.append((chunk, score))
+        scored.sort(key=lambda x: x[1], reverse=True)
+        top5 = scored[:5]
+
+        if not top5:
+            print('  FAIL — No matching chunks found.')
+            continue
+
+        want = q.get('want_type')
+        has_target = any(c.get('source_type') == want for c, _ in top5) if want else True
+        status = 'PASS' if has_target else 'WARN — target source_type not in top 5'
+        print(f'  {status} | {len(scored)} total matches | top 5:')
+        for rank, (chunk, score) in enumerate(top5, 1):
+            src = chunk.get('source_type', 'prose')
+            page = chunk.get('page', '?')
+            section = (chunk.get('section') or '')[:55]
+            preview = (chunk.get('embed_text') or '')[:160].replace('\n', ' ')
+            print(f'  [{rank}] kw={score} | type={src} | page={page}')
+            print(f'       section : {section}')
+            print(f'       preview : {preview}...')
+    print(f'\n{sep}\n')
+
+
+if __name__ == '__main__':
+    import sys
+    path = sys.argv[1] if len(sys.argv) > 1 else 'sample_docs/test.pdf'
+    print(f'Chunking: {path}')
+    result = chunk_document(path)
+    print(f'Generated {len(result)} chunks.')
+    validate_chunk_quality(result)

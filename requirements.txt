@@ -9,6 +9,8 @@
 #   the deployed application. Install separately if running eval.
 # ============================================================
 
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 # --- Web Framework & Server ---
 fastapi==0.121.1
 uvicorn==0.38.0
@@ -25,6 +27,7 @@ python-dotenv==1.0.1
 
 # --- LLM & Agent Orchestration ---
 google-genai==1.64.0
+groq==1.7.0
 langchain==1.2.10
 langchain-core==1.4.9
 langchain-huggingface==1.2.2
@@ -33,18 +36,24 @@ langgraph==1.0.9
 langgraph-checkpoint==4.0.0
 
 # --- Embedding & Reranking (local, CPU) ---
+torch==2.13.0
 sentence-transformers==5.4.1
 huggingface-hub==0.35.0
 tokenizers==0.22.0
 transformers==4.56.1
 safetensors==0.6.2
+onnxruntime==1.27.0
+optimum[onnxruntime]==2.1.0
+onnx==1.22.0
 
 # --- Vector Store ---
 qdrant-client==1.18.0
 
 # --- Document Parsing ---
 pypdf==6.14.2
+PyMuPDF==1.27.2.3
 pdfplumber==0.11.0
+tiktoken==0.13.0
 
 # --- MCP Protocol ---
 mcp==1.21.0
@@ -56,3 +65,4 @@ requests==2.34.2
 # --- Utilities ---
 numpy==2.2.6
 tqdm==4.67.1
+

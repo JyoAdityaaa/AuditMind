@@ -1,118 +1,364 @@
 import os
+import re
+import time
+import logging
+from typing import List, Dict, Any, Optional
 from dotenv import load_dotenv
 from qdrant_client import QdrantClient
 from qdrant_client.http import models
 from langchain_huggingface import HuggingFaceEmbeddings
 
+logger = logging.getLogger("AuditMind")
 # 1. Load environment and initialize clients
 load_dotenv()
 qdrant_url = os.getenv("QDRANT_URL")
 qdrant_api_key = os.getenv("QDRANT_API_KEY")
 collection_name = "audit_documents"
 
+import time as _time
 client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
 
-print("Loading local embedding model...")
-embeddings = HuggingFaceEmbeddings(
-    model_name="BAAI/bge-small-en-v1.5",
-    model_kwargs={'device': 'cpu'},
-    encode_kwargs={'normalize_embeddings': True}
+# ---------------------------------------------------------------------------
+# Qdrant call wrapper with exponential-backoff retry
+# ---------------------------------------------------------------------------
+_TRANSIENT_TOKENS = (
+    "getaddrinfo", "connection error", "connecterror", "connection reset",
+    "responsehandlingexception", "socket", "11001", "11002", "errno",
+    "timeout", "timed out", "remoteprotocolerror", "remotepathreset",
 )
 
-# Remove ACTIVE_DOCUMENT global state entirely
+def _qdrant_call(fn, *args, max_retries: int = 3, base_delay: float = 1.0, **kwargs):
+    """
+    Execute a callable that makes a Qdrant network call with exponential-backoff
+    retry on transient DNS / connection errors.
+
+    :param fn:          Callable to invoke, e.g. client.query_points
+    :param max_retries: Maximum number of retry attempts (default 3).
+    :param base_delay:  Initial wait in seconds; doubles each attempt (1 → 2 → 4).
+    :raises:            Re-raises the last exception if all retries are exhausted.
+    """
+    attempt = 0
+    last_exc = None
+    while attempt <= max_retries:
+        try:
+            return fn(*args, **kwargs)
+        except Exception as exc:
+            err_lower = str(exc).lower()
+            is_transient = any(tok in err_lower for tok in _TRANSIENT_TOKENS)
+            if is_transient and attempt < max_retries:
+                wait = base_delay * (2 ** attempt)
+                logger.warning(
+                    f"[Qdrant] Transient network error (attempt {attempt + 1}/{max_retries}): "
+                    f"{exc}. Retrying in {wait:.1f}s..."
+                )
+                _time.sleep(wait)
+                last_exc = exc
+                attempt += 1
+            else:
+                raise
+    raise last_exc
+# ---------------------------------------------------------------------------
+
+def ensure_payload_indexes():
+    """Ensure payload indexes exist for filtering fields in Qdrant.
+    Always attempts to create indexes — Qdrant no-ops if they already exist.
+    """
+    try:
+        if not qdrant_url or not qdrant_api_key:
+            return
+        existing_cols = [c.name for c in client.get_collections().collections]
+        if collection_name not in existing_cols:
+            return
+        for f in ["doc_id", "source_file", "entity_name", "fiscal_year", "group_id"]:
+            try:
+                client.create_payload_index(
+                    collection_name=collection_name,
+                    field_name=f,
+                    field_schema="keyword"
+                )
+            except Exception as idx_err:
+                # Log only unexpected errors (not "already exists")
+                err_str = str(idx_err).lower()
+                if "already exists" not in err_str and "conflict" not in err_str:
+                    print(f"[WARN] Payload index creation for '{f}' failed: {idx_err}")
+    except Exception as e:
+        print(f"[WARN] ensure_payload_indexes failed: {e}")
+
+import threading
+
+_embeddings_instance = None
+_embeddings_lock = threading.Lock()
+
+def get_embedding_model():
+    """
+    Thread-safe lazy loader for the HuggingFace embedding model.
+    """
+    global _embeddings_instance
+    if _embeddings_instance is None:
+        with _embeddings_lock:
+            if _embeddings_instance is None:
+                print("Loading local embedding model (BAAI/bge-small-en-v1.5)...")
+                _embeddings_instance = HuggingFaceEmbeddings(
+                    model_name="BAAI/bge-small-en-v1.5",
+                    model_kwargs={'device': 'cpu'},
+                    encode_kwargs={'normalize_embeddings': True}
+                )
+    return _embeddings_instance
+
+def __getattr__(name):
+    if name == "embeddings":
+        return get_embedding_model()
+    raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
+
+BGE_PREFIX = "Represent this sentence for searching relevant passages: "
+
+def build_qdrant_filter(document_filter):
+    """
+    Helper to construct Qdrant payload Filter supporting single doc_id string or list of doc_ids.
+    """
+    if not document_filter:
+        return None
+    if isinstance(document_filter, list):
+        if len(document_filter) == 0:
+            return None
+        elif len(document_filter) == 1:
+            val = document_filter[0]
+            return models.Filter(
+                should=[
+                    models.FieldCondition(key="doc_id", match=models.MatchValue(value=val)),
+                    models.FieldCondition(key="source_file", match=models.MatchValue(value=val))
+                ]
+            )
+        else:
+            return models.Filter(
+                should=[
+                    models.FieldCondition(key="doc_id", match=models.MatchAny(any=document_filter)),
+                    models.FieldCondition(key="source_file", match=models.MatchAny(any=document_filter))
+                ]
+            )
+    elif isinstance(document_filter, str):
+        return models.Filter(
+            should=[
+                models.FieldCondition(key="doc_id", match=models.MatchValue(value=document_filter)),
+                models.FieldCondition(key="source_file", match=models.MatchValue(value=document_filter))
+            ]
+        )
+    return None
+
+def resolve_auto_scope(query: str, available_docs: List[dict]) -> List[str]:
+    """
+    Auto-detects target document IDs from a query by comparing query tokens/phrases
+    against known entity_names, doc_names, and fiscal_years in available_docs.
+    """
+    if not available_docs:
+        return []
+    
+    query_lower = query.lower()
+    matched_doc_ids = []
+    
+    for doc in available_docs:
+        d_id = doc.get("doc_id") or doc.get("doc_name")
+        e_name = (doc.get("entity_name") or "").lower()
+        d_name = (doc.get("doc_name") or "").lower()
+        
+        # Check entity name matching (e.g., "indianoil", "infosys")
+        e_tokens = [t for t in re.split(r'\s+', e_name) if len(t) > 3 and t not in {"corporation", "limited", "services", "private"}]
+        if (e_name and e_name in query_lower) or any(t in query_lower for t in e_tokens):
+            if d_id not in matched_doc_ids:
+                matched_doc_ids.append(d_id)
+                continue
+                
+        # Check doc_name substring match
+        clean_d_name = os.path.splitext(d_name)[0]
+        if clean_d_name and len(clean_d_name) > 3 and clean_d_name in query_lower:
+            if d_id not in matched_doc_ids:
+                matched_doc_ids.append(d_id)
+                
+    return matched_doc_ids
 
 # 2. Vector Search (Semantic)
-def vector_search(query, limit=3, document_filter: str = None):
-    # Embed the text query into 384 numbers
-    # BAAI/bge-small-en-v1.5 requires this exact instruction prefix for retrieval tasks
-    bge_prefix = "Represent this sentence for searching relevant passages: "
-    query_vector = embeddings.embed_query(bge_prefix + query)
-    
-    search_filter = None
-    if document_filter:
-        search_filter = models.Filter(
-            must=[models.FieldCondition(key="source_file", match=models.MatchValue(value=document_filter))]
-        )
-        
-    # Search the collection using the vector via query_points
-    results = client.query_points(
+def vector_search(query, limit=3, document_filter=None):
+    # Embed the text query into 384 numbers using instruction prefix
+    query_vector = get_embedding_model().embed_query(BGE_PREFIX + query)
+
+    search_filter = build_qdrant_filter(document_filter)
+
+    results = _qdrant_call(
+        client.query_points,
         collection_name=collection_name,
         query=query_vector,
         query_filter=search_filter,
         limit=limit
     )
-    return results.points
+    points = results.points
+    points.sort(key=lambda x: (x.score, str(x.id)), reverse=True)
+    return points
 
-# Helper to clean natural language queries for keyword scroll matching
+# Helper to clean natural language queries for keyword matching
 def clean_query_for_keyword(query):
-    # Standard English stopwords and question words
     stopwords = {"who", "are", "the", "of", "what", "is", "did", "how", "does", "by", "for", "in", "to", "a", "an", "and", "or", "on", "as", "with", "about", "at", "from"}
     words = []
     for w in query.split():
-        clean_w = "".join(c for c in w if c.isalnum()).lower()
+        clean_w = "".join(c for c in w if c.isalnum() or c in ".,%$-").lower().strip(".,")
         if clean_w and clean_w not in stopwords:
             words.append(clean_w)
-    return words  # Return list so callers can build OR/AND logic themselves
+    return words
 
-# 3. Keyword Search (with vector-only fallback on AND miss)
-#
-# Vulnerability B fix: Qdrant MatchText uses AND logic — if any single keyword
-# is absent from a chunk the entire chunk is excluded. For multi-word queries
-# against varied documents this causes the keyword leg to silently return zero
-# results, removing its contribution from RRF entirely.
-#
-# Strategy: Try the full AND search first. If it returns zero results, fall back
-# to vector-only by returning an empty list — the caller (hybrid_search) will
-# still have the vector results to rank from, rather than a broken empty set.
-def keyword_search(query, limit=3, document_filter: str = None):
-    import re
+def extract_entity_phrases(query):
+    """
+    Extracts multi-word proper noun phrases (2+ consecutive capitalized words)
+    and key audit domain terms (Key Audit Matters, Rule 11, CARO 2020)
+    from a query string for entity-aware retrieval boosting and entity guard recovery.
+    """
+    phrases = []
+
+    # Domain specific audit patterns
+    domain_patterns = [
+        r'\bKey Audit Matters?\b',
+        r'\bRule 11(?:\([a-z0-9]+\))?\b',
+        r'\bCARO 2020\b',
+        r'\bAnnexure [A-Z]\b',
+        r'\bOther Matters?\b',
+        r'\bAuditor\'s Report\b',
+        r'\bTraceability Matrix\b',
+        r'\bUDIN\b',
+        r'\bFirm Registration\b',
+        r'\bMembership No\w*\b',
+        r'\bSigning Partner\b',
+    ]
+    for p in domain_patterns:
+        for match in re.finditer(p, query, re.IGNORECASE):
+            found = match.group(0)
+            if found not in phrases:
+                phrases.append(found)
+
+    segments = re.split(r'[,;()\[\]]', query)
+
+    skip_words = {
+        "state", "list", "name", "what", "how", "who", "where", "when", "why",
+        "explain", "describe", "define", "compare", "trace", "identify", "provide",
+        "the", "all", "each", "every", "any", "some", "under", "report",
+        "does", "did", "are", "is", "was", "were", "have", "has", "had",
+        "do", "been", "being", "if", "or", "and", "for", "not", "no", "but",
+        "also", "with", "from", "this", "that", "these", "those", "which",
+    }
+
+    for segment in segments:
+        words = segment.strip().split()
+        current_phrase = []
+        for w in words:
+            clean = re.sub(r'[^a-zA-Z]', '', w)
+            if clean and clean[0].isupper() and clean.lower() not in skip_words:
+                current_phrase.append(clean)
+            else:
+                if len(current_phrase) >= 2:
+                    p_str = " ".join(current_phrase)
+                    if p_str not in phrases:
+                        phrases.append(p_str)
+                current_phrase = []
+        if len(current_phrase) >= 2:
+            p_str = " ".join(current_phrase)
+            if p_str not in phrases:
+                phrases.append(p_str)
+
+    return phrases
+
+# 3. Native Qdrant Keyword Search
+def keyword_search(query, limit=3, document_filter = None):
     keyword_tokens = clean_query_for_keyword(query)
     if not keyword_tokens:
         return []
 
-    should_conditions = []
-    for token in keyword_tokens:
-        should_conditions.append(
-            models.FieldCondition(key="text", match=models.MatchText(text=token))
-        )
+    entity_phrases = extract_entity_phrases(query)
 
-    must_conditions = []
-    if document_filter:
-        must_conditions.append(
-            models.FieldCondition(key="source_file", match=models.MatchValue(value=document_filter))
-        )
+    should_conditions = [
+        models.FieldCondition(key="text", match=models.MatchText(text=token))
+        for token in keyword_tokens
+    ]
 
-    results, _ = client.scroll(
-        collection_name=collection_name,
-        scroll_filter=models.Filter(should=should_conditions, must=must_conditions),
-        limit=200,
-        with_payload=True,
-        with_vectors=False
-    )
+    filter_obj = build_qdrant_filter(document_filter)
+    
+    if filter_obj:
+        query_filter = models.Filter(
+            should=should_conditions,
+            must=filter_obj.must or filter_obj.should or []
+        )
+    else:
+        query_filter = models.Filter(should=should_conditions)
+
+    try:
+        results = []
+        offset = None
+        MAX_SCROLL = 5000
+        while True:
+            scroll_res, offset = _qdrant_call(
+                client.scroll,
+                collection_name=collection_name,
+                scroll_filter=query_filter,
+                limit=1000,
+                offset=offset,
+                with_payload=True,
+                with_vectors=False
+            )
+            results.extend(scroll_res)
+            if offset is None or len(results) >= MAX_SCROLL:
+                break
+    except Exception as e:
+        print(f"Keyword search failed: {e}")
+        return []
     
     if not results:
         return []
         
-    # In-memory keyword scoring (Term Frequency)
+    # In-memory term-frequency scoring for retrieved points
     scored_points = []
+    import math
+    N = len(results)
+    df = {}
+    for token in keyword_tokens:
+        if any(not c.isalnum() for c in token):
+            df[token] = sum(1 for p in results if token in p.payload.get("text", "").lower())
+        else:
+            df[token] = sum(1 for p in results if re.search(rf"\b{re.escape(token)}\b", p.payload.get("text", "").lower()))
+            
     for point in results:
         text_lower = point.payload.get("text", "").lower()
-        score = 0
+        # Also score against embed_text (contains context prefix for table chunks)
+        embed_lower = point.payload.get("embed_text", "").lower()
+        combined_lower = text_lower + " " + embed_lower if embed_lower != text_lower else text_lower
+        score = 0.0
         for token in keyword_tokens:
-            score += len(re.findall(rf"\b{re.escape(token)}\b", text_lower))
+            if any(not c.isalnum() for c in token):
+                tf = combined_lower.count(token)
+            else:
+                tf = len(re.findall(rf"\b{re.escape(token)}\b", combined_lower))
+                
+            if tf > 0:
+                idf = math.log((N + 1) / (df.get(token, 0) + 1)) + 1.0
+                score += tf * idf
+                
+        # Bonus for full multi-word entity phrase matches
+        for phrase in entity_phrases:
+            if phrase.lower() in combined_lower:
+                score += 5.0
         if score > 0:
             scored_points.append((score, point))
             
-    scored_points.sort(key=lambda x: x[0], reverse=True)
+    scored_points.sort(key=lambda x: (x[0], str(x[1].id)), reverse=True)
     return [p for score, p in scored_points[:limit]]
+
 
 # 4. Hybrid Search (Vector + Keyword merged via RRF)
 def hybrid_search(query, limit=3, k=60, document_filter: str = None):
-    # Get top candidates from both search strategies
+    t_start = time.time()
     vec_results = vector_search(query, limit=limit * 2, document_filter=document_filter)
+    t_vec = time.time() - t_start
+
+    t_key_start = time.time()
     key_results = keyword_search(query, limit=limit * 2, document_filter=document_filter)
-    
-    # Determine RRF weights dynamically
+    t_key = time.time() - t_key_start
+
+    t_rrf_start = time.time()
     w_vec = 1.0
     w_key = 1.0
     
@@ -123,8 +369,7 @@ def hybrid_search(query, limit=3, k=60, document_filter: str = None):
     for i, w in enumerate(words):
         clean_w = "".join(c for c in w if c.isalnum())
         if clean_w and clean_w[0].isupper():
-            # If it's not the first word, or matches known entity keywords
-            if i > 0 or clean_w in ["TestCorp", "Sharma", "Auditor", "Auditors", "GST", "EBITDA", "Hyderabad"]:
+            if i > 0 or clean_w in ["Auditor", "Auditors", "GST", "EBITDA", "Hyderabad"]:
                 has_capitalized = True
                 break
                 
@@ -132,38 +377,22 @@ def hybrid_search(query, limit=3, k=60, document_filter: str = None):
         w_key = 3.0
         
     rrf_scores = {}
-    doc_map = {} # To keep track of the actual point objects
+    doc_map = {}
     
-    # Process vector ranks
     for rank, point in enumerate(vec_results):
         point_id = point.id
         doc_map[point_id] = point
         rrf_scores[point_id] = rrf_scores.get(point_id, 0.0) + (w_vec / (rank + 1 + k))
         
-    # Process keyword ranks
     for rank, point in enumerate(key_results):
         point_id = point.id
         doc_map[point_id] = point
         rrf_scores[point_id] = rrf_scores.get(point_id, 0.0) + (w_key / (rank + 1 + k))
         
-    # Sort points by their calculated RRF score in descending order
-    sorted_ids = sorted(rrf_scores.items(), key=lambda item: item[1], reverse=True)
+    sorted_ids = sorted(rrf_scores.items(), key=lambda item: (item[1], str(item[0])), reverse=True)
     
-    # Return the top 'limit' points with deduplication
-    #
-    # Vulnerability A fix: the original check used an exact string comparison
-    # which missed near-duplicates that differ only in line endings (\r\n vs \n)
-    # or leading/trailing whitespace — a common artefact of PDF extraction on
-    # Windows. Two such near-identical chunks could occupy both top reranked
-    # slots, crowding out distinct sections of the document.
-    #
-    # Fix: normalise text before comparison — strip, collapse all internal
-    # whitespace runs to a single space, and unify line endings.
     def _normalise(t: str) -> str:
-        import re
-        # Unify Windows (\r\n) and classic Mac (\r) line endings to Unix (\n)
         t = t.replace("\r\n", "\n").replace("\r", "\n")
-        # Collapse every run of whitespace (spaces, tabs, newlines) to a single space
         t = re.sub(r"\s+", " ", t)
         return t.strip()
 
@@ -180,27 +409,48 @@ def hybrid_search(query, limit=3, k=60, document_filter: str = None):
             if len(hybrid_results) >= limit:
                 break
 
+    t_rrf = time.time() - t_rrf_start
+    logger.info(f"  [STAGE 2a] Vector Search (Qdrant Cloud): {t_vec:.3f} s")
+    logger.info(f"  [STAGE 2b] Keyword Search (BM25):       {t_key:.3f} s")
+    logger.info(f"  [STAGE 3]  RRF Candidate Fusion:         {t_rrf:.3f} s")
     return hybrid_results
 
-# 5. Test execution
+def fetch_siblings_by_group_id(group_ids: List[str], document_filter: Any = None) -> List[Any]:
+    """
+    Fetches all Qdrant chunks that share a group_id with any of the provided group_ids.
+    Used for sibling expansion to guarantee completeness of multi-chunk paragraphs.
+    """
+    if not group_ids:
+        return []
+        
+    must_conditions = [
+        models.FieldCondition(
+            key="group_id", 
+            match=models.MatchAny(any=group_ids)
+        )
+    ]
+    
+    doc_filter_obj = build_qdrant_filter(document_filter)
+    if doc_filter_obj:
+        must_conditions.append(doc_filter_obj)
+        
+    try:
+        response = _qdrant_call(
+            client.scroll,
+            collection_name=collection_name,
+            scroll_filter=models.Filter(must=must_conditions),
+            limit=1000,
+            with_payload=True,
+            with_vectors=False
+        )
+        return response[0] if response else []
+    except Exception as e:
+        logger.error(f"Failed to fetch siblings: {e}")
+        return []
+
 if __name__ == "__main__":
     test_query = "Section 194C"
     print(f"\nSearching for: '{test_query}'\n")
-    
-    # Test Vector Search
-    print("--- 1. VECTOR SEARCH RESULTS ---")
-    vec_res = vector_search(test_query, limit=2)
-    for idx, hit in enumerate(vec_res):
-        print(f"Rank {idx+1} (Score: {hit.score:.4f}): {hit.payload['text'][:150]}...")
-        
-    # Test Keyword Search
-    print("\n--- 2. KEYWORD SEARCH RESULTS ---")
-    key_res = keyword_search(test_query, limit=2)
-    for idx, hit in enumerate(key_res):
-        print(f"Rank {idx+1}: {hit.payload['text'][:150]}...")
-        
-    # Test Hybrid Search
-    print("\n--- 3. HYBRID SEARCH RESULTS (RRF) ---")
     hyb_res = hybrid_search(test_query, limit=2)
     for idx, (hit, rrf_score) in enumerate(hyb_res):
         print(f"Rank {idx+1} (RRF Score: {rrf_score:.5f}): {hit.payload['text'][:150]}...")

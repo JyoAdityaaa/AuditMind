@@ -429,6 +429,16 @@
   background: var(--accent-emerald);
 }
 
+/* Response action buttons (Copy Answer, Regenerate) */
+.btn-copy-response:hover,
+.btn-regenerate:hover {
+  background: var(--bg-surface, #FFFFFF) !important;
+  color: var(--text-primary, #0F172A) !important;
+  border-color: var(--accent-indigo, #4F46E5) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  transform: translateY(-1px);
+}
+
 /* Scanning line overlay */
 .scan-line-overlay {
   position: absolute;
@@ -666,6 +676,44 @@
   height: 14px;
 }
 
+/* Stop button — shown during active generation */
+.btn-stop {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ef4444;
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  animation: stop-pulse 1.8s ease-in-out infinite;
+}
+
+.btn-stop:hover {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #fff;
+  transform: scale(1.06);
+  animation: none;
+}
+
+.btn-stop:active {
+  transform: scale(0.94);
+}
+
+.btn-stop svg {
+  width: 12px;
+  height: 12px;
+}
+
+@keyframes stop-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.0); }
+  50%       { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.18); }
+}
+
 /* Loading dots indicator */
 .loading-indicator {
   display: none;
@@ -681,15 +729,54 @@
 .spinner-ring {
   width: 28px;
   height: 28px;
-  border: 3px solid var(--border-subtle);
+  border: 2.5px solid transparent;
   border-top-color: var(--accent-indigo);
+  border-right-color: rgba(99, 102, 241, 0.4);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin 0.75s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+/* ── Document Scan Beam — Stepper Animations ─────────────────────────── */
+
+/* Shimmer sweep across the active step row */
+@keyframes scan-beam {
+  0%   { transform: translateX(-100%); opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { transform: translateX(200%); opacity: 0; }
+}
+
+/* Pulsing left-border glow on the active step */
+@keyframes step-glow {
+  0%, 100% { box-shadow: -3px 0 0 0 rgba(99,102,241,0.3), inset 0 0 0 0 rgba(99,102,241,0); }
+  50%       { box-shadow: -3px 0 0 0 rgba(99,102,241,0.9), inset 0 0 20px 0 rgba(99,102,241,0.04); }
+}
+
+/* Document icon beam sweep */
+@keyframes doc-scan {
+  0%   { top: 20%; opacity: 0.6; }
+  50%  { top: 70%; opacity: 1; }
+  100% { top: 20%; opacity: 0.6; }
+}
+
+/* Card-level soft pulse while processing */
+@keyframes card-processing {
+  0%, 100% { border-color: rgba(255,255,255,0.08); }
+  50%       { border-color: rgba(99,102,241,0.25); }
+}
+
+/* Completed step checkmark pop */
+@keyframes check-pop {
+  0%   { transform: scale(0.5); opacity: 0; }
+  70%  { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+/* ─────────────────────────────────────────────────────────────────────── */
+
 
 /* === TOAST NOTIFICATIONS === */
 .toast-container {
@@ -725,6 +812,133 @@
   animation: toast-out var(--duration-normal) var(--ease-out) both;
 }
 
+/* === DOCUMENT VIEWER PANE === */
+.document-pane {
+  width: 380px;
+  min-width: 340px;
+  background: var(--landing-bg);
+  border-left: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  transition: all 0.3s var(--ease-out);
+}
+
+.document-pane.hidden {
+  display: none;
+}
+
+.document-header {
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--bg-elevated);
+}
+
+.document-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+
+#close-document-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#close-document-btn:hover {
+  color: var(--text-primary);
+  background: var(--bg-glass);
+}
+
+#close-document-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.document-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.citation-card-preview {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  animation: card-entrance 0.3s var(--ease-out);
+}
+
+.citation-card-preview .meta-tag {
+  font-size: var(--fs-xs);
+  color: var(--accent-indigo);
+  font-family: var(--font-mono);
+  font-weight: var(--fw-semibold);
+}
+
+.citation-card-preview .excerpt-body {
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  line-height: 1.6;
+  background: #F8FAFC;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent-indigo);
+}
+
+.citation-card-preview .bbox-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.citation.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  background: #EEF2FF;
+  border: 1px solid #C7D2FE;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4338CA;
+  font-family: var(--font-mono, monospace);
+  cursor: pointer;
+  margin: 0 3px;
+  transition: all 0.2s ease;
+  box-shadow: 0 1px 2px rgba(67, 56, 202, 0.05);
+}
+
+.citation.badge:hover {
+  background: #4338CA;
+  color: #FFFFFF;
+  border-color: #3730A3;
+  box-shadow: 0 2px 6px rgba(67, 56, 202, 0.25);
+  transform: translateY(-1px);
+}
+
 /* === RESPONSIVE === */
 @media (max-width: 768px) {
   .sidebar {
@@ -752,3 +966,488 @@
     max-width: 90%;
   }
 }
+
+/* ============================================
+   MARKDOWN RESPONSE RENDERING
+   Scoped to .response-text to avoid bleeding
+   into other UI elements.
+   ============================================ */
+
+/* --- Headings --- */
+.response-text h1.md-heading,
+.response-text h2.md-heading,
+.response-text h3.md-heading {
+  color: var(--text-primary);
+  font-weight: var(--fw-bold);
+  line-height: 1.3;
+  margin: 1.1em 0 0.4em;
+  letter-spacing: -0.3px;
+}
+
+.response-text h1.md-heading { font-size: 1.25rem; border-bottom: 1px solid var(--border-subtle); padding-bottom: 6px; }
+.response-text h2.md-heading { font-size: 1.1rem; }
+.response-text h3.md-heading { font-size: 1rem; color: var(--text-secondary); }
+
+/* --- Lists --- */
+.response-text ul.md-list,
+.response-text ol.md-list {
+  margin: 0.6em 0 0.6em 1.4em;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.response-text ul.md-list { list-style: disc; }
+.response-text ol.md-list { list-style: decimal; }
+
+.response-text ul.md-list li,
+.response-text ol.md-list li {
+  font-size: var(--fs-base);
+  color: var(--text-primary);
+  line-height: 1.65;
+  padding-left: 4px;
+}
+
+/* --- Inline code --- */
+.response-text code.md-code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: rgba(99, 102, 241, 0.12);
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  border-radius: 4px;
+  padding: 1px 6px;
+  color: var(--landing-accent, #818cf8);
+  white-space: nowrap;
+}
+
+/* --- Blockquote --- */
+.response-text blockquote.md-blockquote {
+  border-left: 3px solid var(--landing-accent, #6366f1);
+  margin: 0.8em 0;
+  padding: 6px 14px;
+  background: rgba(99, 102, 241, 0.06);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--text-secondary);
+  font-style: italic;
+  font-size: var(--fs-sm);
+}
+
+/* --- Horizontal rule --- */
+.response-text hr {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 1em 0;
+}
+
+/* --- Table scroll wrapper (handles overflow on narrow screens) --- */
+.response-text .md-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  margin: 1em 0;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+/* --- Table core --- */
+.response-text table.md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  min-width: 400px;
+}
+
+/* --- Table header --- */
+.response-text table.md-table thead tr {
+  background: rgba(99, 102, 241, 0.14);
+  border-bottom: 2px solid rgba(99, 102, 241, 0.3);
+}
+
+.response-text table.md-table th {
+  padding: 9px 14px;
+  text-align: left;
+  font-weight: var(--fw-semibold);
+  color: var(--landing-accent, #818cf8);
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+/* --- Table body rows --- */
+.response-text table.md-table tbody tr {
+  border-bottom: 1px solid var(--border-subtle);
+  transition: background var(--duration-fast) var(--ease-out);
+}
+
+.response-text table.md-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.response-text table.md-table tbody tr:nth-child(even) {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.response-text table.md-table tbody tr:hover {
+  background: rgba(99, 102, 241, 0.07);
+}
+
+.response-text table.md-table td {
+  padding: 8px 14px;
+  color: var(--text-primary);
+  vertical-align: top;
+  line-height: 1.55;
+}
+
+/* First column (usually labels) slightly highlighted */
+.response-text table.md-table td:first-child {
+  font-weight: var(--fw-medium);
+  color: var(--text-primary);
+}
+
+/* Responsive: shrink font slightly on mobile */
+@media (max-width: 768px) {
+  .response-text table.md-table th,
+  .response-text table.md-table td {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
+
+/* ============================================
+   VISUAL PDF CANVAS & HIGHLIGHT BOX STYLES
+   ============================================ */
+
+.pdf-viewer-wrapper {
+  position: relative;
+  width: 100%;
+  margin-top: 12px;
+  background: var(--bg-surface, #1e1e2d);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
+  border-radius: var(--radius-md, 8px);
+  overflow: hidden;
+}
+
+.pdf-canvas-container {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow-x: auto;
+  padding: 16px 0;
+  background: #F1F5F9;
+  border-radius: var(--radius-md);
+}
+
+.pdf-canvas-container canvas {
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+  border-radius: 6px;
+  max-width: 100%;
+  height: auto !important;
+  background: #FFFFFF;
+}
+
+/* Glowing Yellow Highlight Overlay over [x0, top, x1, bottom] */
+.pdf-highlight-box {
+  position: absolute;
+  background: rgba(255, 235, 59, 0.38);
+  border: 2px solid #fbc02d;
+  border-radius: 3px;
+  pointer-events: none;
+  box-shadow: 0 0 12px rgba(255, 235, 59, 0.7);
+  transition: all 0.3s ease-out;
+  z-index: 10;
+}
+
+/* ============================================
+   GMAIL-STYLE FULLSCREEN PDF LIGHTBOX STYLES
+   ============================================ */
+
+.pdf-lightbox-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  flex-direction: column;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.25s;
+}
+
+.pdf-lightbox-modal.hidden {
+  display: none !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.lightbox-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 15, 25, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.lightbox-window {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.lightbox-header {
+  height: 62px;
+  min-height: 62px;
+  background: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  gap: 16px;
+  color: #fff;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.lightbox-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 220px;
+}
+
+.lightbox-doc-icon {
+  font-size: 20px;
+}
+
+.lightbox-doc-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lightbox-doc-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #F8FAFC;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lightbox-citation-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: #A5B4FC;
+  background: rgba(99, 102, 241, 0.2);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  display: inline-block;
+  width: fit-content;
+}
+
+.lightbox-header-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 5px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lightbox-btn {
+  background: transparent;
+  border: none;
+  color: #94A3B8;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightbox-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #F8FAFC;
+}
+
+.lightbox-page-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #CBD5E1;
+}
+
+.lightbox-page-indicator input {
+  width: 46px;
+  height: 28px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  color: #FFFFFF;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.lightbox-page-indicator input:focus {
+  border-color: #6366F1;
+}
+
+.lightbox-divider {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.15);
+  margin: 0 4px;
+}
+
+.lightbox-zoom-level {
+  font-size: 12px;
+  font-weight: 600;
+  color: #94A3B8;
+  min-width: 42px;
+  text-align: center;
+}
+
+.lightbox-btn-pill {
+  background: rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+  color: #A5B4FC;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lightbox-btn-pill:hover {
+  background: #4F46E5;
+  color: #FFFFFF;
+  border-color: #4F46E5;
+}
+
+.lightbox-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lightbox-btn-action {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #E2E8F0;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lightbox-btn-action:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
+}
+
+.lightbox-close-btn {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #FCA5A5;
+  font-size: 16px;
+  font-weight: bold;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.lightbox-close-btn:hover {
+  background: #EF4444;
+  color: #FFFFFF;
+  border-color: #EF4444;
+}
+
+/* Lightbox Stage Body */
+.lightbox-stage {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 36px 16px;
+  background: #0B0F19;
+  position: relative;
+  user-select: none;
+}
+
+.lightbox-canvas-wrapper {
+  position: relative;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+  background: #FFFFFF;
+  line-height: 0;
+  transition: transform 0.15s ease-out;
+}
+
+.lightbox-canvas-wrapper canvas {
+  display: block;
+  border-radius: 4px;
+  background: #FFFFFF;
+}
+
+.lightbox-highlight-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Pulsing Glowing Highlight Box on Canvas */
+.lightbox-highlight-rect {
+  position: absolute;
+  background: rgba(245, 158, 11, 0.32);
+  border: 2.5px solid #F59E0B;
+  border-radius: 4px;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.8), inset 0 0 12px rgba(245, 158, 11, 0.3);
+  pointer-events: none;
+  z-index: 20;
+  animation: highlightGlowPulse 2.2s infinite ease-in-out;
+}
+
+@keyframes highlightGlowPulse {
+  0%, 100% {
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.65), inset 0 0 8px rgba(245, 158, 11, 0.25);
+    border-color: #F59E0B;
+  }
+  50% {
+    box-shadow: 0 0 34px rgba(245, 158, 11, 0.95), inset 0 0 18px rgba(245, 158, 11, 0.45);
+    border-color: #FBBF24;
+  }
+}
+
+
