@@ -1280,6 +1280,206 @@ def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 2
         chunk['page_count'] = meta['page_count']
         chunk['upload_timestamp'] = meta['upload_timestamp']
         
+    # --- Generate Document Card ---
+    # --- Generate Document Card ---
+    # Combine first 2 and last 4 pages to extract metadata using real page numbers
+    all_pages = sorted(list(set(c.get('page', 1) for c in raw_chunks)))
+    if len(all_pages) > 6:
+        selected_pages = all_pages[:2] + all_pages[-4:]
+    else:
+        selected_pages = all_pages
+        
+    page_texts = {}
+    for c in raw_chunks:
+        p = c.get('page', 1)
+        if p in selected_pages:
+            page_texts[p] = page_texts.get(p, "") + c['text'] + "\n"
+            
+    first_pages_text = ""
+    chars_per_page = {}
+    for p in sorted(selected_pages):
+        text_for_page = page_texts[p]
+        chars_per_page[p] = len(text_for_page)
+        first_pages_text += text_for_page
+    
+    import hashlib
+    import json
+    import os
+    import time
+    
+    # Cache the card per document hash and page selection to skip Gemini on re-ingestion
+    cache_key_string = first_pages_text + "_page_selection_first2_last4_v2"
+    text_hash = hashlib.sha256(cache_key_string.encode('utf-8')).hexdigest()
+    cache_dir = os.path.join(os.path.dirname(__file__), "..", ".cache")
+    os.makedirs(cache_dir, exist_ok=True)
+    cache_file = os.path.join(cache_dir, "doc_cards.json")
+    
+    cache_data = {}
+    if os.path.exists(cache_file):
+        try:
+            with open(cache_file, "r") as f:
+                cache_data = json.load(f)
+        except Exception:
+            pass
+
+    if text_hash in cache_data:
+        doc_card_text = cache_data[text_hash]
+    else:
+        # Request firm-to-partner mapping in JSON with specific field instructions
+        prompt_text = first_pages_text # Removed length cap completely
+        
+        # 1. Print detailed debug info before Gemini call
+        print(f"\n--- DEBUG INFO ---")
+        print(f"Total actual pages: {len(all_pages)}")
+        print(f"Exact page numbers selected: {selected_pages}")
+        print(f"Characters per selected page: {chars_per_page}")
+        
+        has_naveen = "Naveen Jain" in prompt_text
+        has_udin = "UDIN" in prompt_text
+        has_105049 = "105049W" in prompt_text
+        has_date = "30th April 2025" in prompt_text
+        print(f"Contains 'Naveen Jain': {has_naveen}")
+        print(f"Contains 'UDIN': {has_udin}")
+        print(f"Contains '105049W': {has_105049}")
+        print(f"Contains '30th April 2025': {has_date}")
+        
+        print(f"\nLAST 500 CHARACTERS OF PAYLOAD:\n{prompt_text[-500:]}")
+        print(f"------------------\n")
+        
+        print(f"Sending {len(prompt_text)} characters to Gemini for document card generation.")
+        prompt = f"""Extract the following details from this audit report and return ONLY a valid JSON object.
+Do not wrap in markdown blocks, just raw JSON.
+Include: company_name, report_date, place, and a list "auditors" where each object has: firm, city, signing_partner, firm_registration_number.
+report_date is the date the auditors signed the report (not the financial year end). place is the city where it was signed. Fill signing_partner and firm_registration_number for each firm from the signature block.
+Text: {prompt_text}"""
+        
+        from google import genai
+        client = genai.Client()
+        
+        doc_card_text = "{}"
+        # Wrap API calls in try/except with retries and backoff for free-tier rate limits
+        for attempt in range(5):
+            try:
+                response = client.models.generate_content(
+                    model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+                    contents=prompt,
+                    config=genai.types.GenerateContentConfig(temperature=0.0)
+                )
+                doc_card_text = response.text.strip()
+                # Remove markdown formatting if the model still includes it
+                if doc_card_text.startswith("```json"):
+                    doc_card_text = doc_card_text[7:-3].strip()
+                break
+            except Exception as e:
+                if attempt < 4:
+                    time.sleep(2 ** attempt)
+                else:
+                    print(f"Document card generation failed: {e}")
+        
+        # Save to cache
+        cache_data[text_hash] = doc_card_text
+        with open(cache_file, "w") as f:
+            json.dump(cache_data, f)
+            
+    # Print the final card JSON once during ingestion for review
+    print(f"--- Document Card JSON (Pre-Fallback) ---\n{doc_card_text}\n--------------------------")
+    
+    # 4. Regex Fallback
+    try:
+        data = json.loads(doc_card_text)
+        
+        import re
+        import fitz
+        full_text = "\n".join([c['text'] for c in sorted(raw_chunks, key=lambda x: x.get('page', 1))])
+        
+        try:
+            with fitz.open(file_path) as doc:
+                raw_text = "\n".join([page.get_text() for page in doc])
+        except Exception:
+            raw_text = ""
+        
+        date_matches = re.findall(r'Date\s*:\s*([A-Za-z0-9\s,-]{8,20})', full_text)
+        place_matches = re.findall(r'Place\s*:\s*([A-Za-z\s]+)', full_text, re.IGNORECASE)
+
+        if not data.get("report_date") and date_matches:
+            data["report_date"] = date_matches[0].strip()
+        if not data.get("place") and place_matches:
+            data["place"] = place_matches[0].strip()
+            
+        # Split text into signature blocks for each firm
+        blocks = re.split(r'\bFor\s+', full_text) + re.split(r'\bFor\s+', raw_text)
+        
+        for auditor in data.get("auditors", []):
+            firm_name = auditor.get("firm", "")
+            if not firm_name: continue
+            
+            frn_match = None
+            udin_match = None
+            mno_match = None
+            partner_match = None
+
+            for block in blocks:
+                norm_firm = re.sub(r'\W+', '', firm_name).lower()
+                norm_block = re.sub(r'\W+', '', block[:200]).lower()
+                if norm_firm and norm_firm in norm_block:
+                    frns = re.findall(r'(?<!\d)(\d{6}[A-Z](?:/[A-Z]?\d+)?)(?!\w)', block)
+                    udins = re.findall(r'(25\d{6,}[A-Z0-9]+)', block)
+                    mnos = re.findall(r'(?:M\.?\s*No\.?|Membership No\.?)\s*[:\-]?\s*(\d{5,6})', block, re.IGNORECASE)
+                    
+                    if len(frns) > 1 or len(udins) > 1 or len(mnos) > 1:
+                        continue # Skip mangled blocks that combined multiple firms
+                        
+                    if not frn_match and frns:
+                        frn_match = frns[0]
+                    if not udin_match and udins:
+                        udin_match = udins[0]
+                    if not mno_match and mnos:
+                        mno_match = mnos[0]
+                    if not partner_match:
+                        m = re.search(r'([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)\s*(?:\||\n|,)?\s*(?:Partner|M\.?\s*No)', block)
+                        if m: partner_match = m.group(1).replace('\n', ' ').strip()
+                        
+            if frn_match:
+                auditor["firm_registration_number"] = frn_match
+            if partner_match:
+                auditor["signing_partner"] = partner_match
+            if udin_match:
+                auditor["udin"] = udin_match
+            if mno_match:
+                auditor["membership_number"] = mno_match
+                
+        doc_card_text = json.dumps(data, indent=2)
+        print(f"--- Document Card JSON (Post-Fallback) ---\n{doc_card_text}\n--------------------------")
+        
+        # Print warnings for any null fields
+        for key, val in data.items():
+            if val is None and key != "auditors":
+                print(f"WARNING: Field '{key}' is null in document card.")
+        for i, auditor in enumerate(data.get("auditors", [])):
+            for key, val in auditor.items():
+                if val is None:
+                    print(f"WARNING: Field 'auditors[{i}].{key}' is null in document card.")
+    except Exception as e:
+        print(f"Failed to parse document card JSON for null check & fallback: {e}")
+
+    card_chunk = {
+        'text': f"--- DOCUMENT CARD ---\n{doc_card_text}",
+        'embed_text': f"Document Card for {meta['entity_name']}:\n{doc_card_text}",
+        'source_file': file_path,
+        'doc_id': meta['doc_id'],
+        'doc_name': meta['doc_name'],
+        'entity_name': meta['entity_name'],
+        'fiscal_year': meta['fiscal_year'],
+        'report_type': meta['report_type'],
+        'page_count': meta['page_count'],
+        'upload_timestamp': meta['upload_timestamp'],
+        'page': 1,
+        'source_type': 'document_card',
+        'chunk_id': 'doc-card-' + meta['doc_id']
+    }
+    raw_chunks.insert(0, card_chunk)
+    # ------------------------------
+
     return raw_chunks
 
 

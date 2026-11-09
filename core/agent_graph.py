@@ -485,10 +485,42 @@ def fetch_subtask_candidates(task: Dict[str, Any], resolved_query: str) -> Dict[
                 if len(auditor_protected) >= 2:
                     break
 
+    # 3. Document Card Protection (Always include for every query)
+    # Changed from checking who/what/when to always true as requested
+    doc_card_protected = []
+    for c in candidates:
+        point = c[0] if isinstance(c, (list, tuple)) else c
+        if point.payload.get("source_type") == "document_card":
+            doc_card_protected.append(c)
+            break
+            
+    # If it wasn't in candidates, we explicitly fetch it.
+    if not doc_card_protected:
+        from core.search import _qdrant_call, client, collection_name, models, build_qdrant_filter
+        must_conds = [
+            models.FieldCondition(key="source_type", match=models.MatchValue(value="document_card"))
+        ]
+        if task_targets:
+            doc_filter = build_qdrant_filter(task_targets)
+            if doc_filter:
+                must_conds.append(doc_filter)
+        try:
+            res = _qdrant_call(
+                client.scroll,
+                collection_name=collection_name,
+                scroll_filter=models.Filter(must=must_conds),
+                limit=1,
+                with_payload=True
+            )
+            if res and res[0]:
+                doc_card_protected.append((res[0][0], 0.0))
+        except Exception as e:
+            logger.error(f"Failed to fetch document card: {e}")
+
     return {
         "candidates": candidates,
         "reranked_top": top_per_task,
-        "protected": kam_protected + auditor_protected
+        "protected": kam_protected + auditor_protected + doc_card_protected
     }
 
 def rag_agent_node(state: AgentState) -> Dict[str, Any]:
@@ -563,7 +595,7 @@ def rag_agent_node(state: AgentState) -> Dict[str, Any]:
     logs.append(f"RAG Agent: Total grounded passages compiled for synthesis: {len(reranked)}")
 
     if len(reranked) == 0:
-        logs.append("Synthesizer: No candidates passed the relevance threshold.")
+        logs.append("Synthesizer: Retrieval returned zero candidates.")
         final_response = "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this."
         return {"retrieved_chunks": [], "response": final_response, "logs": logs, "retrieval_status": "no_candidates"}
 
@@ -581,8 +613,10 @@ def rag_agent_node(state: AgentState) -> Dict[str, Any]:
     
     retrieval_status = "success"
     ans_lower = final_response.lower()
-    if any(phrase in ans_lower for phrase in ["not present in the retrieved context", "not specified in report", "cannot find the answer", "unavailable in the provided document"]):
+    if "insufficient_context" in ans_lower or any(phrase in ans_lower for phrase in ["not present in the retrieved context", "not specified in report", "cannot find the answer", "unavailable in the provided document"]):
         retrieval_status = "candidates_insufficient"
+        if "insufficient_context" in ans_lower:
+            final_response = "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this."
 
     logs.append("Synthesizer: Answer generated successfully.")
 

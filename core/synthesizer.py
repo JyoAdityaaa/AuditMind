@@ -103,6 +103,7 @@ The user is asking a "which / list / enumerate" query.
 
 {enum_directive}
 Even if Sources contain some weakly related text, do not use your own general knowledge to fill gaps — only state what is explicitly present in the Sources.
+If the context does not contain the answer, reply exactly: INSUFFICIENT_CONTEXT
 
 You are a professional audit and tax assistant. Answer the user's question using ONLY the provided Source text chunks and Workspace Document Catalog.
 

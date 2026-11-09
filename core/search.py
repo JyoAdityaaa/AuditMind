@@ -69,7 +69,7 @@ def ensure_payload_indexes():
         existing_cols = [c.name for c in client.get_collections().collections]
         if collection_name not in existing_cols:
             return
-        for f in ["doc_id", "source_file", "entity_name", "fiscal_year", "group_id"]:
+        for f in ["doc_id", "source_file", "entity_name", "fiscal_year", "group_id", "source_type"]:
             try:
                 client.create_payload_index(
                     collection_name=collection_name,
@@ -348,8 +348,20 @@ def keyword_search(query, limit=3, document_filter = None):
     return [p for score, p in scored_points[:limit]]
 
 
+def expand_query_abbreviations(query: str) -> str:
+    """Expands specific abbreviations for better retrieval."""
+    expansions = {
+        r'\bCA\b': "Chartered Accountants, statutory auditors, audit firm, partner",
+        r'\bCAs\b': "Chartered Accountants, statutory auditors, audit firm, partner"
+    }
+    expanded = query
+    for pattern, replacement in expansions.items():
+        expanded = re.sub(pattern, replacement, expanded, flags=re.IGNORECASE)
+    return expanded
+
 # 4. Hybrid Search (Vector + Keyword merged via RRF)
 def hybrid_search(query, limit=3, k=60, document_filter: str = None):
+    query = expand_query_abbreviations(query)
     t_start = time.time()
     vec_results = vector_search(query, limit=limit * 2, document_filter=document_filter)
     t_vec = time.time() - t_start

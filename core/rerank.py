@@ -4,8 +4,11 @@ import logging
 import threading
 from dotenv import load_dotenv
 from sentence_transformers import CrossEncoder
-# We import our hybrid search from our search.py script to get search candidates
 from core.search import hybrid_search
+
+RERANK_TOP_N = 5
+RERANK_MARGIN = 8.0
+RERANK_FLOOR = -15.0
 
 logger = logging.getLogger("AuditMind")
 
@@ -133,18 +136,28 @@ def rerank_candidates(query, candidates, top_n=8):
         if pt_idx not in max_scores or score > max_scores[pt_idx]:
             max_scores[pt_idx] = score
 
+    # 4. Filter and Sort
     # Combine point with its new max cross-encoder score
-    reranked_results = []
+    scored_results = []
     for pt_idx, score in max_scores.items():
-        if score >= -2.0:
-            point_obj = candidates[pt_idx][0]
-            # Convert float32 score to regular python float for printing
-            reranked_results.append((point_obj, float(score)))
+        point_obj = candidates[pt_idx][0]
+        scored_results.append((point_obj, float(score)))
         
-    # 4. Sort by the reranker score in descending order
-    reranked_results.sort(key=lambda x: (x[1], str(x[0].id)), reverse=True)
+    if not scored_results:
+        return []
+        
+    scored_results.sort(key=lambda x: (x[1], str(x[0].id)), reverse=True)
     
-    return reranked_results[:top_n]
+    best_score = scored_results[0][1]
+    
+    reranked_results = []
+    for item in scored_results:
+        point_obj, score = item
+        # Always keep at least the very first one if candidates exist, or if it passes floors
+        if len(reranked_results) == 0 or (score >= (best_score - RERANK_MARGIN) and score >= RERANK_FLOOR):
+            reranked_results.append(item)
+            
+    return reranked_results[:RERANK_TOP_N]
 
 if __name__ == "__main__":
     test_query = "What is the penalty risk under Section 194C?"
