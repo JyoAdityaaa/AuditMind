@@ -111,6 +111,7 @@ def _compute_confidence_impl(
                 "numbers_total": 0,
                 "numbers_ungrounded": [],
                 "cited_sources": 0,
+                "raw_score": None,
             },
             "version": "conf-1",
         }
@@ -158,6 +159,7 @@ def _compute_confidence_impl(
                 "numbers_total": 0,
                 "numbers_ungrounded": [],
                 "cited_sources": 0,
+                "raw_score": None,
             },
             "version": "conf-1",
         }
@@ -173,6 +175,10 @@ def _compute_confidence_impl(
                         valid_scores.append(f)
                 except (ValueError, TypeError):
                     pass
+
+    # Sort descending so best score is the maximum, margin is non-negative,
+    # and supporting passages are counted on the top 5 scores.
+    valid_scores.sort(reverse=True)
 
     # 3. Unscored if scores is None or empty
     if scores is None or len(valid_scores) == 0:
@@ -193,6 +199,7 @@ def _compute_confidence_impl(
                 "numbers_total": 0,
                 "numbers_ungrounded": [],
                 "cited_sources": 0,
+                "raw_score": None,
             },
             "version": "conf-1",
         }
@@ -221,7 +228,7 @@ def _compute_confidence_impl(
         margin_signal = 0.5
     else:
         second_best = valid_scores[1]
-        margin_val = best_score - second_best
+        margin_val = max(0.0, best_score - second_best)
         margin_signal = round(margin_val, 4)
         if conf_margin_full <= 0:
             s_margin = 1.0 if margin_val >= 0 else 0.0
@@ -390,17 +397,23 @@ def _compute_confidence_impl(
         )
     )
     composite = max(0, min(100, int(composite)))
+    raw_score = composite
 
     if hard_rules_fired:
         level = "low"
+        max_allowed = max(0, conf_medium_score - 1)
+        final_score = min(composite, max_allowed)
     elif (composite >= conf_high_score and supporting_chunks >= 2) or (
         composite >= conf_high_score and s_margin >= 1.0
     ):
         level = "high"
+        final_score = composite
     elif composite >= conf_medium_score:
         level = "medium"
+        final_score = composite
     else:
         level = "low"
+        final_score = composite
 
     # 7. Diagnostic Reasons
     reasons: List[Dict[str, str]] = list(bad_reasons)
@@ -497,7 +510,7 @@ def _compute_confidence_impl(
 
     return {
         "level": level,
-        "score": composite,
+        "score": final_score,
         "reasons": reasons,
         "signals": {
             "top_score": top_score_signal,
@@ -507,6 +520,7 @@ def _compute_confidence_impl(
             "numbers_total": numbers_total,
             "numbers_ungrounded": numbers_ungrounded,
             "cited_sources": cited_sources,
+            "raw_score": raw_score,
         },
         "version": "conf-1",
     }
@@ -547,6 +561,7 @@ def compute_confidence(
                 "numbers_total": 0,
                 "numbers_ungrounded": [],
                 "cited_sources": 0,
+                "raw_score": None,
             },
             "version": "conf-1",
         }

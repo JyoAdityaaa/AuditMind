@@ -1,7 +1,7 @@
 """
 tests/test_confidence.py — Comprehensive tests for core/confidence.py.
 
-Standalone test suite verifying all 15 specification checks:
+Standalone test suite verifying all 17 specification checks:
 1. cached gives verified
 2. Refusal phrase and no_candidates give no_evidence
 3. scores None gives unscored
@@ -17,6 +17,8 @@ Standalone test suite verifying all 15 specification checks:
 13. Garbage input (None, wrong types, empty strings, huge text) never raises
 14. Settings are read at call time
 15. Hand-written sample with chunk 'Total Revenue 842 711' and scores [5.2, 1.1, -0.5]
+16. Unsorted scores sorted descending, best is max, margin never negative
+17. Hard rule caps score at CONF_MEDIUM_SCORE - 1, keeping raw_score
 """
 
 import os
@@ -195,6 +197,8 @@ def check_06_ungrounded_number_gives_low():
     assert any("9999" in r["text"] and r["tone"] == "bad" for r in res["reasons"]), (
         f"Expected a bad reason naming 9999, got {res['reasons']}"
     )
+    assert res["score"] <= 39, f"Expected score <= 39, got {res['score']}"
+    assert res["signals"]["raw_score"] > 39, f"Expected raw_score > 39, got {res['signals']['raw_score']}"
 
 
 def check_07_question_numbers_ignored():
@@ -402,6 +406,83 @@ def check_15_hand_written_sample():
     assert res["signals"]["cited_sources"] == 1
 
 
+def check_16_unsorted_scores_descending_and_non_negative_margin():
+    ans = "TestCorp reported total revenue of INR 842 crore [1]."
+    chunk = {"1": {"text": "Total Revenue 842 crore"}}
+
+    # 1. scores [0.8, 2.3, 1.1] give best 2.3 and margin 1.2
+    res = compute_confidence(
+        answer=ans,
+        question="What was revenue?",
+        citations_map=chunk,
+        scores=[0.8, 2.3, 1.1],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res["signals"]["top_score"] == 2.3, (
+        f"Expected top_score 2.3, got {res['signals']['top_score']}"
+    )
+    assert res["signals"]["margin"] == 1.2, (
+        f"Expected margin 1.2, got {res['signals']['margin']}"
+    )
+
+    # 2. Check all permutations: margin is never negative for any input order
+    import itertools
+    for perm in itertools.permutations([0.8, 2.3, 1.1]):
+        r = compute_confidence(ans, "q", chunk, list(perm), None, False)
+        assert r["signals"]["top_score"] == 2.3, f"Failed for perm {perm}: top_score {r['signals']['top_score']}"
+        assert r["signals"]["margin"] == 1.2, f"Failed for perm {perm}: margin {r['signals']['margin']}"
+        assert r["signals"]["margin"] >= 0.0, f"Margin negative for perm {perm}"
+
+    # Also test larger unsorted lists with negative numbers
+    unsorted_large = [-5.0, 4.2, -1.0, 3.0, 0.5, 2.0]
+    r_large = compute_confidence(ans, "q", chunk, unsorted_large, None, False)
+    assert r_large["signals"]["top_score"] == 4.2
+    assert r_large["signals"]["margin"] == round(4.2 - 3.0, 4)
+    assert r_large["signals"]["margin"] >= 0.0
+    # Supporting passages counted on first 5 of sorted: [4.2, 3.0, 2.0, 0.5, -1.0] -> 4 passages >= 0.0
+    assert r_large["signals"]["supporting_chunks"] == 4
+
+
+def check_17_hard_rule_score_cap_and_raw_score():
+    ans = "TestCorp reported total revenue of INR 9999 crore [1]."
+    chunk = {"1": {"text": "Total Revenue 842 crore"}}
+    scores = [5.2, 3.5]
+    res = compute_confidence(
+        answer=ans,
+        question="What was revenue?",
+        citations_map=chunk,
+        scores=scores,
+        retrieval_status=None,
+        cached=False,
+    )
+    # Hard rule (ungrounded number 9999) forces level "low"
+    assert res["level"] == "low", f"Expected level 'low', got {res['level']}"
+    # Default CONF_MEDIUM_SCORE is 40; cap is CONF_MEDIUM_SCORE - 1 = 39
+    assert res["score"] is not None and res["score"] <= 39, (
+        f"Expected score <= 39, got {res['score']}"
+    )
+    assert res["signals"]["raw_score"] is not None and res["signals"]["raw_score"] > 39, (
+        f"Expected raw_score > 39, got {res['signals']['raw_score']}"
+    )
+
+    # Test with custom CONF_MEDIUM_SCORE
+    try:
+        os.environ["CONF_MEDIUM_SCORE"] = "50"
+        res_custom = compute_confidence(ans, "q", chunk, scores, None, False)
+        assert res_custom["score"] <= 49, f"Expected score <= 49, got {res_custom['score']}"
+        assert res_custom["signals"]["raw_score"] > 49
+    finally:
+        os.environ.pop("CONF_MEDIUM_SCORE", None)
+
+    # Test hard rule "no citations" also caps score
+    ans_no_cit = "TestCorp reported total revenue of INR 842 crore."
+    res_no_cit = compute_confidence(ans_no_cit, "q", chunk, scores, None, False)
+    assert res_no_cit["level"] == "low"
+    assert res_no_cit["score"] <= 39
+    assert res_no_cit["signals"]["raw_score"] > 39
+
+
 CHECKS = [
     (1, "cached gives verified", check_01_cached),
     (2, "Refusal phrase and no_candidates give no_evidence", check_02_refusal_and_no_candidates),
@@ -418,6 +499,8 @@ CHECKS = [
     (13, "Garbage input (None, wrong types, empty strings, huge text) never raises", check_13_garbage_input_never_raises),
     (14, "Settings are read at call time", check_14_settings_read_at_call_time),
     (15, "Hand-written sample with chunk 'Total Revenue 842 711' and scores [5.2, 1.1, -0.5]", check_15_hand_written_sample),
+    (16, "Unsorted scores sorted descending, best is max, margin never negative", check_16_unsorted_scores_descending_and_non_negative_margin),
+    (17, "Hard rule caps score at CONF_MEDIUM_SCORE - 1, keeping raw_score", check_17_hard_rule_score_cap_and_raw_score),
 ]
 
 
@@ -426,7 +509,7 @@ def main():
     failed = 0
 
     print("=" * 70)
-    print("AuditMind Confidence Badge Test Suite (15 Checks)")
+    print(f"AuditMind Confidence Badge Test Suite ({len(CHECKS)} Checks)")
     print("=" * 70)
 
     for num, name, fn in CHECKS:
