@@ -30,9 +30,10 @@ from core.chunker import chunk_document
 # Import our chunker for parsing and scanned PDF detection
 from core.chunker import chunk_document, pdf_has_scanned_pages
 # Auth system
-from core.db import init_db, log_activity
+from core.db import init_db, log_activity, record_answer_confirmation
 from core.auth import get_user_from_token, check_api_key, bootstrap_admin
 from core.auth_routes import router as auth_router
+from core.confidence import compute_confidence
 
 load_dotenv()
 
@@ -490,6 +491,31 @@ def _get_user_id(request) -> int:
 # in memory until confirmed (or the process restarts).
 pending_responses: Dict[str, Dict[str, Any]] = {}
 
+
+def _store_pending_response(response_id: str, entry: Dict[str, Any]) -> None:
+    """Store entry in pending_responses, removing entries > 6 hours old and keeping at most 500 entries."""
+    now = time.time()
+    entry["created_at_ts"] = now
+
+    # 1. Remove entries older than 6 hours (21600 seconds)
+    cutoff = now - 21600
+    expired = [k for k, v in pending_responses.items() if v.get("created_at_ts", 0) < cutoff]
+    for k in expired:
+        pending_responses.pop(k, None)
+
+    # 2. Insert new entry
+    pending_responses[response_id] = entry
+
+    # 3. Keep at most 500 entries (drop oldest by created_at_ts)
+    if len(pending_responses) > 500:
+        sorted_keys = sorted(
+            pending_responses.keys(),
+            key=lambda k: pending_responses[k].get("created_at_ts", 0)
+        )
+        for k in sorted_keys[: len(pending_responses) - 500]:
+            pending_responses.pop(k, None)
+
+
 class QueryRequest(BaseModel):
     question: str
     history: List[Dict[str, Any]] = []
@@ -498,6 +524,7 @@ class QueryRequest(BaseModel):
     skip_cache: bool = False
     regenerate: bool = False
 
+
 class QueryResponse(BaseModel):
     response: str
     cached: bool
@@ -505,12 +532,17 @@ class QueryResponse(BaseModel):
     citations_map: Dict[str, Any] = {}
     response_id: Optional[str] = None  # Present only for non-cached responses awaiting confirmation
     retrieval_status: Optional[str] = None
+    confidence: Optional[Dict[str, Any]] = None
+
 
 class ClearCacheRequest(BaseModel):
     document_id: Optional[str] = None
 
+
 class CacheConfirmRequest(BaseModel):
     response_id: str
+    note: Optional[str] = None
+
 
 @app.post("/clear-cache")
 def api_clear_cache(payload: ClearCacheRequest, request: Request):
@@ -523,6 +555,7 @@ def api_clear_cache(payload: ClearCacheRequest, request: Request):
         logger.error(f"Failed to clear cache: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+
 @app.post("/cache/confirm")
 def confirm_cache(payload: CacheConfirmRequest, request: Request):
     """
@@ -531,15 +564,86 @@ def confirm_cache(payload: CacheConfirmRequest, request: Request):
     Reviewer and admin may confirm any pending response they own;
     admin may confirm any response.
     """
+    if payload.note and len(payload.note) > 500:
+        raise HTTPException(status_code=400, detail="Note cannot exceed 500 characters.")
+
     entry = pending_responses.pop(payload.response_id, None)
     if entry is None:
         raise HTTPException(status_code=404, detail="Response ID not found or already confirmed.")
+
     # Ownership check: users can only confirm their own responses; admins can confirm any
     requester = getattr(request.state, "user", None)
     if requester and requester.get("role") != "admin":
         owner_id = entry.get("user_id")
         if owner_id is not None and owner_id != requester.get("user_id"):
             raise HTTPException(status_code=403, detail="You can only confirm your own responses.")
+
+    # Rules enforced on the server:
+    # - level "no_evidence" gives HTTP 400
+    # - level "low" or "unscored" requires a note of at least 10 characters, otherwise HTTP 400
+    conf_level = entry.get("confidence_level")
+    conf_score = entry.get("confidence_score")
+    if conf_level == "no_evidence":
+        raise HTTPException(status_code=400, detail="Answers with no evidence cannot be confirmed to cache.")
+    if conf_level in ("low", "unscored"):
+        note_text = (payload.note or "").strip()
+        if len(note_text) < 10:
+            raise HTTPException(
+                status_code=400,
+                detail="Confirming low or unscored answers requires an explanatory note of at least 10 characters."
+            )
+
+    # Check save_to_cache guardrails to detect if it refuses to save
+    resp_text = entry.get("response", "")
+    top_score_val = entry.get("top_score")
+    q_text = entry.get("question", "")
+
+    refusal_reason = None
+    if not resp_text or not resp_text.strip():
+        refusal_reason = "Empty response text, skipping cache save."
+    else:
+        fallback_phrases = [
+            "cannot find",
+            "no relevant source",
+            "i cannot find the answer",
+            "no answer could be generated",
+            "an error occurred"
+        ]
+        resp_lower = resp_text.lower()
+        if any(phrase in resp_lower for phrase in fallback_phrases):
+            refusal_reason = "Response contains fallback or error phrase, skipping cache save."
+        elif top_score_val is not None and top_score_val < -4.0:
+            refusal_reason = f"Top retrieval score ({top_score_val}) below confidence threshold (-4.0), skipping cache save."
+        else:
+            # Table fallback ratio check
+            quoted_phrases = re.findall(r'["\']([^"\']{3,50})["\']', q_text)
+            user_fallbacks = [p.lower() for p in quoted_phrases if any(w in p.lower() for w in ["not found", "n/a", "not available", "none", "no"])]
+            user_fallbacks.extend(["not found in the document", "not found", "n/a", "not available"])
+            table_lines = [line for line in resp_text.splitlines() if line.strip().startswith("|") and "|---" not in line and "| :-" not in line]
+            if len(table_lines) > 2:
+                total_cells = 0
+                fallback_cells = 0
+                for line in table_lines[1:]:
+                    cells = [c.strip() for c in line.split("|")[1:-1]]
+                    for cell in cells:
+                        if not cell:
+                            continue
+                        total_cells += 1
+                        if any(fb in cell.lower() for fb in user_fallbacks):
+                            fallback_cells += 1
+                if total_cells > 0 and (fallback_cells / total_cells) > 0.35:
+                    ratio = fallback_cells / total_cells
+                    refusal_reason = f"High fallback cell ratio ({ratio:.1%} > 35%) in table response, skipping cache save."
+
+    if refusal_reason:
+        logger.info(f"save_to_cache guardrail refused confirmation for response_id={payload.response_id}: {refusal_reason}")
+        return {
+            "status": "saved",
+            "response_id": payload.response_id,
+            "saved": False,
+            "reason": refusal_reason
+        }
+
     try:
         save_to_cache(
             entry["embeddings"],
@@ -548,9 +652,25 @@ def confirm_cache(payload: CacheConfirmRequest, request: Request):
             document_filter=entry["document_filter"],
             top_score=entry["top_score"]
         )
-        logger.info(f"User confirmed cache write for response_id={payload.response_id}, question='{entry['question']}'")
-        _log_user_action(request, "cache_confirm", f"response_id={payload.response_id}")
-        return {"status": "saved", "response_id": payload.response_id}
+        logger.info(f"User confirmed cache write for response_id={payload.response_id}")
+
+        user_id_val = requester.get("user_id") if requester else None
+        record_answer_confirmation(
+            response_id=payload.response_id,
+            confirmed_by=user_id_val,
+            level=conf_level,
+            score=conf_score,
+            note=payload.note,
+            question=entry.get("question", "")
+        )
+
+        note_len = len(payload.note.strip()) if payload.note else 0
+        _log_user_action(request, "cache_confirm", f"level={conf_level or 'unknown'}, note_len={note_len}")
+        return {
+            "status": "saved",
+            "response_id": payload.response_id,
+            "saved": True
+        }
     except Exception as e:
         logger.error(f"Failed to write confirmed response to cache: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -588,12 +708,26 @@ def ask_question(payload: QueryRequest, request: Request):
             if cached_response:
                 logger.info(f"Cache HIT for query: '{question}' (similarity: {score:.4f})")
                 
+                cached_conf = None
+                try:
+                    cached_conf = compute_confidence(
+                        answer=cached_response,
+                        question=question,
+                        citations_map={},
+                        scores=None,
+                        retrieval_status=None,
+                        cached=True
+                    )
+                except Exception as e:
+                    logger.warning("compute_confidence error on cache hit: %s", e)
+
                 user_hist = chat_history_store.setdefault(user_id, [])
                 user_hist.append({
                     "id": str(uuid.uuid4()),
                     "question": question,
                     "response": cached_response,
-                    "cached": True
+                    "cached": True,
+                    "confidence": cached_conf
                 })
                 if len(user_hist) > _HISTORY_MAX_PER_USER:
                     chat_history_store[user_id] = user_hist[-_HISTORY_MAX_PER_USER:]
@@ -601,7 +735,8 @@ def ask_question(payload: QueryRequest, request: Request):
                 return QueryResponse(
                     response=cached_response,
                     cached=True,
-                    logs=[f"System: Answer retrieved directly from semantic cache (similarity: {score:.4f})."]
+                    logs=[f"System: Answer retrieved directly from semantic cache (similarity: {score:.4f})."],
+                    confidence=cached_conf
                 )
         except Exception as e:
             logger.warning(f"Failed to check cache: {str(e)}")
@@ -630,10 +765,16 @@ def ask_question(payload: QueryRequest, request: Request):
         chunk_lookup = {}
         source_idx_lookup = {}
         top_score = None
+        scores = []
         
         for idx, chunk in enumerate(retrieved_chunks):
             point = chunk[0] if isinstance(chunk, (tuple, list)) and len(chunk) > 0 else chunk
             score = chunk[1] if isinstance(chunk, (tuple, list)) and len(chunk) > 1 else None
+            if score is not None:
+                try:
+                    scores.append(float(score))
+                except (ValueError, TypeError):
+                    pass
             if idx == 0 and score is not None:
                 top_score = score
             if hasattr(point, "payload") and point.payload:
@@ -730,17 +871,33 @@ def ask_question(payload: QueryRequest, request: Request):
             response_text
         )
         
+        # Compute confidence badge and diagnostic signals
+        conf_res = None
+        try:
+            conf_res = compute_confidence(
+                answer=formatted_response,
+                question=question,
+                citations_map=citations_map,
+                scores=scores,
+                retrieval_status=retrieval_status,
+                cached=False
+            )
+        except Exception as e:
+            logger.warning("compute_confidence error in /ask: %s", e)
+
         # Store response in pending store — will only be written to semantic cache
         # if the user explicitly confirms via POST /cache/confirm.
         response_id = str(uuid.uuid4())
-        pending_responses[response_id] = {
+        _store_pending_response(response_id, {
             "embeddings": embeddings,
             "question": question,
             "response": formatted_response,
             "document_filter": doc_filter_key,
             "top_score": top_score,
             "user_id": user_id,
-        }
+            "confidence_level": conf_res.get("level") if conf_res else None,
+            "confidence_score": conf_res.get("score") if conf_res else None,
+        })
         logger.info(f"Stored pending response response_id={response_id} (awaiting user confirmation to cache)")
             
         user_hist = chat_history_store.setdefault(user_id, [])
@@ -750,7 +907,8 @@ def ask_question(payload: QueryRequest, request: Request):
             "response": formatted_response,
             "cached": False,
             "citations_map": citations_map,
-            "logs": logs
+            "logs": logs,
+            "confidence": conf_res
         })
         if len(user_hist) > _HISTORY_MAX_PER_USER:
             chat_history_store[user_id] = user_hist[-_HISTORY_MAX_PER_USER:]
@@ -766,7 +924,8 @@ def ask_question(payload: QueryRequest, request: Request):
             logs=logs,
             citations_map=citations_map,
             response_id=response_id,
-            retrieval_status=retrieval_status
+            retrieval_status=retrieval_status,
+            confidence=conf_res
         )
     except Exception as e:
         logger.error(f"Error executing agent pipeline: {str(e)}")
@@ -794,11 +953,25 @@ async def chat_stream(payload: QueryRequest, request: Request):
             try:
                 cached_response, score = check_cache(embeddings, question, threshold=0.92, document_filter=doc_filter_key)
                 if cached_response:
+                    cached_conf = None
+                    try:
+                        cached_conf = compute_confidence(
+                            answer=cached_response,
+                            question=question,
+                            citations_map={},
+                            scores=None,
+                            retrieval_status=None,
+                            cached=True
+                        )
+                    except Exception as e:
+                        logger.warning("compute_confidence failed on streaming cache hit: %s", e)
+
                     data = {
                         "type": "cached",
                         "response": cached_response,
                         "cached": True,
-                        "logs": [f"System: Answer retrieved directly from semantic cache (similarity: {score:.4f})."]
+                        "logs": [f"System: Answer retrieved directly from semantic cache (similarity: {score:.4f})."],
+                        "confidence": cached_conf
                     }
                     yield f"data: {json.dumps(data)}\n\n"
                     return
@@ -834,16 +1007,23 @@ async def chat_stream(payload: QueryRequest, request: Request):
 
         response_text = state.get("response", "No answer could be generated.")
         logs = state.get("logs", [])
+        retrieval_status = state.get("retrieval_status")
         retrieved_chunks = state.get("retrieved_chunks", [])
 
         # Build chunk and source index lookup dictionaries for citations
         chunk_lookup = {}
         source_idx_lookup = {}
         top_score = None
+        scores = []
         
         for idx, chunk in enumerate(retrieved_chunks):
             point = chunk[0] if isinstance(chunk, (tuple, list)) and len(chunk) > 0 else chunk
             score = chunk[1] if isinstance(chunk, (tuple, list)) and len(chunk) > 1 else None
+            if score is not None:
+                try:
+                    scores.append(float(score))
+                except (ValueError, TypeError):
+                    pass
             if idx == 0 and score is not None:
                 top_score = score
             if hasattr(point, "payload") and point.payload:
@@ -940,15 +1120,30 @@ async def chat_stream(payload: QueryRequest, request: Request):
             response_text
         )
 
+        conf_res = None
+        try:
+            conf_res = compute_confidence(
+                answer=formatted_response,
+                question=question,
+                citations_map=citations_map,
+                scores=scores,
+                retrieval_status=retrieval_status,
+                cached=False
+            )
+        except Exception as e:
+            logger.warning("compute_confidence failed in chat_stream: %s", e)
+
         response_id = str(uuid.uuid4())
-        pending_responses[response_id] = {
+        _store_pending_response(response_id, {
             "embeddings": embeddings,
             "question": question,
             "response": formatted_response,
             "document_filter": doc_filter_key,
             "top_score": top_score,
             "user_id": user_id,
-        }
+            "confidence_level": conf_res.get("level") if conf_res else None,
+            "confidence_score": conf_res.get("score") if conf_res else None,
+        })
 
         result_data = {
             "type": "result",
@@ -956,7 +1151,8 @@ async def chat_stream(payload: QueryRequest, request: Request):
             "cached": False,
             "logs": logs,
             "citations_map": citations_map,
-            "response_id": response_id
+            "response_id": response_id,
+            "confidence": conf_res
         }
         yield f"data: {json.dumps(result_data)}\n\n"
 

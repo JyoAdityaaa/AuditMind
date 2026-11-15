@@ -256,7 +256,15 @@
         messagesInner.innerHTML = '';
         transitionToConversation();
         appendUserMessage(threadData.question);
-        appendAIMessage(threadData.response, threadData.logs, threadData.cached, threadData.citationsMap, threadData.question);
+        appendAIMessage(
+          threadData.response,
+          threadData.logs,
+          threadData.cached,
+          threadData.citationsMap,
+          threadData.question,
+          threadData.responseId || null,
+          threadData.confidence || null
+        );
         scrollToBottom();
       } else {
         transitionToConversation();
@@ -707,9 +715,26 @@
         });
         const data = await fallbackRes.json();
         loadingEl.remove();
-        appendAIMessage(data.response, data.logs, data.cached, data.citations_map, query, data.response_id || null);
+        appendAIMessage(
+          data.response,
+          data.logs,
+          data.cached,
+          data.citations_map,
+          query,
+          data.response_id || null,
+          data.confidence || null
+        );
         chatHistory.push({ role: 'user', content: query });
         chatHistory.push({ role: 'assistant', content: data.response });
+        addToHistory(query, {
+          question: query,
+          response: data.response,
+          logs: data.logs,
+          cached: data.cached,
+          citationsMap: data.citations_map,
+          responseId: data.response_id,
+          confidence: data.confidence
+        });
         return;
       }
 
@@ -736,12 +761,36 @@
                 updateAuditStepper(stepperBox, event.step, event.title, event.details);
               } else if (event.type === 'cached') {
                 loadingEl.remove();
-                appendAIMessage(event.response, event.logs || [], true, {}, query);
+                appendAIMessage(
+                  event.response,
+                  event.logs || [],
+                  true,
+                  {},
+                  query,
+                  null,
+                  event.confidence || null
+                );
                 chatHistory.push({ role: 'user', content: query });
                 chatHistory.push({ role: 'assistant', content: event.response });
+                addToHistory(query, {
+                  question: query,
+                  response: event.response,
+                  logs: event.logs,
+                  cached: true,
+                  citationsMap: {},
+                  confidence: event.confidence
+                });
               } else if (event.type === 'result') {
                 loadingEl.remove();
-                appendAIMessage(event.response, event.logs || [], false, event.citations_map || {}, query, event.response_id || null);
+                appendAIMessage(
+                  event.response,
+                  event.logs || [],
+                  false,
+                  event.citations_map || {},
+                  query,
+                  event.response_id || null,
+                  event.confidence || null
+                );
                 chatHistory.push({ role: 'user', content: query });
                 chatHistory.push({ role: 'assistant', content: event.response });
                 addToHistory(query, {
@@ -749,7 +798,9 @@
                   response: event.response,
                   logs: event.logs,
                   cached: false,
-                  citationsMap: event.citations_map
+                  citationsMap: event.citations_map,
+                  responseId: event.response_id,
+                  confidence: event.confidence
                 });
               }
             } catch (e) {
@@ -947,6 +998,153 @@
   }
 
 
+  // === CONFIDENCE BADGE & SIGNALS PANEL ===
+  function createConfidenceBadgeElement(confidence, cached) {
+    const container = document.createElement('div');
+    container.className = 'confidence-container';
+
+    const conf = confidence || (cached ? {
+      level: 'verified',
+      score: null,
+      reasons: [{ text: 'Previously confirmed and saved to the shared cache', tone: 'ok' }],
+      signals: {}
+    } : {
+      level: 'unscored',
+      score: null,
+      reasons: [{ text: 'Retrieval scores were not available for this answer', tone: 'warn' }],
+      signals: {}
+    });
+
+    const level = conf.level || 'unscored';
+    const score = conf.score;
+    const reasons = conf.reasons || [];
+    const signals = conf.signals || {};
+
+    const levelLabels = {
+      'high': 'High evidence',
+      'medium': 'Medium evidence',
+      'low': 'Low evidence',
+      'no_evidence': 'No evidence',
+      'verified': 'Verified (previously confirmed)',
+      'unscored': 'Unscored'
+    };
+    const labelText = levelLabels[level] || 'Unscored';
+
+    // Badge Chip
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `confidence-chip confidence-chip-${level}`;
+    chip.setAttribute('aria-expanded', 'false');
+    chip.setAttribute('aria-label', `Evidence confidence: ${labelText}. Click to toggle details.`);
+
+    const chipIcon = document.createElement('span');
+    chipIcon.className = 'confidence-chip-icon';
+    chipIcon.setAttribute('aria-hidden', 'true');
+    chip.appendChild(chipIcon);
+
+    const chipText = document.createElement('span');
+    chipText.className = 'confidence-chip-text';
+    chipText.textContent = labelText + (score !== null && score !== undefined ? ` (${score}/100)` : '');
+    chip.appendChild(chipText);
+
+    const chevron = document.createElement('span');
+    chevron.className = 'confidence-chip-chevron';
+    chevron.textContent = ' ▾';
+    chip.appendChild(chevron);
+
+    container.appendChild(chip);
+
+    // Expandable Panel
+    const panel = document.createElement('div');
+    panel.className = 'confidence-panel';
+    panel.style.display = 'none';
+
+    // 1. Header: Level and Score
+    const header = document.createElement('div');
+    header.className = 'confidence-panel-header';
+    const headerText = document.createElement('strong');
+    headerText.textContent = `Evidence Level: ${labelText}` + (score !== null && score !== undefined ? ` • Score: ${score}/100` : '');
+    header.appendChild(headerText);
+    panel.appendChild(header);
+
+    // 2. Reasons List
+    if (reasons.length > 0) {
+      const reasonsTitle = document.createElement('div');
+      reasonsTitle.className = 'confidence-section-title';
+      reasonsTitle.textContent = 'Assessment Reasons:';
+      panel.appendChild(reasonsTitle);
+
+      const reasonsList = document.createElement('ul');
+      reasonsList.className = 'confidence-reasons-list';
+      reasons.forEach(r => {
+        const li = document.createElement('li');
+        li.className = `confidence-reason confidence-reason-${r.tone || 'ok'}`;
+
+        const toneTag = document.createElement('span');
+        toneTag.className = 'confidence-tone-tag';
+        toneTag.textContent = r.tone === 'bad' ? '✖ ' : (r.tone === 'warn' ? '⚠ ' : '✔ ');
+        li.appendChild(toneTag);
+
+        const textSpan = document.createElement('span');
+        textSpan.textContent = r.text || '';
+        li.appendChild(textSpan);
+
+        reasonsList.appendChild(li);
+      });
+      panel.appendChild(reasonsList);
+    }
+
+    // 3. Signals Table
+    const signalsTitle = document.createElement('div');
+    signalsTitle.className = 'confidence-section-title';
+    signalsTitle.textContent = 'Diagnostic Signals:';
+    panel.appendChild(signalsTitle);
+
+    const table = document.createElement('table');
+    table.className = 'confidence-signals-table';
+
+    const rows = [
+      ['Best score', signals.top_score !== null && signals.top_score !== undefined ? String(signals.top_score) : 'N/A'],
+      ['Margin', signals.margin !== null && signals.margin !== undefined ? String(signals.margin) : 'N/A'],
+      ['Supporting passages', signals.supporting_chunks !== undefined && signals.supporting_chunks !== null ? String(signals.supporting_chunks) : '0'],
+      ['Citation coverage', signals.citation_coverage !== null && signals.citation_coverage !== undefined ? `${Math.round(signals.citation_coverage * 100)}%` : 'N/A'],
+      ['Numbers checked', signals.numbers_total !== undefined && signals.numbers_total !== null ? String(signals.numbers_total) : '0'],
+      ['Numbers not found', (signals.numbers_ungrounded && signals.numbers_ungrounded.length > 0) ? signals.numbers_ungrounded.join(', ') : 'None']
+    ];
+
+    rows.forEach(([label, val]) => {
+      const tr = document.createElement('tr');
+      const tdLabel = document.createElement('td');
+      tdLabel.className = 'signal-label';
+      tdLabel.textContent = label;
+      const tdVal = document.createElement('td');
+      tdVal.className = 'signal-value';
+      tdVal.textContent = val;
+      tr.appendChild(tdLabel);
+      tr.appendChild(tdVal);
+      table.appendChild(tr);
+    });
+    panel.appendChild(table);
+
+    // 4. Footnote
+    const footnote = document.createElement('div');
+    footnote.className = 'confidence-footnote';
+    footnote.textContent = 'Evidence confidence measures how well the retrieved text supports the answer. It does not prove the answer is correct.';
+    panel.appendChild(footnote);
+
+    container.appendChild(panel);
+
+    // Toggle click handler
+    chip.addEventListener('click', () => {
+      const isExpanded = chip.getAttribute('aria-expanded') === 'true';
+      chip.setAttribute('aria-expanded', String(!isExpanded));
+      panel.style.display = isExpanded ? 'none' : 'block';
+      chevron.textContent = isExpanded ? ' ▾' : ' ▴';
+    });
+
+    return container;
+  }
+
   // === MESSAGE RENDERING ===
   function appendUserMessage(text) {
     const div = document.createElement('div');
@@ -955,7 +1153,7 @@
     messagesInner.appendChild(div);
   }
 
-  function appendAIMessage(responseText, logs, cached, citationsMap = {}, userQuestion = '', responseId = null) {
+  function appendAIMessage(responseText, logs, cached, citationsMap = {}, userQuestion = '', responseId = null, confidence = null) {
     const div = document.createElement('div');
     div.className = 'message message-ai';
 
@@ -966,7 +1164,13 @@
 
     const citationHTML = parseCitations(responseText, citationsMap);
     const logHTML = createAgentLogHTML(logs);
-    
+
+    const level = (confidence && confidence.level) ? confidence.level : (cached ? 'verified' : 'unscored');
+
+    // Confirm button shown for high, medium, low and unscored answers that are not cached; hidden for no_evidence and verified.
+    const canShowConfirm = !cached && responseId && level !== 'no_evidence' && level !== 'verified' &&
+      (!window.AuditAuth || !window.AuditAuth.currentUser || window.AuditAuth.currentUser()?.role !== 'user');
+
     const actionHTML = `
       <div class="message-actions" style="margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <button class="btn-copy-response" style="background:var(--bg-base, #F8FAFC);border:1px solid var(--border-subtle, #E2E8F0);color:var(--text-secondary, #475569);padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.2s ease;">
@@ -981,13 +1185,26 @@
           Regenerate Answer
         </button>
         ` : ''}
-        ${(!cached && responseId && (!window.AuditAuth || !window.AuditAuth.currentUser || window.AuditAuth.currentUser()?.role !== 'user')) ? `
-        <button class="btn-confirm-cache" data-response-id="${escapeHtml(responseId)}" title="Save this answer to the semantic cache for future queries" style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);color:#10b981;padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.2s ease;">
+        ${canShowConfirm ? `
+        <button class="btn-confirm-cache" data-response-id="${escapeHtml(responseId)}" data-level="${escapeHtml(level)}" title="Save this answer to the semantic cache for future queries" style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);color:#10b981;padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.2s ease;">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
           <span class="confirm-text">Confirm Answer (Save to Cache)</span>
         </button>
         ` : ''}
       </div>
+      ${canShowConfirm && (level === 'low' || level === 'unscored') ? `
+      <div class="confirm-note-form" style="display:none;margin-top:10px;padding:12px;background:var(--bg-surface,#fff);border:1px solid var(--border-subtle,#e2e8f0);border-radius:var(--radius-md,8px);max-width:540px;">
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-secondary,#334155);">
+          Confirming this answer requires an explanatory note (at least 10 characters):
+        </label>
+        <textarea class="confirm-note-input" rows="2" style="width:100%;padding:8px;font-size:12px;border:1px solid var(--border-subtle,#e2e8f0);border-radius:var(--radius-sm,6px);box-sizing:border-box;resize:vertical;" placeholder="Explain why this answer should be confirmed to cache..."></textarea>
+        <div class="confirm-note-error" style="color:var(--accent-rose,#e11d48);font-size:11px;margin-top:4px;display:none;"></div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button type="button" class="btn-confirm-submit" style="background:var(--accent-emerald,#059669);color:#fff;border:none;padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;">Confirm anyway</button>
+          <button type="button" class="btn-confirm-cancel" style="background:transparent;border:1px solid var(--border-subtle,#e2e8f0);color:var(--text-secondary,#334155);padding:5px 12px;border-radius:6px;font-size:12px;cursor:pointer;">Cancel</button>
+        </div>
+      </div>
+      ` : ''}
     `;
 
     // ── Timestamp (IST) ──────────────────────────────────────────────────────
@@ -1011,6 +1228,16 @@
         </div>
       </div>
     `;
+
+    // Insert confidence chip & panel right under response-text / logHTML, before actions
+    const contentEl = div.querySelector('.message-content');
+    const actionsEl = div.querySelector('.message-actions');
+    const badgeEl = createConfidenceBadgeElement(confidence, cached);
+    if (contentEl && actionsEl) {
+      contentEl.insertBefore(badgeEl, actionsEl);
+    } else if (contentEl) {
+      contentEl.appendChild(badgeEl);
+    }
 
     messagesInner.appendChild(div);
     _updateTimestamps();
@@ -1070,43 +1297,148 @@
 
     // Confirm Answer (Save to Cache) click handler
     const confirmBtn = div.querySelector('.btn-confirm-cache');
+    const noteForm = div.querySelector('.confirm-note-form');
+
     if (confirmBtn) {
-      confirmBtn.addEventListener('click', async () => {
-        const rid = confirmBtn.dataset.responseId;
-        if (!rid) return;
+      const rid = confirmBtn.dataset.responseId;
+      const btnLevel = confirmBtn.dataset.level || level;
 
-        confirmBtn.disabled = true;
-        confirmBtn.style.opacity = '0.6';
-        const confirmSpan = confirmBtn.querySelector('.confirm-text');
-        if (confirmSpan) confirmSpan.textContent = 'Saving...';
+      if (btnLevel === 'low' || btnLevel === 'unscored') {
+        // Low/unscored answers: open inline note form
+        confirmBtn.addEventListener('click', () => {
+          if (noteForm) {
+            noteForm.style.display = 'block';
+            confirmBtn.style.display = 'none';
+            const noteInput = noteForm.querySelector('.confirm-note-input');
+            if (noteInput) noteInput.focus();
+          }
+        });
 
-        try {
-          const res = await fetch('/cache/confirm', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ response_id: rid })
+        if (noteForm) {
+          const submitBtn = noteForm.querySelector('.btn-confirm-submit');
+          const cancelBtn = noteForm.querySelector('.btn-confirm-cancel');
+          const noteInput = noteForm.querySelector('.confirm-note-input');
+          const errDiv = noteForm.querySelector('.confirm-note-error');
+
+          cancelBtn.addEventListener('click', () => {
+            noteForm.style.display = 'none';
+            confirmBtn.style.display = 'inline-flex';
+            if (errDiv) {
+              errDiv.style.display = 'none';
+              errDiv.textContent = '';
+            }
           });
 
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || `Server error ${res.status}`);
-          }
+          submitBtn.addEventListener('click', async () => {
+            const noteVal = (noteInput.value || '').trim();
+            if (noteVal.length < 10) {
+              if (errDiv) {
+                errDiv.textContent = 'Note must be at least 10 characters explaining the confirmation rationale.';
+                errDiv.style.display = 'block';
+              }
+              return;
+            }
 
-          // Swap to confirmed state
-          confirmBtn.style.background = 'rgba(16,185,129,0.25)';
-          confirmBtn.style.borderColor = '#10b981';
-          confirmBtn.style.opacity = '1';
-          confirmBtn.style.cursor = 'default';
-          if (confirmSpan) confirmSpan.textContent = 'Saved to Cache';
-          showToast('Answer confirmed and saved to semantic cache.', 'success');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Saving...';
+            if (errDiv) {
+              errDiv.style.display = 'none';
+              errDiv.textContent = '';
+            }
 
-        } catch (err) {
-          confirmBtn.disabled = false;
-          confirmBtn.style.opacity = '1';
-          if (confirmSpan) confirmSpan.textContent = 'Confirm Answer (Save to Cache)';
-          showToast('Could not save to cache: ' + err.message, 'error');
+            try {
+              const res = await fetch('/cache/confirm', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ response_id: rid, note: noteVal })
+              });
+
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                throw new Error(data.detail || `Server error ${res.status}`);
+              }
+
+              if (data.saved === false) {
+                const reason = data.reason || 'Guardrail refused cache save';
+                if (errDiv) {
+                  errDiv.textContent = 'Cache save refused: ' + reason;
+                  errDiv.style.display = 'block';
+                }
+                showToast('Cache save refused: ' + reason, 'warn');
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Confirm anyway';
+                return;
+              }
+
+              // Successful save
+              noteForm.style.display = 'none';
+              confirmBtn.style.display = 'inline-flex';
+              confirmBtn.disabled = true;
+              confirmBtn.style.background = 'rgba(16,185,129,0.25)';
+              confirmBtn.style.borderColor = '#10b981';
+              confirmBtn.style.opacity = '1';
+              confirmBtn.style.cursor = 'default';
+              const confirmSpan = confirmBtn.querySelector('.confirm-text');
+              if (confirmSpan) confirmSpan.textContent = 'Saved to Cache';
+              showToast('Answer confirmed and saved to semantic cache.', 'success');
+
+            } catch (err) {
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'Confirm anyway';
+              if (errDiv) {
+                errDiv.textContent = err.message;
+                errDiv.style.display = 'block';
+              }
+              showToast('Could not save to cache: ' + err.message, 'error');
+            }
+          });
         }
-      });
+
+      } else {
+        // High or medium answers: confirm directly
+        confirmBtn.addEventListener('click', async () => {
+          confirmBtn.disabled = true;
+          confirmBtn.style.opacity = '0.6';
+          const confirmSpan = confirmBtn.querySelector('.confirm-text');
+          if (confirmSpan) confirmSpan.textContent = 'Saving...';
+
+          try {
+            const res = await fetch('/cache/confirm', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ response_id: rid })
+            });
+
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(data.detail || `Server error ${res.status}`);
+            }
+
+            if (data.saved === false) {
+              const reason = data.reason || 'Guardrail refused cache save';
+              confirmBtn.disabled = false;
+              confirmBtn.style.opacity = '1';
+              if (confirmSpan) confirmSpan.textContent = 'Confirm Answer (Save to Cache)';
+              showToast('Cache save refused: ' + reason, 'warn');
+              return;
+            }
+
+            // Swap to confirmed state
+            confirmBtn.style.background = 'rgba(16,185,129,0.25)';
+            confirmBtn.style.borderColor = '#10b981';
+            confirmBtn.style.opacity = '1';
+            confirmBtn.style.cursor = 'default';
+            if (confirmSpan) confirmSpan.textContent = 'Saved to Cache';
+            showToast('Answer confirmed and saved to semantic cache.', 'success');
+
+          } catch (err) {
+            confirmBtn.disabled = false;
+            confirmBtn.style.opacity = '1';
+            if (confirmSpan) confirmSpan.textContent = 'Confirm Answer (Save to Cache)';
+            showToast('Could not save to cache: ' + err.message, 'error');
+          }
+        });
+      }
     }
 
     scrollToBottom();

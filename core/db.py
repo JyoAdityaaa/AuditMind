@@ -92,6 +92,20 @@ def init_db() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_activity_created_at
                 ON activity_log(created_at);
+
+            CREATE TABLE IF NOT EXISTS answer_confirmations (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                response_id   TEXT,
+                confirmed_by  INTEGER,
+                confirmed_at  TEXT NOT NULL,
+                level         TEXT,
+                score         INTEGER,
+                note          TEXT,
+                question_hash TEXT
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_confirmations_response_id
+                ON answer_confirmations(response_id);
         """)
     logger.info("DB initialised at %s", _DB_PATH)
 
@@ -254,4 +268,26 @@ def get_recent_activity(limit: int = 100) -> list:
             (limit,)
         ).fetchall()
         return [dict(r) for r in rows]
+
+
+def record_answer_confirmation(
+    response_id: str,
+    confirmed_by: int | None,
+    level: str | None,
+    score: int | None,
+    note: str | None,
+    question: str,
+) -> None:
+    """Record an answer confirmation in SQLite. Stores sha256 of question, never raw text."""
+    import hashlib
+    q_hash = hashlib.sha256(question.encode("utf-8")).hexdigest() if question else None
+    with get_conn() as conn:
+        conn.execute(
+            """
+            INSERT INTO answer_confirmations (
+                response_id, confirmed_by, confirmed_at, level, score, note, question_hash
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (response_id, confirmed_by, _utcnow(), level, score, note, q_hash),
+        )
 

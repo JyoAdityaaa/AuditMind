@@ -429,6 +429,180 @@
   background: var(--accent-emerald);
 }
 
+/* Confidence Badge & Panel */
+.confidence-container {
+  display: block;
+  margin: var(--space-sm, 8px) 0;
+}
+
+.confidence-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs, 4px);
+  padding: 3px 10px;
+  border-radius: var(--radius-full, 9999px);
+  font-size: var(--fs-xs, 11px);
+  font-weight: var(--fw-semibold, 600);
+  cursor: pointer;
+  background: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-subtle, #E2E8F0);
+  color: var(--text-secondary, #334155);
+  transition: all var(--duration-fast, 150ms) ease;
+  user-select: none;
+  font-family: inherit;
+}
+
+.confidence-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-card);
+}
+
+.confidence-chip-icon {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.confidence-chip-high,
+.confidence-chip-verified {
+  background: var(--accent-emerald-soft, rgba(5, 150, 105, 0.1));
+  border-color: rgba(5, 150, 105, 0.3);
+  color: var(--accent-emerald, #059669);
+}
+.confidence-chip-high .confidence-chip-icon,
+.confidence-chip-verified .confidence-chip-icon {
+  background: var(--accent-emerald, #059669);
+}
+
+.confidence-chip-medium {
+  background: var(--accent-amber-soft, rgba(217, 119, 6, 0.1));
+  border-color: rgba(217, 119, 6, 0.3);
+  color: var(--accent-amber, #D97706);
+}
+.confidence-chip-medium .confidence-chip-icon {
+  background: var(--accent-amber, #D97706);
+}
+
+.confidence-chip-low,
+.confidence-chip-no_evidence {
+  background: var(--accent-rose-soft, rgba(225, 29, 72, 0.1));
+  border-color: rgba(225, 29, 72, 0.3);
+  color: var(--accent-rose, #E11D48);
+}
+.confidence-chip-low .confidence-chip-icon,
+.confidence-chip-no_evidence .confidence-chip-icon {
+  background: var(--accent-rose, #E11D48);
+}
+
+.confidence-chip-unscored {
+  background: rgba(100, 116, 139, 0.08);
+  border-color: var(--border-subtle, #E2E8F0);
+  color: var(--text-muted, #64748B);
+}
+.confidence-chip-unscored .confidence-chip-icon {
+  background: var(--text-muted, #64748B);
+}
+
+.confidence-panel {
+  margin-top: var(--space-xs, 4px);
+  padding: 12px 14px;
+  background: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-subtle, #E2E8F0);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: var(--shadow-card);
+  font-size: var(--fs-xs, 11px);
+  color: var(--text-secondary, #334155);
+  max-width: 580px;
+}
+
+.confidence-panel-header {
+  font-size: var(--fs-sm, 12.5px);
+  color: var(--text-primary, #0F172A);
+  margin-bottom: 8px;
+}
+
+.confidence-section-title {
+  font-weight: var(--fw-semibold, 600);
+  color: var(--text-muted, #64748B);
+  margin-top: 8px;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 10px;
+}
+
+.confidence-reasons-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px 0;
+}
+
+.confidence-reason {
+  margin-bottom: 4px;
+  line-height: 1.4;
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.confidence-reason-ok {
+  color: var(--accent-emerald, #059669);
+}
+
+.confidence-reason-warn {
+  color: var(--accent-amber, #D97706);
+}
+
+.confidence-reason-bad {
+  color: var(--accent-rose, #E11D48);
+}
+
+.confidence-signals-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 4px;
+  margin-bottom: 8px;
+  font-size: 11px;
+}
+
+.confidence-signals-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--border-subtle, #E2E8F0);
+}
+
+.confidence-signals-table .signal-label {
+  color: var(--text-muted, #64748B);
+  font-weight: var(--fw-medium, 500);
+  width: 45%;
+}
+
+.confidence-signals-table .signal-value {
+  color: var(--text-primary, #0F172A);
+  font-family: var(--font-mono, monospace);
+  font-weight: var(--fw-semibold, 600);
+}
+
+.confidence-footnote {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-subtle, #E2E8F0);
+  font-size: 10.5px;
+  color: var(--text-muted, #64748B);
+  font-style: italic;
+  line-height: 1.35;
+}
+
+/* Confirm Note Inline Form */
+.confirm-note-form {
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--bg-surface, #FFFFFF);
+  border: 1px solid var(--border-subtle, #E2E8F0);
+  border-radius: var(--radius-md, 10px);
+  max-width: 540px;
+}
+
 /* Response action buttons (Copy Answer, Regenerate) */
 .btn-copy-response:hover,
 .btn-regenerate:hover {
