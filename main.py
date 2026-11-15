@@ -335,15 +335,15 @@ async def add_no_cache_headers(request, call_next):
 # ---------------------------------------------------------------------------
 _COOKIE_NAME = "auditmind_session"
 
-_PUBLIC_EXACT  = {"/", "/login", "/healthz", "/health", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+_PUBLIC_EXACT  = {"/", "/login", "/healthz", "/health"}
 _PUBLIC_PREFIX = ("/static/",)
 
-_ADMIN_EXACT   = {"/upload", "/admin"}
+_ADMIN_EXACT   = {"/upload", "/admin", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
 _ADMIN_PREFIX  = ("/api/admin/",)
 
 _API_PATHS = ("/api/", "/ask", "/query", "/cache", "/clear-cache",
               "/documents", "/upload", "/history", "/workspace",
-              "/document-status", "/pdf/", "/pdfs")
+              "/document-status", "/pdf/", "/pdfs", "/openapi.json")
 
 
 def _is_api_path(path: str) -> bool:
@@ -399,6 +399,9 @@ async def auth_enforcement(request: Request, call_next):
 
     # -- 3. Anonymous -- decide response
     if user_row is None:
+        # POST /api/auth/logout must succeed even if cookie is missing or session expired
+        if path == "/api/auth/logout" and method == "POST":
+            return await call_next(request)
         if _is_api_path(path):
             return JSONResponse(
                 status_code=401,

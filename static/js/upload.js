@@ -17,7 +17,11 @@
   async function init() {
     if (window.AuditAuth && window.AuditAuth.me) {
       const u = await window.AuditAuth.me();
-      if (u && window.AuditAuth.applyRoleUI) {
+      if (!u || u.role !== 'admin') {
+        showAccessDenied();
+        return;
+      }
+      if (window.AuditAuth.applyRoleUI) {
         window.AuditAuth.applyRoleUI(u);
       }
     }
@@ -25,6 +29,38 @@
     setupProcessButton();
     setupClearButton();
     loadWorkspaceDocs();
+  }
+
+  function showAccessDenied() {
+    const banner = document.querySelector('.upload-banner');
+    if (banner) banner.style.display = 'none';
+    const main = document.querySelector('.dashboard-container');
+    if (main && !document.getElementById('upload-forbidden-card')) {
+      main.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'dashboard-card';
+      card.id = 'upload-forbidden-card';
+      card.style.cssText = 'text-align: center; padding: 48px 24px; margin-top: 40px;';
+
+      const title = document.createElement('h2');
+      title.style.cssText = 'font-size: 24px; font-weight: 700; color: var(--accent-rose, #ef4444); margin-bottom: 12px;';
+      title.textContent = '403 — Forbidden';
+
+      const msg = document.createElement('p');
+      msg.style.cssText = 'font-size: 15px; color: var(--text-secondary, #94a3b8); margin-bottom: 24px;';
+      msg.textContent = 'Admin access required.';
+
+      const link = document.createElement('a');
+      link.href = '/app';
+      link.className = 'btn btn-primary';
+      link.style.cssText = 'display: inline-block; padding: 10px 20px; text-decoration: none;';
+      link.textContent = 'Return to Workspace';
+
+      card.appendChild(title);
+      card.appendChild(msg);
+      card.appendChild(link);
+      main.appendChild(card);
+    }
   }
 
   async function loadWorkspaceDocs() {

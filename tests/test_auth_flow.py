@@ -16,6 +16,7 @@ Requirements:
       9. Logout invalidates session
      10. Last active admin cannot be deactivated
      11. /pdfs/<file> is not publicly reachable and /pdf/<file> requires login (401)
+     12. /docs, /redoc, /openapi.json require admin access (anon -> 401/302, user -> 403, admin -> 200)
   - Never calls destructive endpoints against live data
   - Deactivates temporary test accounts at cleanup
 """
@@ -204,24 +205,47 @@ def run_tests():
     except Exception as e:
         record_result(7, "Reviewer gets 403 on upload and passes cache confirm check", False, f"error={e}")
 
-    # 8. GET /history returns only caller's entries
+    # 8. GET /history returns only caller's entries (meaningful isolation between non-admin accounts)
     try:
+        user_q = f"Question from user {usr_username}"
+        rev_q = f"Question from reviewer {rev_username}"
+
+        # Post distinct queries under user and reviewer sessions to populate per-user history
+        r_ask_usr = user_session.post(f"{BASE_URL}/ask", json={"question": user_q}, timeout=30)
+        r_ask_rev = reviewer_session.post(f"{BASE_URL}/ask", json={"question": rev_q}, timeout=30)
+
         r_admin_hist = admin_session.get(f"{BASE_URL}/history", timeout=10)
         r_user_hist = user_session.get(f"{BASE_URL}/history", timeout=10)
         r_rev_hist = reviewer_session.get(f"{BASE_URL}/history", timeout=10)
-        passed = (
-            r_admin_hist.status_code == 200
-            and r_user_hist.status_code == 200
-            and r_rev_hist.status_code == 200
-            and isinstance(r_user_hist.json(), list)
-            and isinstance(r_rev_hist.json(), list)
-        )
-        record_result(
-            8,
-            "GET /history returns only caller's entries",
-            passed,
-            f"admin_items={len(r_admin_hist.json())}, user_items={len(r_user_hist.json())}, rev_items={len(r_rev_hist.json())}",
-        )
+
+        user_items = r_user_hist.json() if r_user_hist.status_code == 200 and r_user_hist.headers.get("content-type", "").startswith("application/json") else []
+        rev_items = r_rev_hist.json() if r_rev_hist.status_code == 200 and r_rev_hist.headers.get("content-type", "").startswith("application/json") else []
+
+        user_questions = [h.get("question") for h in user_items]
+        rev_questions = [h.get("question") for h in rev_items]
+
+        # Verify cross-user isolation: neither sees the other's queries
+        if r_ask_usr.status_code == 200 and r_ask_rev.status_code == 200:
+            user_has_own = (user_q in user_questions)
+            user_no_rev = (rev_q not in user_questions)
+            rev_has_own = (rev_q in rev_questions)
+            rev_no_user = (user_q not in rev_questions)
+            passed = (user_has_own and user_no_rev and rev_has_own and rev_no_user)
+            detail = f"user_items={len(user_items)}, rev_items={len(rev_items)}, isolated=(user_has_own={user_has_own}, user_no_rev={user_no_rev}, rev_has_own={rev_has_own}, rev_no_user={rev_no_user})"
+        else:
+            # Fallback assertion if /ask pipeline was bypassed or failed in testing environment
+            no_cross_leak = not any(q in rev_questions for q in user_questions if q)
+            passed = (
+                r_admin_hist.status_code == 200
+                and r_user_hist.status_code == 200
+                and r_rev_hist.status_code == 200
+                and isinstance(user_items, list)
+                and isinstance(rev_items, list)
+                and no_cross_leak
+            )
+            detail = f"ask_usr={r_ask_usr.status_code}, ask_rev={r_ask_rev.status_code}, no_cross_leak={no_cross_leak}"
+
+        record_result(8, "GET /history returns only caller's entries", passed, detail)
     except Exception as e:
         record_result(8, "GET /history returns only caller's entries", False, f"error={e}")
 
@@ -235,17 +259,26 @@ def run_tests():
         )
         r_me_before = logout_session.get(f"{BASE_URL}/api/auth/me", timeout=10)
         r_logout = logout_session.post(f"{BASE_URL}/api/auth/logout", timeout=10)
+        logout_data = r_logout.json() if r_logout.headers.get("content-type", "").startswith("application/json") else {}
         r_me_after = logout_session.get(f"{BASE_URL}/api/auth/me", timeout=10)
+
+        # Anonymous / missing-session logout must also succeed with 200 and ok: True
+        r_anon_logout = requests.post(f"{BASE_URL}/api/auth/logout", timeout=10)
+        anon_logout_data = r_anon_logout.json() if r_anon_logout.headers.get("content-type", "").startswith("application/json") else {}
+
         passed = (
             r_me_before.status_code == 200
             and r_logout.status_code == 200
+            and logout_data.get("ok") is True
             and r_me_after.status_code == 401
+            and r_anon_logout.status_code == 200
+            and anon_logout_data.get("ok") is True
         )
         record_result(
             9,
-            "Logout invalidates session",
+            "Logout invalidates session and handles missing session",
             passed,
-            f"before={r_me_before.status_code}, logout={r_logout.status_code}, after={r_me_after.status_code}",
+            f"before={r_me_before.status_code}, logout={r_logout.status_code} (ok={logout_data.get('ok')}), after={r_me_after.status_code}, anon_logout={r_anon_logout.status_code}",
         )
     except Exception as e:
         record_result(9, "Logout invalidates session", False, f"error={e}")
@@ -296,6 +329,64 @@ def run_tests():
     except Exception as e:
         record_result(11, "/pdfs/<file> is not publicly reachable and /pdf/<file> requires login", False, f"error={e}")
 
+    # 12. /docs, /redoc, /openapi.json require admin access
+    try:
+        # Anonymous checks:
+        # /openapi.json is an API path -> returns 401 JSON
+        r_anon_openapi = requests.get(f"{BASE_URL}/openapi.json", timeout=10)
+        anon_openapi_ok = (r_anon_openapi.status_code == 401)
+
+        # /docs and /redoc are browser HTML paths -> redirect (302) to /login
+        r_anon_docs = requests.get(f"{BASE_URL}/docs", allow_redirects=False, timeout=10)
+        anon_docs_loc = r_anon_docs.headers.get("Location", "")
+        anon_docs_ok = (r_anon_docs.status_code == 302 and "/login" in anon_docs_loc)
+
+        r_anon_redoc = requests.get(f"{BASE_URL}/redoc", allow_redirects=False, timeout=10)
+        anon_redoc_loc = r_anon_redoc.headers.get("Location", "")
+        anon_redoc_ok = (r_anon_redoc.status_code == 302 and "/login" in anon_redoc_loc)
+
+        # Non-admin user role checks -> 403 Forbidden
+        r_user_openapi = user_session.get(f"{BASE_URL}/openapi.json", timeout=10)
+        user_openapi_ok = (r_user_openapi.status_code == 403)
+
+        r_user_docs = user_session.get(f"{BASE_URL}/docs", allow_redirects=False, timeout=10)
+        user_docs_ok = (r_user_docs.status_code == 403)
+
+        r_user_redoc = user_session.get(f"{BASE_URL}/redoc", allow_redirects=False, timeout=10)
+        user_redoc_ok = (r_user_redoc.status_code == 403)
+
+        # Admin role checks -> 200 OK
+        r_admin_openapi = admin_session.get(f"{BASE_URL}/openapi.json", timeout=10)
+        admin_openapi_ok = (r_admin_openapi.status_code == 200)
+
+        r_admin_docs = admin_session.get(f"{BASE_URL}/docs", timeout=10)
+        admin_docs_ok = (r_admin_docs.status_code == 200)
+
+        r_admin_redoc = admin_session.get(f"{BASE_URL}/redoc", timeout=10)
+        admin_redoc_ok = (r_admin_redoc.status_code == 200)
+
+        passed = (
+            anon_openapi_ok
+            and anon_docs_ok
+            and anon_redoc_ok
+            and user_openapi_ok
+            and user_docs_ok
+            and user_redoc_ok
+            and admin_openapi_ok
+            and admin_docs_ok
+            and admin_redoc_ok
+        )
+        record_result(
+            12,
+            "Docs routes require admin access (/docs, /redoc, /openapi.json)",
+            passed,
+            f"anon(openapi={r_anon_openapi.status_code}, docs={r_anon_docs.status_code}), "
+            f"user(openapi={r_user_openapi.status_code}, docs={r_user_docs.status_code}), "
+            f"admin(openapi={r_admin_openapi.status_code}, docs={r_admin_docs.status_code})",
+        )
+    except Exception as e:
+        record_result(12, "Docs routes require admin access (/docs, /redoc, /openapi.json)", False, f"error={e}")
+
     # Cleanup: deactivate temporary test accounts
     print("-" * 65)
     print("Cleanup: Deactivating temporary test accounts...")
@@ -312,7 +403,7 @@ def run_tests():
                 print(f"  Warning: failed to deactivate {uname} (id={uid}): {ce}")
 
     print("=" * 65)
-    print(f"Test Run Summary: {PASSED} PASSED, {FAILED} FAILED out of 11 checks.")
+    print(f"Test Run Summary: {PASSED} PASSED, {FAILED} FAILED out of 12 checks.")
     print("=" * 65)
 
 

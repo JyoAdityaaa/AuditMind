@@ -140,14 +140,38 @@ async def login(payload: LoginRequest, request: Request):
 async def logout(request: Request, response: Response):
     token = request.cookies.get(_COOKIE_NAME)
     user  = getattr(request.state, "user", None)
+
+    user_id = None
+    username = None
+
+    if user:
+        user_id = user.get("user_id") or user.get("id")
+        username = user.get("username")
+    elif token:
+        try:
+            from core.auth import _hash_token
+            from core.db import get_session as db_get_session
+            token_hash = _hash_token(token)
+            row = db_get_session(token_hash)
+            if row:
+                user_id = row["user_id"]
+                username = row["username"]
+        except Exception:
+            pass
+
     if token:
         try:
             logout_session(token)
         except Exception:
             pass
-    if user:
-        log_activity("logout", user["id"], user["username"], None, _get_ip(request))
-    resp = JSONResponse(content={"status": "logged_out"})
+
+    if user_id or username:
+        try:
+            log_activity("logout", user_id, username, None, _get_ip(request))
+        except Exception:
+            pass
+
+    resp = JSONResponse(content={"ok": True, "status": "logged_out"})
     _clear_session_cookie(resp)
     return resp
 

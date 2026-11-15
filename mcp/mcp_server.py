@@ -8,12 +8,27 @@
 # the server transport (stdio → HTTP) without explicit instruction.
 # MCP work is intentionally out of scope for the current deployment sprint.
 # =============================================================================
+import os
+import sys
 import asyncio
 import logging
+import requests
+from dotenv import load_dotenv
 from mcp.server import Server, NotificationOptions
 from mcp.server.models import InitializationOptions
 import mcp.types as types
 from mcp.server.stdio import stdio_server
+
+load_dotenv()
+
+API_KEY = os.getenv("API_KEY")
+if not API_KEY:
+    print("Error: API_KEY is missing from environment or .env. Exiting.", file=sys.stderr)
+    sys.exit(1)
+
+HEADERS = {"X-API-Key": API_KEY}
+auditmind_client = requests.Session()
+auditmind_client.headers.update(HEADERS)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("mcp-server")

@@ -201,6 +201,11 @@
     const actionsEl = document.getElementById('doc-status-actions');
     if (!textEl || !actionsEl) return;
 
+    if (window.AuditAuth && window.AuditAuth.me) {
+      await window.AuditAuth.me();
+    }
+    const isAdmin = !!(window.AuditAuth && window.AuditAuth.isAdmin && window.AuditAuth.isAdmin());
+
     try {
       const response = await fetch('/document-status');
       if (!response.ok) return;
@@ -211,9 +216,9 @@
           <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981; box-shadow:0 0 6px #10b981;"></span>
           <span><strong>Workspace:</strong> <code style="color:var(--landing-accent, #6366f1); font-weight:600;">${data.documents.length} Document(s) Loaded</code> (${data.total_chunks} chunks indexed)</span>
         `;
-        actionsEl.innerHTML = `
-          <a href="/upload" style="background:var(--landing-accent, #6366f1); text-decoration:none; color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600;">+ Upload More</a>
-        `;
+        actionsEl.innerHTML = isAdmin ? `
+          <a href="/upload" class="add-doc-link" style="background:var(--landing-accent, #6366f1); text-decoration:none; color:#fff; padding:4px 10px; border-radius:6px; font-size:12px; font-weight:600;">+ Upload More</a>
+        ` : '';
 
         if (documentTitle && data.documents[0]) {
           documentTitle.textContent = `📄 ${data.documents[0].doc_name}`;
@@ -221,11 +226,11 @@
       } else {
         textEl.innerHTML = `
           <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#f59e0b; box-shadow:0 0 6px #f59e0b;"></span>
-          <span style="color:var(--text-secondary,#ccc);"><strong>No Active Document Loaded.</strong> Upload a PDF to start auditing.</span>
+          <span style="color:var(--text-secondary,#ccc);"><strong>No Active Document Loaded.</strong> ${isAdmin ? 'Upload a PDF to start auditing.' : 'Contact an administrator to upload documents.'}</span>
         `;
-        actionsEl.innerHTML = `
-          <a href="/upload" style="background:var(--landing-accent, #6366f1); text-decoration:none; color:#fff; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600;">📁 Upload PDF</a>
-        `;
+        actionsEl.innerHTML = isAdmin ? `
+          <a href="/upload" class="add-doc-link" style="background:var(--landing-accent, #6366f1); text-decoration:none; color:#fff; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600;">📁 Upload PDF</a>
+        ` : '';
       }
     } catch (err) {
       console.log('Status check note:', err.message);
