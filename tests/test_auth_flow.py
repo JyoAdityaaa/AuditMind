@@ -23,6 +23,7 @@ Requirements:
 
 import os
 import sys
+import time
 import uuid
 import requests
 from dotenv import load_dotenv
@@ -211,8 +212,30 @@ def run_tests():
         rev_q = f"Question from reviewer {rev_username}"
 
         # Post distinct queries under user and reviewer sessions to populate per-user history
-        r_ask_usr = user_session.post(f"{BASE_URL}/ask", json={"question": user_q}, timeout=30)
-        r_ask_rev = reviewer_session.post(f"{BASE_URL}/ask", json={"question": rev_q}, timeout=30)
+        usr_payload = {
+            "question": user_q,
+            "history": [],
+            "document_id": None,
+            "selected_doc_ids": None,
+            "skip_cache": False,
+            "regenerate": False,
+        }
+        r_ask_usr = user_session.post(f"{BASE_URL}/ask", json=usr_payload, timeout=30)
+        print(f"  [Check 08] /ask (user) status={r_ask_usr.status_code}, body={r_ask_usr.text[:300]}")
+
+        # 3-second pause between calls to avoid free-tier rate limits
+        time.sleep(3)
+
+        rev_payload = {
+            "question": rev_q,
+            "history": [],
+            "document_id": None,
+            "selected_doc_ids": None,
+            "skip_cache": False,
+            "regenerate": False,
+        }
+        r_ask_rev = reviewer_session.post(f"{BASE_URL}/ask", json=rev_payload, timeout=30)
+        print(f"  [Check 08] /ask (reviewer) status={r_ask_rev.status_code}, body={r_ask_rev.text[:300]}")
 
         r_admin_hist = admin_session.get(f"{BASE_URL}/history", timeout=10)
         r_user_hist = user_session.get(f"{BASE_URL}/history", timeout=10)
@@ -224,26 +247,28 @@ def run_tests():
         user_questions = [h.get("question") for h in user_items]
         rev_questions = [h.get("question") for h in rev_items]
 
-        # Verify cross-user isolation: neither sees the other's queries
-        if r_ask_usr.status_code == 200 and r_ask_rev.status_code == 200:
-            user_has_own = (user_q in user_questions)
-            user_no_rev = (rev_q not in user_questions)
-            rev_has_own = (rev_q in rev_questions)
-            rev_no_user = (user_q not in rev_questions)
-            passed = (user_has_own and user_no_rev and rev_has_own and rev_no_user)
-            detail = f"user_items={len(user_items)}, rev_items={len(rev_items)}, isolated=(user_has_own={user_has_own}, user_no_rev={user_no_rev}, rev_has_own={rev_has_own}, rev_no_user={rev_no_user})"
-        else:
-            # Fallback assertion if /ask pipeline was bypassed or failed in testing environment
-            no_cross_leak = not any(q in rev_questions for q in user_questions if q)
-            passed = (
-                r_admin_hist.status_code == 200
-                and r_user_hist.status_code == 200
-                and r_rev_hist.status_code == 200
-                and isinstance(user_items, list)
-                and isinstance(rev_items, list)
-                and no_cross_leak
-            )
-            detail = f"ask_usr={r_ask_usr.status_code}, ask_rev={r_ask_rev.status_code}, no_cross_leak={no_cross_leak}"
+        # The check must FAIL if either call returns anything other than 200,
+        # and must FAIL if either account sees the other account's question in GET /history.
+        ask_calls_ok = (r_ask_usr.status_code == 200 and r_ask_rev.status_code == 200)
+        history_status_ok = (r_user_hist.status_code == 200 and r_rev_hist.status_code == 200 and r_admin_hist.status_code == 200)
+        user_has_own = (user_q in user_questions)
+        user_no_rev = (rev_q not in user_questions)
+        rev_has_own = (rev_q in rev_questions)
+        rev_no_user = (user_q not in rev_questions)
+
+        passed = bool(
+            ask_calls_ok
+            and history_status_ok
+            and user_has_own
+            and user_no_rev
+            and rev_has_own
+            and rev_no_user
+        )
+        detail = (
+            f"usr_status={r_ask_usr.status_code}, rev_status={r_ask_rev.status_code}, "
+            f"user_has_own={user_has_own}, user_no_rev={user_no_rev}, "
+            f"rev_has_own={rev_has_own}, rev_no_user={rev_no_user}"
+        )
 
         record_result(8, "GET /history returns only caller's entries", passed, detail)
     except Exception as e:
