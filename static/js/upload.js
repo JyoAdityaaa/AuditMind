@@ -14,7 +14,13 @@
 
   let selectedFiles = [];
 
-  function init() {
+  async function init() {
+    if (window.AuditAuth && window.AuditAuth.me) {
+      const u = await window.AuditAuth.me();
+      if (u && window.AuditAuth.applyRoleUI) {
+        window.AuditAuth.applyRoleUI(u);
+      }
+    }
     setupDragAndDrop();
     setupProcessButton();
     setupClearButton();
@@ -58,31 +64,35 @@
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
             <a href="/app" style="background:#EEF2FF; border:1px solid #C7D2FE; color:#4338CA; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap; transition:all 0.2s;">Ask Questions →</a>
+            ${(window.AuditAuth && window.AuditAuth.isAdmin && window.AuditAuth.isAdmin()) ? `
             <button class="btn-delete-workspace-doc" data-id="${doc.doc_id}" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">Delete</button>
+            ` : ''}
           </div>
         `;
         container.appendChild(item);
 
         const delBtn = item.querySelector('.btn-delete-workspace-doc');
-        delBtn.addEventListener('click', async () => {
-          if (!confirm(`Delete '${doc.doc_name}' from vector store?`)) return;
-          delBtn.disabled = true;
-          delBtn.textContent = 'Deleting...';
-          try {
-            const res = await fetch(`/documents/${encodeURIComponent(doc.doc_id)}`, { method: 'DELETE' });
-            if (res.ok) {
-              loadWorkspaceDocs();
-            } else {
-              alert('Failed to delete document');
+        if (delBtn) {
+          delBtn.addEventListener('click', async () => {
+            if (!confirm(`Delete '${doc.doc_name}' from vector store?`)) return;
+            delBtn.disabled = true;
+            delBtn.textContent = 'Deleting...';
+            try {
+              const res = await fetch(`/documents/${encodeURIComponent(doc.doc_id)}`, { method: 'DELETE' });
+              if (res.ok) {
+                loadWorkspaceDocs();
+              } else {
+                alert('Failed to delete document');
+                delBtn.disabled = false;
+                delBtn.textContent = 'Delete';
+              }
+            } catch (err) {
+              alert('Error: ' + err.message);
               delBtn.disabled = false;
               delBtn.textContent = 'Delete';
             }
-          } catch (err) {
-            alert('Error: ' + err.message);
-            delBtn.disabled = false;
-            delBtn.textContent = 'Delete';
-          }
-        });
+          });
+        }
       });
 
     } catch (err) {

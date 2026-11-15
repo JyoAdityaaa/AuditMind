@@ -3,12 +3,14 @@ import re
 import time
 import uuid
 import json
+import hashlib
+import hmac
 import logging
 import asyncio
 from contextlib import asynccontextmanager
 from typing import List, Dict, Any, Optional
-from fastapi import FastAPI, UploadFile, File, HTTPException
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi import FastAPI, UploadFile, File, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -27,6 +29,10 @@ from core.agent_graph import app as agent_app, invalidate_catalog_cache
 from core.chunker import chunk_document
 # Import our chunker for parsing and scanned PDF detection
 from core.chunker import chunk_document, pdf_has_scanned_pages
+# Auth system
+from core.db import init_db, log_activity
+from core.auth import get_user_from_token, check_api_key, bootstrap_admin
+from core.auth_routes import router as auth_router
 
 load_dotenv()
 
@@ -106,8 +112,42 @@ def _bg_warmup_and_checks():
     except Exception as e:
         logger.warning(f"Reranker pre-warm failed: {e}")
 
+def warn_missing_permission_routes(app: FastAPI):
+    # Route paths covered by our permission table
+    known_exact = {
+        "/", "/login", "/admin", "/upload", "/app", "/document-status",
+        "/workspace/documents", "/health", "/healthz", "/clear-cache",
+        "/cache/confirm", "/ask", "/query", "/documents",
+        "/history", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect",
+        "/api/login", "/api/admin",
+    }
+    missing = []
+    for route in app.routes:
+        path = getattr(route, "path", None)
+        if not path or path == "/static" or path.startswith("/static/"):
+            continue
+        if path.startswith("/api/"):
+            continue
+        if path.startswith("/pdf/"):
+            continue
+        if path.startswith("/documents/"):
+            continue
+        if path not in known_exact:
+            missing.append(path)
+    if missing:
+        logger.warning(f"[Auth] Registered app routes missing from permission table: {', '.join(missing)}")
+    else:
+        logger.info("[Auth] All registered routes are mapped in the permission table.")
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Initialise SQLite auth database (creates tables if missing)
+    try:
+        init_db()
+        bootstrap_admin()
+    except Exception as _db_err:
+        logger.warning("DB init warning: %s", _db_err)
+    warn_missing_permission_routes(app)
     # Run background checks and model pre-warming asynchronously so server starts in <2 sec!
     loop = asyncio.get_running_loop()
     loop.run_in_executor(None, _bg_warmup_and_checks)
@@ -121,13 +161,25 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Mount static directory and documents directory
+# Mount static directory
 app.mount("/static", StaticFiles(directory="static"), name="static")
-app.mount("/pdfs", StaticFiles(directory="data"), name="pdfs")
+# NOTE: /pdfs unauthenticated static mount is intentionally removed.
+# PDFs are served through the authenticated GET /pdf/{filename} route below.
+
+# Auth router (must be registered before middleware so /api/auth/login is reachable)
+app.include_router(auth_router)
 
 @app.get("/")
 async def root():
     return FileResponse("static/index.html")
+
+@app.get("/login")
+async def serve_login():
+    return FileResponse("static/login.html")
+
+@app.get("/admin")
+async def serve_admin(request: Request):
+    return FileResponse("static/admin.html")
 
 @app.get("/upload")
 async def serve_upload():
@@ -141,17 +193,23 @@ async def serve_app():
 async def serve_pdf(filename: str):
     """
     Serves PDF files for front-end PDF.js visual canvas rendering and bounding box highlighting.
+    Restricted to verified PDF files inside data/ and temp/ only.
     """
+    if not filename or "/" in filename or "\\" in filename or ".." in filename or "\x00" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
     safe_name = os.path.basename(filename)
-    candidates = [
-        os.path.join(os.getcwd(), "temp", safe_name),
-        os.path.join(os.getcwd(), "data", safe_name),
-        os.path.join(os.getcwd(), safe_name),
+    if not safe_name.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Only PDF files can be viewed.")
+
+    allowed_dirs = [
+        os.path.realpath(os.path.join(os.getcwd(), "data")),
+        os.path.realpath(os.path.join(os.getcwd(), "temp")),
     ]
-    for p in candidates:
-        if os.path.exists(p):
-            return FileResponse(p, media_type="application/pdf")
-    raise HTTPException(status_code=404, detail=f"PDF file '{filename}' not found.")
+    for d in allowed_dirs:
+        target_path = os.path.realpath(os.path.join(d, safe_name))
+        if target_path.startswith(d) and os.path.isfile(target_path):
+            return FileResponse(target_path, media_type="application/pdf")
+    raise HTTPException(status_code=404, detail=f"PDF file '{safe_name}' not found.")
 
 @app.get("/document-status")
 async def get_document_status():
@@ -248,15 +306,6 @@ async def healthz():
         }
     )
 
-# Configure CORS so frontend can connect from localhost
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 @app.middleware("http")
 async def add_no_cache_headers(request, call_next):
     response = await call_next(request)
@@ -267,31 +316,171 @@ async def add_no_cache_headers(request, call_next):
     return response
 
 # ---------------------------------------------------------------------------
-# API Key Auth Middleware
-# Protects write endpoints: /upload, /documents DELETE, /ask, /api/chat/stream
-# Set API_KEY in .env to enable. If unset, auth is skipped (local dev mode).
+# Auth Enforcement Middleware
+# Replaces the old api_key_auth middleware.
+#
+# Permission table:
+#   PUBLIC (no auth):   GET /, /static/*, GET /healthz, GET /health,
+#                       GET /login, POST /api/auth/login, /docs, /redoc, /openapi.json
+#   ANY AUTH:           GET /app, GET /pdf/*, GET /document-status,
+#                       GET /workspace/documents, POST /ask,
+#                       POST /api/chat/stream, POST /query,
+#                       GET /history, GET /api/auth/me,
+#                       POST /api/auth/logout, POST /api/auth/change-password
+#   reviewer + admin:   POST /cache/confirm
+#   admin only:         GET/POST /upload, GET /admin, DELETE /documents,
+#                       DELETE /documents/*, POST /clear-cache, /api/admin/*
+#   HTML redirect:      unauthenticated browser request -> 302 /login?next=...
+#   API reject:         unauthenticated API request    -> 401 JSON
 # ---------------------------------------------------------------------------
-_WRITE_PREFIXES = ("/upload", "/documents", "/ask", "/api/chat", "/cache", "/confirm-response")
+_COOKIE_NAME = "auditmind_session"
+
+_PUBLIC_EXACT  = {"/", "/login", "/healthz", "/health", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+_PUBLIC_PREFIX = ("/static/",)
+
+_ADMIN_EXACT   = {"/upload", "/admin"}
+_ADMIN_PREFIX  = ("/api/admin/",)
+
+_API_PATHS = ("/api/", "/ask", "/query", "/cache", "/clear-cache",
+              "/documents", "/upload", "/history", "/workspace",
+              "/document-status", "/pdf/", "/pdfs")
+
+
+def _is_api_path(path: str) -> bool:
+    return any(path.startswith(p) for p in _API_PATHS)
+
 
 @app.middleware("http")
-async def api_key_auth(request, call_next):
-    api_key = os.getenv("API_KEY")
-    if api_key:  # Auth is opt-in — if API_KEY not set, all requests pass through
-        path = request.url.path
-        method = request.method
-        # Only protect write/query paths; let GET static/UI routes through
-        is_protected = (
-            any(path.startswith(p) for p in _WRITE_PREFIXES)
-            or (path.startswith("/documents") and method == "DELETE")
+async def auth_enforcement(request: Request, call_next):
+    path   = request.url.path
+    method = request.method
+
+    # -- 1. Public paths -- no auth required
+    if path in _PUBLIC_EXACT:
+        return await call_next(request)
+    if any(path.startswith(p) for p in _PUBLIC_PREFIX):
+        return await call_next(request)
+    # /api/auth/login is public (POST only; GET falls through to 404)
+    if path == "/api/auth/login" and method == "POST":
+        return await call_next(request)
+
+    # -- 2. Identify caller
+    user_row   = None
+
+    # a) Session cookie
+    token = request.cookies.get(_COOKIE_NAME)
+    if token:
+        try:
+            row = get_user_from_token(token)
+            if row:
+                user_row = dict(row)
+                if "user_id" not in user_row:
+                    user_row["user_id"] = user_row.get("id") or user_row.get("user_id")
+        except Exception:
+            pass
+
+    # b) Service API key (X-API-Key header or ?api_key= query param)
+    if user_row is None:
+        provided_key = (
+            request.headers.get("X-API-Key")
+            or request.query_params.get("api_key")
         )
-        if is_protected:
-            provided = request.headers.get("X-API-Key") or request.query_params.get("api_key")
-            if provided != api_key:
-                from fastapi.responses import JSONResponse
-                return JSONResponse(status_code=401, content={"detail": "Unauthorized: invalid or missing API key."})
+        if check_api_key(provided_key):
+            user_row = {
+                "user_id":   0,
+                "id":        0,
+                "username":  "__service__",
+                "role":      "admin",
+                "is_active": 1,
+            }
+
+    # Attach to request state for downstream handlers
+    request.state.user = user_row
+
+    # -- 3. Anonymous -- decide response
+    if user_row is None:
+        if _is_api_path(path):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Authentication required. Please log in."}
+            )
+        from urllib.parse import quote
+        next_url = quote(path, safe="")
+        return JSONResponse(
+            status_code=302,
+            content={"detail": "Redirecting to login."},
+            headers={"Location": f"/login?next={next_url}"}
+        )
+
+    # -- 4. Role enforcement
+    role = user_row["role"]  # admin | reviewer | user
+
+    # Admin-only paths
+    if path in _ADMIN_EXACT or any(path.startswith(p) for p in _ADMIN_PREFIX):
+        if role != "admin":
+            return JSONResponse(status_code=403, content={"detail": "Admin access required."})
+
+    # DELETE /documents and DELETE /documents/{id} -- admin only
+    if method == "DELETE" and (path == "/documents" or path.startswith("/documents/")):
+        if role != "admin":
+            return JSONResponse(status_code=403, content={"detail": "Admin access required."})
+
+    # POST /upload -- admin only
+    if path == "/upload" and method == "POST":
+        if role != "admin":
+            return JSONResponse(status_code=403, content={"detail": "Admin access required."})
+
+    # POST /clear-cache -- admin only
+    if path == "/clear-cache" and method == "POST":
+        if role != "admin":
+            return JSONResponse(status_code=403, content={"detail": "Admin access required."})
+
+    # POST /cache/confirm -- reviewer + admin
+    if path == "/cache/confirm" and method == "POST":
+        if role not in ("admin", "reviewer"):
+            return JSONResponse(status_code=403, content={"detail": "Reviewer or admin access required."})
+
     return await call_next(request)
 
-chat_history_store: List[Dict[str, Any]] = []
+# Configure CORS — explicit origins required when allow_credentials=True
+# NOTE: Added AFTER all @app.middleware("http") definitions so that CORSMiddleware
+# wraps the entire stack and is the outermost middleware. This ensures that 401 and 403
+# responses returned by auth_enforcement carry CORS headers.
+_raw_origins = os.getenv(
+    "ALLOWED_ORIGINS",
+    "http://127.0.0.1:8000,http://localhost:8000"
+)
+_ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+def _log_user_action(request: Request, event: str, detail: Optional[str] = None):
+    """Helper to log administrative and data modification events without logging query/answer text."""
+    user = getattr(request.state, "user", None)
+    uid = user.get("user_id") if user else None
+    uname = user.get("username") if user else None
+    ip = request.headers.get("X-Forwarded-For")
+    if ip:
+        ip = ip.split(",")[0].strip()
+    else:
+        ip = request.client.host if request.client else None
+    log_activity(event, uid, uname, detail, ip)
+
+chat_history_store: Dict[int, List[Dict[str, Any]]] = {}
+_HISTORY_MAX_PER_USER = 200
+
+def _get_user_id(request) -> int:
+    """Return the user_id for the current request (0 for service principal)."""
+    user = getattr(request.state, "user", None)
+    if user:
+        return user.get("user_id") or user.get("id") or 0
+    return 0
 
 # Pending responses awaiting user confirmation before cache write.
 # Keyed by response_id (UUID str). Entries are ephemeral — they live only
@@ -321,24 +510,33 @@ class CacheConfirmRequest(BaseModel):
     response_id: str
 
 @app.post("/clear-cache")
-def api_clear_cache(payload: ClearCacheRequest):
+def api_clear_cache(payload: ClearCacheRequest, request: Request):
     try:
         clear_cache(document_filter=payload.document_id)
         invalidate_catalog_cache()
+        _log_user_action(request, "clear_cache", f"document_id: {payload.document_id}" if payload.document_id else "all")
         return {"status": "success", "message": f"Cache cleared for document_id: {payload.document_id}" if payload.document_id else "Entire cache cleared."}
     except Exception as e:
         logger.error(f"Failed to clear cache: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/cache/confirm")
-def confirm_cache(payload: CacheConfirmRequest):
+def confirm_cache(payload: CacheConfirmRequest, request: Request):
     """
     Called by the UI when the user clicks the 'Confirm Answer' button.
     Writes the pending response to the semantic cache.
+    Reviewer and admin may confirm any pending response they own;
+    admin may confirm any response.
     """
     entry = pending_responses.pop(payload.response_id, None)
     if entry is None:
         raise HTTPException(status_code=404, detail="Response ID not found or already confirmed.")
+    # Ownership check: users can only confirm their own responses; admins can confirm any
+    requester = getattr(request.state, "user", None)
+    if requester and requester.get("role") != "admin":
+        owner_id = entry.get("user_id")
+        if owner_id is not None and owner_id != requester.get("user_id"):
+            raise HTTPException(status_code=403, detail="You can only confirm your own responses.")
     try:
         save_to_cache(
             entry["embeddings"],
@@ -348,13 +546,14 @@ def confirm_cache(payload: CacheConfirmRequest):
             top_score=entry["top_score"]
         )
         logger.info(f"User confirmed cache write for response_id={payload.response_id}, question='{entry['question']}'")
+        _log_user_action(request, "cache_confirm", f"response_id={payload.response_id}")
         return {"status": "saved", "response_id": payload.response_id}
     except Exception as e:
         logger.error(f"Failed to write confirmed response to cache: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/ask", response_model=QueryResponse)
-def ask_question(payload: QueryRequest):
+def ask_question(payload: QueryRequest, request: Request):
     """
     Main chat endpoint. Checks semantic cache first, then triggers the LangGraph agent pipeline.
     Supports skip_cache=True for user-triggered bad-cache invalidation.
@@ -362,7 +561,8 @@ def ask_question(payload: QueryRequest):
     question = payload.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
-        
+    
+    user_id = _get_user_id(request)
     logger.info(f"API Received Query: '{question}' (skip_cache={payload.skip_cache})")
     
     doc_filter_key = ",".join(sorted(payload.selected_doc_ids)) if payload.selected_doc_ids else payload.document_id
@@ -385,12 +585,15 @@ def ask_question(payload: QueryRequest):
             if cached_response:
                 logger.info(f"Cache HIT for query: '{question}' (similarity: {score:.4f})")
                 
-                chat_history_store.append({
+                user_hist = chat_history_store.setdefault(user_id, [])
+                user_hist.append({
                     "id": str(uuid.uuid4()),
                     "question": question,
                     "response": cached_response,
                     "cached": True
                 })
+                if len(user_hist) > _HISTORY_MAX_PER_USER:
+                    chat_history_store[user_id] = user_hist[-_HISTORY_MAX_PER_USER:]
                 
                 return QueryResponse(
                     response=cached_response,
@@ -533,10 +736,12 @@ def ask_question(payload: QueryRequest):
             "response": formatted_response,
             "document_filter": doc_filter_key,
             "top_score": top_score,
+            "user_id": user_id,
         }
         logger.info(f"Stored pending response response_id={response_id} (awaiting user confirmation to cache)")
             
-        chat_history_store.append({
+        user_hist = chat_history_store.setdefault(user_id, [])
+        user_hist.append({
             "id": str(uuid.uuid4()),
             "question": question,
             "response": formatted_response,
@@ -544,6 +749,8 @@ def ask_question(payload: QueryRequest):
             "citations_map": citations_map,
             "logs": logs
         })
+        if len(user_hist) > _HISTORY_MAX_PER_USER:
+            chat_history_store[user_id] = user_hist[-_HISTORY_MAX_PER_USER:]
         
         t_post_dur = time.time() - t_post_start
         t_ask_total = time.time() - t_ask_start
@@ -566,13 +773,15 @@ def ask_question(payload: QueryRequest):
         )
 
 @app.post("/api/chat/stream")
-async def chat_stream(payload: QueryRequest):
+async def chat_stream(payload: QueryRequest, request: Request):
     """
     Streaming SSE endpoint emitting real-time domain-specific financial audit workflow progress events.
     """
     question = payload.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
+
+    user_id = _get_user_id(request)
 
     async def event_generator():
         doc_filter_key = ",".join(sorted(payload.selected_doc_ids)) if payload.selected_doc_ids else payload.document_id
@@ -735,6 +944,7 @@ async def chat_stream(payload: QueryRequest):
             "response": formatted_response,
             "document_filter": doc_filter_key,
             "top_score": top_score,
+            "user_id": user_id,
         }
 
         result_data = {
@@ -789,11 +999,32 @@ def query_endpoint(payload: QueryRequest):
         )
 
 @app.post("/upload")
-async def upload_document(file: UploadFile = File(...)):
+async def upload_document(request: Request, file: UploadFile = File(...)):
     """
     Accepts PDF or Text file uploads, chunks text layout-awarely, embeds, and uploads to Qdrant.
     """
-    filename = file.filename
+    # --- Security: validate filename ---
+    raw_name = file.filename or ""
+    safe_name = os.path.basename(raw_name)
+    # Reject path separators, null bytes, and non-pdf/txt extensions
+    _allowed_ext = {".pdf", ".txt"}
+    _ext = os.path.splitext(safe_name)[1].lower()
+    if (
+        not safe_name
+        or "\x00" in safe_name
+        or "/" in raw_name
+        or "\\" in raw_name
+        or ".." in raw_name
+        or _ext not in _allowed_ext
+    ):
+        raise HTTPException(status_code=400, detail="Invalid filename. Only .pdf and .txt files are accepted.")
+    # Confirm the final write path stays inside data/
+    data_dir = os.path.join(os.getcwd(), "data")
+    final_path = os.path.realpath(os.path.join(data_dir, safe_name))
+    if not final_path.startswith(os.path.realpath(data_dir)):
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+
+    filename = safe_name
     content_type = file.content_type
     logger.info(f"Uploading file: {filename} ({content_type})")
     
@@ -809,7 +1040,6 @@ async def upload_document(file: UploadFile = File(...)):
         with open(temp_file_path, "wb") as f:
             f.write(file_bytes)
             
-        data_dir = os.path.join(os.getcwd(), "data")
         os.makedirs(data_dir, exist_ok=True)
         with open(os.path.join(data_dir, filename), "wb") as f:
             f.write(file_bytes)
@@ -931,6 +1161,7 @@ async def upload_document(file: UploadFile = File(...)):
         invalidate_catalog_cache()
 
         logger.info(f"Successfully uploaded {len(points)} chunks for '{filename}'.")
+        _log_user_action(request, "upload", f"uploaded {filename} ({len(chunks)} chunks)")
         return {
             "status": "success",
             "document_id": doc_id,
@@ -955,7 +1186,7 @@ async def upload_document(file: UploadFile = File(...)):
                 pass
 
 @app.delete("/documents/{doc_id}")
-async def delete_single_document(doc_id: str):
+async def delete_single_document(doc_id: str, request: Request):
     """
     Deletes a specific document from Qdrant vector store and clears its cache.
     """
@@ -979,6 +1210,7 @@ async def delete_single_document(doc_id: str):
         )
         clear_cache(document_filter=doc_id)
         invalidate_catalog_cache()
+        _log_user_action(request, "document_delete", f"deleted document '{doc_id}'")
         return {"status": "success", "detail": f"Successfully deleted document '{doc_id}'."}
     except Exception as e:
         logger.error(f"Error deleting document '{doc_id}': {e}")
@@ -986,7 +1218,7 @@ async def delete_single_document(doc_id: str):
 
 
 @app.delete("/documents")
-async def clear_documents():
+async def clear_documents(request: Request):
     """
     Clears ALL documents from Qdrant vector store and resets semantic cache.
     """
@@ -1036,13 +1268,17 @@ async def clear_documents():
             raise HTTPException(status_code=500, detail=f"Failed to clear {col_name}: {str(e)}")
     
     chat_history_store.clear()
+    _log_user_action(request, "document_delete", "cleared all documents")
     return {"status": "success", "detail": f"Cleared collections: {', '.join(cleared)}. Ready for fresh upload."}
 
 @app.get("/history")
-async def get_history():
+async def get_history(request: Request):
     """
-    Returns session history entries with full thread data for instant ChatGPT-style sidebar thread switching.
+    Returns the calling user's session history entries.
+    Each user sees only their own history.
     """
+    user_id = _get_user_id(request)
+    user_hist = chat_history_store.get(user_id, [])
     return [
         {
             "id": item["id"],
@@ -1052,7 +1288,7 @@ async def get_history():
             "logs": item.get("logs", []),
             "cached": item.get("cached", False)
         }
-        for item in chat_history_store
+        for item in user_hist
     ]
 
 if __name__ == "__main__":

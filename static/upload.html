@@ -43,7 +43,10 @@
                 </ul>
             </nav>
 
-            <div class="nav-actions">
+            <div class="nav-actions" style="display:flex; align-items:center; gap:12px;">
+                <a href="/admin" id="header-admin-link" class="nav-link" style="display:none; font-size:13px; font-weight:600; color:var(--accent-indigo);">Admin</a>
+                <span id="header-user-info" style="font-size:13px; color:var(--text-secondary); font-weight:500;"></span>
+                <button id="header-logout-btn" class="btn" style="display:none; padding:5px 10px; font-size:12px; border:1px solid var(--border-subtle); border-radius:6px; background:transparent; cursor:pointer; font-family:var(--font-sans); color:var(--text-secondary);">Logout</button>
                 <a href="/app" class="btn btn-primary btn-pill">
                     Try Dashboard
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
@@ -139,6 +142,7 @@
   </main>
 
   <!-- SCRIPTS -->
+  <script src="/static/js/auth.js"></script>
   <script src="/static/js/upload.js"></script>
 </body>
 </html>

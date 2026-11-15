@@ -47,6 +47,11 @@ scratch/
 uploads/
 .pytest_cache/
 *.log
+# Database local files
+db/
+*.db
+*.sqlite
+
 temp.py
 test_*.py
 diagnostic*.py

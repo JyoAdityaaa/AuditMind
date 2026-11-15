@@ -1,0 +1,208 @@
+
+========================================================
+STEP 2: PIPELINE TRACE FOR QUERY: what is the company name
+a) RAW QUERY: what is the company name
+   REWRITTEN QUERY: what is the company name
+
+b) ROUTER/CLASSIFIER DECISION:
+   Target Docs: ['RagTest-Independent-Auditors-Report1']
+   Execution Plan: {
+  "is_multi_hop": false,
+  "sub_tasks": [
+    {
+      "task_id": 1,
+      "target_doc_ids": [
+        "RagTest-Independent-Auditors-Report1"
+      ],
+      "sub_query": "what is the company name"
+    }
+  ]
+}
+Loading local embedding model (BAAI/bge-small-en-v1.5)...
+Loading ONNX Int8 Quantized reranker from 'C:\Users\mjyot\OneDrive\Desktop\AuditMind\models\bge-reranker-base-onnx-int8' (intra_op_num_threads=2)...
+ONNX Int8 Quantized CrossEncoder loaded successfully.
+
+c) TOP-K RETRIEVED CHUNKS BEFORE THRESHOLD/FILTER:
+   [0] Page 8 | Score (Rerank): -3.4374 | Hybrid: 0.0164
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 12]  Table: Firm Regn. No. Firm Regn. No. — CIN: Firm Regn. No., Relationship: Firm Regn. No..
+   [1] Page 7 | Score (Rerank): -0.4250 | Hybrid: 0.0161
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 7 | Table 3 Item 2]  Table: Name — IndianOil Corporation Ltd, Cauvery Basin Refinery and, Petrochemicals Limited, I
+   [2] Page 8 | Score (Rerank): 0.1174 | Hybrid: 0.0159
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 (Part 1)]  | S. Name of the Company No | CIN | Relationship | | --- | --- | --- | | 1 Petronet LNG Limi
+   [3] Page 8 | Score (Rerank): -0.7285 | Hybrid: 0.0156
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 (Part 2)]  | S. Name of the Company No | CIN | Relationship | | --- | --- | --- | | For KHANDELWAL JAIN
+   [4] Page 3 | Score (Rerank): -3.7560 | Hybrid: 0.0154
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 3 | Table 2 Item 26]  Table: The Holding Company’s Board of Directors is responsible for the preparation of the oth
+   [5] Page 8 | Score (Rerank): -3.0662 | Hybrid: 0.0152
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 1]  Table: 1 Petronet LNG Limited — CIN: L74899DL1998PLC093073, Relationship: Associate.
+   [6] Page 8 | Score (Rerank): -2.9534 | Hybrid: 0.0149
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 4 Item 14]  Table: In respect of the following companies included in the consolidated financial statement
+   [7] Page 8 | Score (Rerank): -3.1271 | Hybrid: 0.0147
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 3]  Table: 3 GSPL India Gasnet Ltd (GIGL) — CIN: U40200GJ2011SGC067449, Relationship: Joint Ventur
+   [8] Page 8 | Score (Rerank): -3.5162 | Hybrid: 0.0145
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 5]  Table: 5 Paradeep Plastic Park Limited — CIN: U241000R2013SGC016970, Relationship: Joint Ventu
+   [9] Page 8 | Score (Rerank): -2.8539 | Hybrid: 0.0143
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 4 (Part 2)]  | Clause no.of the Holding/Subsidiary/ S. CARO report Name CIN Associate/Joint No which is q
+   [10] Page 8 | Score (Rerank): -3.2161 | Hybrid: 0.0141
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 7]  Table: 7 Indofast Swap Energy Private Limited — CIN: U35109DL2024PTC434149, Relationship: Join
+   [11] Page 8 | Score (Rerank): -3.4658 | Hybrid: 0.0139
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 6]  Table: 6 IndianOil NTPC Green Energy Private Limited — CIN: U42201DL2023PTC415225, Relationshi
+   [12] Page 8 | Score (Rerank): -3.2500 | Hybrid: 0.0137
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 16]  Table: Partner Partner — CIN: Partner, Relationship: Partner.
+   [13] Page 8 | Score (Rerank): -2.8884 | Hybrid: 0.0135
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 4 (Part 1)]  | Clause no.of the Holding/Subsidiary/ S. CARO report Name CIN Associate/Joint No which is q
+   [14] Page 3 | Score (Rerank): -3.8931 | Hybrid: 0.0133
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 3 | Table 2 Item 43]  Table: The Holding Company’s Board of Directors is responsible for the preparation and presen
+   [15] Page 8 | Score (Rerank): -3.4825 | Hybrid: 0.0132
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 10]  Table: For KHANDELWAL JAIN & CO For K G SOMANI & CO LLP — CIN: For M K P S & ASSOCIATES LLP,
+   [16] Page 8 | Score (Rerank): -3.6978 | Hybrid: 0.0130
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 8]  Table: 8 Indradhanush Gas Grid Limited — CIN: U40300AS2018GOI018660, Relationship: Joint Ventu
+   [17] Page 8 | Score (Rerank): -3.2052 | Hybrid: 0.0128
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 9]  Table: 9 IOC Global Capital Management IFSC Limited — CIN: U64990GJ2023GOI141266, Relationship
+   [18] Page 8 | Score (Rerank): -3.5434 | Hybrid: 0.0127
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 4]  Table: 4 Hindustan Urvark & Rasayan Ltd. — CIN: U24100DL2016CPL358399, Relationship: Joint Ven
+   [19] Page 8 | Score (Rerank): -3.1630 | Hybrid: 0.0125
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 2]  Table: 2 GSPL India Transco Ltd (GITL) — CIN: U40200GJ2011SGC067450, Relationship: Joint Ventu
+   [20] Page 8 | Score (Rerank): -3.3350 | Hybrid: 0.0123
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 13]  Table: 006591N/N500377 105049W — CIN: 302014E/W101061, Relationship: 001420S/S200034.
+   [21] Page 7 | Score (Rerank): -1.9907 | Hybrid: 0.0122
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 7 | Table 3 (full)]  | S. No | Name | CIN | Holding/Subsidiary/ Associate/Joint Venture | Clause no.of the CARO rep
+   [22] Page 8 | Score (Rerank): -4.0594 | Hybrid: 0.0120
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 17]  Table: M. No. 511596 M. No. 550715 — CIN: M. No. 065025, Relationship: M. No. 226246.
+   [23] Page 8 | Score (Rerank): -3.8494 | Hybrid: 0.0119
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 14]  Table: Sd/- Sd/- — CIN: Sd/-, Relationship: Sd/-.
+   [24] Page 7 | Score (Rerank): -2.2311 | Hybrid: 0.0118
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 7 | Table 3 Item 4]  Table: Holding/Subsidiary/ Associate/Joint Venture — Holding Company, Joint Venture, Joint Ven
+   [25] Page 6 | Score (Rerank): -0.9307 | Hybrid: 0.0116
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 6]  Document Body — (a): (a)	 The respective Managements of the Company and its subsidiaries which are companies in
+   [26] Page 8 | Score (Rerank): -3.0403 | Hybrid: 0.0115
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 11]  Table: Chartered Accountants Chartered Accountants — CIN: Chartered Accountants, Relationship
+   [27] Page 8 | Score (Rerank): -3.5653 | Hybrid: 0.0114
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 15]  Table: Naveen Jain Amber Jaiswal — CIN: Narendra Khandal, Relationship: Nagendranadh Tadikond
+   [28] Page 1 | Score (Rerank): -1.9627 | Hybrid: 0.0112
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 1]  SPRINT ahead | Strengthening the Core, Powering Energy Transition IndianOil | Integrated Annual Report 2024-25
+   [29] Page 8 | Score (Rerank): -3.8904 | Hybrid: 0.0111
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 18]  Table: UDIN: 25511596BMIVZO8707 UDIN: 25550715BMJBVS4528 — CIN: UDIN: 25065025BMNQPX6619, Rel
+
+d) CHUNKS REMAINING AFTER THRESHOLD (>= -2.0):
+   [0] Page 8 | Rerank: 0.1174
+   [1] Page 7 | Rerank: -0.4250
+   [2] Page 8 | Rerank: -0.7285
+   [3] Page 6 | Rerank: -0.9307
+   [4] Page 1 | Rerank: -1.9627
+   [5] Page 7 | Rerank: -1.9907
+
+e) FINAL PROMPT SENT TO LLM:
+N/A
+
+f) RAW LLM RESPONSE:
+Indian Oil Corporation Limited [551a5b94-d1e0-48df-ac6a-d2f9437654b1]
+
+*Generated at: 2026-10-10 10:35:37 PM IST*
+
+========================================================
+STEP 2: PIPELINE TRACE FOR QUERY: who are the CAs
+a) RAW QUERY: who are the CAs
+   REWRITTEN QUERY: who are the CAs
+
+b) ROUTER/CLASSIFIER DECISION:
+   Target Docs: ['RagTest-Independent-Auditors-Report1']
+   Execution Plan: {
+  "is_multi_hop": false,
+  "sub_tasks": [
+    {
+      "task_id": 1,
+      "target_doc_ids": [
+        "RagTest-Independent-Auditors-Report1"
+      ],
+      "sub_query": "who are the CAs"
+    }
+  ]
+}
+
+c) TOP-K RETRIEVED CHUNKS BEFORE THRESHOLD/FILTER:
+   [0] Page 8 | Score (Rerank): -5.6615 | Hybrid: 0.0164
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 11]  Table: Chartered Accountants Chartered Accountants — CIN: Chartered Accountants, Relationship
+   [1] Page 1 | Score (Rerank): -5.5530 | Hybrid: 0.0161
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 1]  ors’ Responsibilities for the Audit  of the consolidated financial statements section of our report. We are ind
+   [2] Page 8 | Score (Rerank): -7.4439 | Hybrid: 0.0159
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 15]  Table: Naveen Jain Amber Jaiswal — CIN: Narendra Khandal, Relationship: Nagendranadh Tadikond
+   [3] Page 8 | Score (Rerank): -8.1413 | Hybrid: 0.0156
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 16]  Table: Partner Partner — CIN: Partner, Relationship: Partner.
+   [4] Page 9 | Score (Rerank): -6.1298 | Hybrid: 0.0154
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 9]  ls Over Financial Reporting issued by the Institute of Chartered Accountants of India (“ the ICAI”). These  res
+   [5] Page 10 | Score (Rerank): -5.8147 | Hybrid: 0.0152
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 10]  nancial Controls Over Financial Reporting issued by the Institute of Chartered Accountants of India. Other Mat
+   [6] Page 8 | Score (Rerank): -7.2758 | Hybrid: 0.0149
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 12]  Table: Firm Regn. No. Firm Regn. No. — CIN: Firm Regn. No., Relationship: Firm Regn. No..
+   [7] Page 5 | Score (Rerank): -5.6370 | Hybrid: 0.0147
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 5]  es and 2 associate, whose financial  statements / financial information have not been audited by us. These fina
+   [8] Page 4 | Score (Rerank): -6.0041 | Hybrid: 0.0145
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 4]  f Directors of the companies included in the Group, its Joint Ventures, and Associates, are responsible for  ov
+   [9] Page 6 | Score (Rerank): -7.1786 | Hybrid: 0.0143
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 6]  Document Body: 319  Report on Other Legal and Regulatory Requirements
+   [10] Page 8 | Score (Rerank): -6.9056 | Hybrid: 0.0141
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 (Part 2)]  | S. Name of the Company No | CIN | Relationship | | --- | --- | --- | | For KHANDELWAL JAIN
+   [11] Page 8 | Score (Rerank): -7.6526 | Hybrid: 0.0139
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 14]  Table: Sd/- Sd/- — CIN: Sd/-, Relationship: Sd/-.
+   [12] Page 8 | Score (Rerank): -8.5579 | Hybrid: 0.0137
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 4 (Part 2)]  | Clause no.of the Holding/Subsidiary/ S. CARO report Name CIN Associate/Joint No which is q
+   [13] Page 8 | Score (Rerank): -8.1217 | Hybrid: 0.0135
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 9]  Table: 9 IOC Global Capital Management IFSC Limited — CIN: U64990GJ2023GOI141266, Relationship
+   [14] Page 5 | Score (Rerank): -6.6684 | Hybrid: 0.0133
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 5]  SPRINT ahead | Strengthening the Core, Powering Energy Transition IndianOil | Integrated Annual Report 2024-25
+   [15] Page 8 | Score (Rerank): -7.9690 | Hybrid: 0.0132
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 10]  Table: For KHANDELWAL JAIN & CO For K G SOMANI & CO LLP — CIN: For M K P S & ASSOCIATES LLP,
+   [16] Page 6 | Score (Rerank): -5.0480 | Hybrid: 0.0130
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 6]  Document Body — (E): (E) dated 5th June, 2015. On the basis of the reports of the  statutory auditors of the Jo
+   [17] Page 8 | Score (Rerank): -7.9719 | Hybrid: 0.0128
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 4 (Part 1)]  | Clause no.of the Holding/Subsidiary/ S. CARO report Name CIN Associate/Joint No which is q
+   [18] Page 10 | Score (Rerank): -10.1867 | Hybrid: 0.0127
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 10]  o. | UDIN | |---|---|---|---|---| | For KHANDELWAL JAIN & CO | Firm Regn. No. | Naveen Jain | M. No. 511596 |
+   [19] Page 8 | Score (Rerank): -8.3811 | Hybrid: 0.0125
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 18]  Table: UDIN: 25511596BMIVZO8707 UDIN: 25550715BMJBVS4528 — CIN: UDIN: 25065025BMNQPX6619, Rel
+   [20] Page 8 | Score (Rerank): -7.4740 | Hybrid: 0.0123
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 4 Item 11]  Table: Subsidiary Clause xi (c).
+   [21] Page 8 | Score (Rerank): -6.5205 | Hybrid: 0.0122
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 (Part 1)]  | S. Name of the Company No | CIN | Relationship | | --- | --- | --- | | 1 Petronet LNG Limi
+   [22] Page 2 | Score (Rerank): -7.4097 | Hybrid: 0.0120
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 2 | Table 1 Item 24]  Table: and to the adequacy of the disclosures in the standalone financial — Auditors’ respons
+   [23] Page 8 | Score (Rerank): -7.3439 | Hybrid: 0.0119
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 1]  Table: 1 Petronet LNG Limited — CIN: L74899DL1998PLC093073, Relationship: Associate.
+   [24] Page 8 | Score (Rerank): -8.4135 | Hybrid: 0.0118
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 4]  Table: 4 Hindustan Urvark & Rasayan Ltd. — CIN: U24100DL2016CPL358399, Relationship: Joint Ven
+   [25] Page 2 | Score (Rerank): -8.9305 | Hybrid: 0.0116
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 2 | Table 1 Item 31]  Table: consolidated financial statements. — Auditors’ response to Key Audit Matters: consolid
+   [26] Page 1 | Score (Rerank): -3.5580 | Hybrid: 0.0115
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 1]  other explanatory  information (hereinafter referred to as “the consolidated financial statements”). In our opi
+   [27] Page 6 | Score (Rerank): -2.8157 | Hybrid: 0.0114
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 6]  Document Body — (a): (a)	 The respective Managements of the Company and its subsidiaries which are companies in
+   [28] Page 3 | Score (Rerank): -7.3274 | Hybrid: 0.0112
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 3 | Table 2 Item 42]  Table: Responsibilities of Management and Those Charged with Governance for the Consolidated
+   [29] Page 8 | Score (Rerank): -8.2913 | Hybrid: 0.0111
+       Text: [Document: RagTest-Independent-Auditors-Report1.pdf | Section: Document Body | Page: 8 | Table 5 Item 2]  Table: 2 GSPL India Transco Ltd (GITL) — CIN: U40200GJ2011SGC067450, Relationship: Joint Ventu
+
+d) CHUNKS REMAINING AFTER THRESHOLD (>= -2.0):
+
+   NO CHUNKS PASSED THRESHOLD.
+
+e) FINAL PROMPT SENT TO LLM:
+N/A
+
+f) RAW LLM RESPONSE:
+This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.
+
+
+========================================================
+STEP 3: CHECK THE INDEX
+Total chunks in index: 207
+Chunk count per page: {1: 6, 10: 6, 2: 47, 3: 53, 4: 8, 5: 12, 6: 8, 7: 19, 8: 40, 9: 8}
+Min chunk length: 92, Max: 1535, Avg: 435.2
+String 'Indian Oil Corporation Limited' exists in index: True
+String 'Khandelwal Jain' exists in index: True
+String 'K G Somani' exists in index: True
+String 'M K P S' exists in index: True
+String 'Komandoor' exists in index: True
+
+Raw extracted text of page 314:
+No chunks found for page 314.

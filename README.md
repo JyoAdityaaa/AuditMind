@@ -170,3 +170,20 @@ AuditMind is an agentic Retrieval-Augmented Generation (RAG) system engineered s
 
 5. **Access the web interface:**
    Visit [http://localhost:7860](http://localhost:7860).
+
+---
+
+## Authentication & Role-Based Access Control
+
+AuditMind includes a built-in SQLite-backed authentication and session system (`db/auditmind.db`) with standard-library `scrypt` password hashing, timing-equalized validation, and brute-force throttling:
+
+### First Run & Bootstrap
+Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` (min 10 characters) in `.env`. On first startup, if the database has no users, AuditMind automatically provisions this bootstrap administrator account.
+
+### Roles & Permissions
+- **admin**: Full system control. Can upload documents, delete documents, clear caches, confirm cache writes, manage users, and view audit activity logs (`/admin`).
+- **reviewer**: Audit analyst. Can ask questions, view workspace documents, access own query history, and confirm verified answers to the semantic cache (`POST /cache/confirm`).
+- **user**: Read-only auditor. Can ask questions, view workspace documents, and access own personal query history.
+
+### Service Principal (API Key)
+External systems, MCP servers, and automation pipelines can authenticate by passing `X-API-Key: <API_KEY>` header or `?api_key=<API_KEY>` query parameter matching the configured `API_KEY` in `.env`. Service calls operate with administrative privileges for automated ingestion and queries.

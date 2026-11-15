@@ -82,6 +82,7 @@ huggingface/
 # ------------------------------------------------------------
 *.db
 *.sqlite
+db/
 *.qdrant/
 qdrant_storage/
 
@@ -136,6 +137,8 @@ temp/
 uploads/
 temp.py
 test_*.py
+!tests/
+!tests/**
 diagnostic*.py
 *_backup.py
 *_old.py

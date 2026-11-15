@@ -1,0 +1,108 @@
+[
+  {
+    "id": 1,
+    "question": "What is the entity or company name for which the independent auditor's report is issued?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 1
+  },
+  {
+    "id": 2,
+    "question": "What is the Unique Document Identification Number (UDIN) of Naveen Jain from Khandelwal Jain & Co?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 3,
+    "question": "What is the Firm Registration Number of K G SOMANI & CO LLP?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 4,
+    "question": "What is the Membership Number of Amber Jaiswal signing partner for K G SOMANI & CO LLP?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 5,
+    "question": "What is the date of the Independent Auditor's Report?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 6,
+    "question": "Which signing partners and membership numbers are listed for the joint statutory auditors in the signatory table?",
+    "type": "table_lookup",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 7,
+    "question": "List the Companies Auditor's Report Order (CARO 2020) qualification clauses reported for subsidiaries, associates, and joint ventures.",
+    "type": "list",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 8,
+    "question": "Who are the four joint statutory auditors, what are their respective firm registration numbers, and who are their signing partners?",
+    "type": "multi_part",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 9,
+    "question": "What is the auditors' opinion on the internal financial controls over financial reporting of the Holding Company and its subsidiaries?",
+    "type": "internal_financial_controls_opinion",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 10
+  },
+  {
+    "id": 10,
+    "question": "What are the related party disclosures and transactions reported under Note 18.11?",
+    "type": "related_party_transactions",
+    "document_id": "Financial-Statements-2016-17",
+    "expected_page": 23
+  },
+  {
+    "id": 11,
+    "question": "What is the Firm Registration Number of KOMANDOOR & CO LLP?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 12,
+    "question": "Who is the signing partner for M K P S & ASSOCIATES LLP?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 13,
+    "question": "What are the names and CINs of the associate and joint venture companies mentioned in the CARO qualifications table?",
+    "type": "table_lookup",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8
+  },
+  {
+    "id": 14,
+    "question": "What is the total revenue and capital expenditure of Tesla Inc for the fiscal year 2024?",
+    "type": "unanswerable",
+    "document_id": null,
+    "expected_page": null
+  },
+  {
+    "id": 15,
+    "question": "What is the capital of France and what are the details of the Eiffel Tower renovation project?",
+    "type": "unanswerable",
+    "document_id": null,
+    "expected_page": null
+  }
+]
+

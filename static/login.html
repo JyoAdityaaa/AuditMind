@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuditMind — Sign In</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-deep);
+      font-family: var(--font-sans);
+    }
+    .login-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 48px 40px 40px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: var(--shadow-elevated);
+    }
+    .login-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+    .login-logo svg { color: var(--accent-indigo); }
+    .login-logo-text {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.5px;
+    }
+    .login-title {
+      font-size: var(--fs-md);
+      font-weight: var(--fw-semibold);
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+    .login-subtitle {
+      font-size: var(--fs-sm);
+      color: var(--text-muted);
+      margin-bottom: 28px;
+    }
+    .form-group {
+      margin-bottom: 18px;
+    }
+    label {
+      display: block;
+      font-size: var(--fs-sm);
+      font-weight: var(--fw-medium);
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: var(--fs-base);
+      color: var(--text-primary);
+      background: var(--bg-deep);
+      outline: none;
+      transition: border-color var(--duration-fast) var(--ease-out),
+                  box-shadow var(--duration-fast) var(--ease-out);
+      box-sizing: border-box;
+    }
+    input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px var(--accent-indigo-soft);
+    }
+    .btn-login {
+      width: 100%;
+      padding: 11px 20px;
+      background: var(--accent-indigo);
+      color: #fff;
+      font-family: var(--font-sans);
+      font-size: var(--fs-base);
+      font-weight: var(--fw-semibold);
+      border: none;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      margin-top: 8px;
+      transition: background var(--duration-fast) var(--ease-out);
+    }
+    .btn-login:hover { background: var(--accent-violet); }
+    .btn-login:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    #error-msg {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: var(--accent-rose-soft);
+      border: 1px solid var(--accent-rose);
+      border-radius: var(--radius-sm);
+      color: var(--accent-rose);
+      font-size: var(--fs-sm);
+    }
+    #throttle-msg {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 14px;
+      background: var(--accent-amber-soft);
+      border: 1px solid var(--accent-amber);
+      border-radius: var(--radius-sm);
+      color: var(--accent-amber);
+      font-size: var(--fs-sm);
+    }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="login-logo">
+      <svg viewBox="0 0 40 40" width="32" height="32" fill="none" stroke="currentColor">
+        <path d="M 20,4 C 30,5 37,12 36,20 C 35,28 28,36 20,36 C 11,35 4,28 4,20 C 5,11 11,3 20,4 Z" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 20,10 C 14,11 11,15 11,20 C 11,24 14,27 20,27" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 20,10 C 26,11 29,15 29,20 C 29,24 26,27 20,27" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M 23,23 L 32,32" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="20" cy="18" r="3" fill="#7FD1C4" stroke-width="1"/>
+      </svg>
+      <span class="login-logo-text">AuditMind</span>
+    </div>
+    <div class="login-title">Sign in to your account</div>
+    <div class="login-subtitle">Enter your credentials to access the workspace.</div>
+
+    <form id="login-form" autocomplete="on">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" autocomplete="username" required placeholder="Enter username">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="Enter password">
+      </div>
+      <button type="submit" class="btn-login" id="btn-login">Sign In</button>
+      <div id="error-msg" role="alert"></div>
+      <div id="throttle-msg" role="alert">Too many failed attempts. Please wait 15 minutes before trying again.</div>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      // Read ?next= param for post-login redirect
+      function getNextUrl() {
+        const params = new URLSearchParams(window.location.search);
+        const next = params.get('next');
+        if (next && next.startsWith('/') && !next.startsWith('//')) return next;
+        return '/app';
+      }
+
+      const form = document.getElementById('login-form');
+      const btn  = document.getElementById('btn-login');
+      const errEl    = document.getElementById('error-msg');
+      const throttleEl = document.getElementById('throttle-msg');
+
+      form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        btn.disabled = true;
+        btn.textContent = 'Signing in…';
+        errEl.style.display = 'none';
+        throttleEl.style.display = 'none';
+
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+
+        try {
+          const resp = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ username, password }),
+          });
+
+          if (resp.ok) {
+            window.location.href = getNextUrl();
+            return;
+          }
+
+          const data = await resp.json().catch(() => ({}));
+          if (resp.status === 429) {
+            throttleEl.style.display = 'block';
+          } else {
+            errEl.textContent = data.detail || 'Invalid username or password.';
+            errEl.style.display = 'block';
+          }
+        } catch (err) {
+          errEl.textContent = 'Network error. Please try again.';
+          errEl.style.display = 'block';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
+

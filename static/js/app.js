@@ -148,7 +148,9 @@
               <div style="font-size:10px; color:#888;">${escapeHtml(doc.entity_name)} • ${escapeHtml(doc.fiscal_year)}</div>
             </div>
           </div>
+          ${(window.AuditAuth && window.AuditAuth.isAdmin && window.AuditAuth.isAdmin()) ? `
           <button class="btn-del-doc" data-id="${escapeHtml(doc.doc_id)}" title="Remove document" style="background:none; border:none; color:#ef4444; font-size:12px; cursor:pointer; padding:2px 4px; border-radius:4px;">✕</button>
+          ` : ''}
         `;
         sourcesList.appendChild(li);
 
@@ -164,22 +166,24 @@
         });
 
         const delBtn = li.querySelector('.btn-del-doc');
-        delBtn.addEventListener('click', async (e) => {
-          e.stopPropagation();
-          if (!confirm(`Delete '${doc.doc_name}' from vector store?`)) return;
-          try {
-            const res = await fetch(`/documents/${encodeURIComponent(doc.doc_id)}`, { method: 'DELETE' });
-            if (res.ok) {
-              checkedDocMap.delete(doc.doc_id);
-              loadSourcesList();
-              checkDocumentStatus();
-            } else {
-              alert('Failed to delete document');
+        if (delBtn) {
+          delBtn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (!confirm(`Delete '${doc.doc_name}' from vector store?`)) return;
+            try {
+              const res = await fetch(`/documents/${encodeURIComponent(doc.doc_id)}`, { method: 'DELETE' });
+              if (res.ok) {
+                checkedDocMap.delete(doc.doc_id);
+                loadSourcesList();
+                checkDocumentStatus();
+              } else {
+                alert('Failed to delete document');
+              }
+            } catch (err) {
+              alert('Error deleting document: ' + err.message);
             }
-          } catch (err) {
-            alert('Error deleting document: ' + err.message);
-          }
-        });
+          });
+        }
       });
 
     } catch (err) {
@@ -972,7 +976,7 @@
           Regenerate Answer
         </button>
         ` : ''}
-        ${(!cached && responseId) ? `
+        ${(!cached && responseId && (!window.AuditAuth || !window.AuditAuth.currentUser || window.AuditAuth.currentUser()?.role !== 'user')) ? `
         <button class="btn-confirm-cache" data-response-id="${escapeHtml(responseId)}" title="Save this answer to the semantic cache for future queries" style="background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);color:#10b981;padding:5px 12px;border-radius:6px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.2s ease;">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
           <span class="confirm-text">Confirm Answer (Save to Cache)</span>

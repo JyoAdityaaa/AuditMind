@@ -1,0 +1,2362 @@
+{
+  "1": {
+    "id": 1,
+    "question": "What is the entity or company name for which the independent auditor's report is issued?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 1,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "b6020a83-80f5-4148-9b47-03a04af492a5",
+        "page": 1,
+        "score": 0.9531
+      },
+      {
+        "chunk_id": "9c705bff-bb35-404a-bdc9-b74964d9e29f",
+        "page": 9,
+        "score": 0.5615
+      },
+      {
+        "chunk_id": "0e3ea6c4-3b68-4f21-86dd-bb6ee6cc2149",
+        "page": 7,
+        "score": 0.3655
+      },
+      {
+        "chunk_id": "90fe4472-1c75-4d31-8580-982d749b8f6b",
+        "page": 4,
+        "score": 0.342
+      },
+      {
+        "chunk_id": "08bc042c-afe5-40b6-8572-0541c5892519",
+        "page": 7,
+        "score": 0.1938
+      },
+      {
+        "chunk_id": "c591270b-e0d0-4d52-8f5e-93dd948d9182",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f45d048f-1c5a-4cbe-a0e3-d3928fbc0df9",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "5f553809-b13d-4d72-a955-64a852687043",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c6c75665-38aa-4f64-a172-9360406dbec1",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f5806436-9b6a-4ae1-846b-2a5bfe2e28cd",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8c50e35e-bfa7-4ac5-b366-a9eb442a3238",
+        "page": 4,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cbaf4334-2fda-4fc4-bbdc-d088fb647fd6",
+        "page": 4,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "10d3d120-5595-4792-b080-7b68ce3879a5",
+        "page": 4,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "947fe180-d3d6-4bc6-a6a6-f022a0f42dfb",
+        "page": 4,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "5a968fe1-a494-4172-a92a-10491ee9df7f",
+        "page": 4,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "419904d0-4ca3-415d-871d-2c840b35b1c7",
+        "page": 4,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "df171157-e5eb-4c72-811f-4e9eeff0465e",
+        "page": 4,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f474682f-d0cb-4a9b-8eec-ff1bec9f6398",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "640d6ee8-bebe-4d3f-a566-ed0dfa27c79e",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "08d50524-40a5-4b6a-b1b1-a3b4e25e4c50",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "35da1de9-23b6-4741-a589-d42a94eddb6a",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "62811942-643a-4d39-a6ed-891bdae53e2e",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9dc209ac-b203-4d71-b7b2-1bb18eb2b186",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "6635995d-df6a-4295-b98d-9c2122e94f63",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4538f7f4-3ff9-4b5a-be98-72a1c4248f7a",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "d800fe43-769b-4d78-902d-2da1b6ba132d",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "dd70e902-6718-4d4b-bf1b-ba6b0552ec02",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7b13ea89-fa71-4547-96e2-1d13c6962368",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "003025ef-9718-496f-b3d0-accf2b964014",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "78a88286-1f91-4160-b2d8-a90d4eae99e0",
+        "page": 9,
+        "score": 0.0
+      }
+    ]
+  },
+  "2": {
+    "id": 2,
+    "question": "What is the Unique Document Identification Number (UDIN) of Naveen Jain from Khandelwal Jain & Co?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "47a31ab4-d217-4a12-be68-85a0c49ff6bc",
+        "page": 8,
+        "score": 0.0859
+      },
+      {
+        "chunk_id": "39cfc6e5-6c34-4be9-9274-f627d03d9f71",
+        "page": 10,
+        "score": 0.0574
+      },
+      {
+        "chunk_id": "9b9dfdc9-938a-4d61-b4df-154e4bbb3e5f",
+        "page": 8,
+        "score": 0.0308
+      },
+      {
+        "chunk_id": "9c705bff-bb35-404a-bdc9-b74964d9e29f",
+        "page": 9,
+        "score": 0.0191
+      },
+      {
+        "chunk_id": "d90355b0-fdca-44ad-947a-361b038e27b5",
+        "page": 10,
+        "score": 0.0132
+      },
+      {
+        "chunk_id": "e1ccfbae-201a-4ad6-9616-d320e2b1c657",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9f3be045-12d4-470a-b583-48d656a64ed3",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ad7a8198-d4f7-46ba-9e14-f6ace8bc0c07",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef53b8a9-7383-41d2-96cb-a5a99629525d",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef4e3127-cecd-49b4-83d6-b056b2c96d35",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f93e7a77-0431-45e2-90b7-e4e63e7b4366",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e4eb0903-647c-4424-a839-334d5cb2a628",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "15ad58f1-8343-4437-a641-543d936e6461",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c751c149-c5c8-49d3-b544-417bba563385",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a5aa1331-b0e9-40d6-b7cd-f8f776603e00",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8a6a7f39-de3f-4d26-a788-d1c6ad4d947f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4929c79d-50b9-469b-af43-9ae9f052178c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf20f159-41e1-4a93-9605-52fa5073cece",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4e17056a-470e-4561-ac2c-81519ff848f6",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ceac6853-393a-4667-b7a9-e24244b54b50",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b2663a17-da08-4fc0-83ed-9f55c73c67f7",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0924ec7b-ea77-49f4-91ea-ff191e178db5",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ba0cd2f-604d-4cc4-a5a1-b987588d8a3c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7ab149d7-340d-4ffe-95a9-4ff376e77e7c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "48591321-dca0-418f-ad76-ab7d4363e103",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "6635995d-df6a-4295-b98d-9c2122e94f63",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4538f7f4-3ff9-4b5a-be98-72a1c4248f7a",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "d800fe43-769b-4d78-902d-2da1b6ba132d",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "dd70e902-6718-4d4b-bf1b-ba6b0552ec02",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7b13ea89-fa71-4547-96e2-1d13c6962368",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "003025ef-9718-496f-b3d0-accf2b964014",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "78a88286-1f91-4160-b2d8-a90d4eae99e0",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "44e79a01-2517-4fd2-b50c-87f3b5077c08",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7479cd55-c6e9-4c79-8d42-e40b9cb3fe41",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "af03c238-15f5-46c4-8af7-de8b8dae4e64",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c3133755-97ba-428e-8fc3-3f77eb0a59d9",
+        "page": 10,
+        "score": 0.0
+      }
+    ]
+  },
+  "3": {
+    "id": 3,
+    "question": "What is the Firm Registration Number of K G SOMANI & CO LLP?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "9c705bff-bb35-404a-bdc9-b74964d9e29f",
+        "page": 9,
+        "score": 0.1907
+      },
+      {
+        "chunk_id": "39cfc6e5-6c34-4be9-9274-f627d03d9f71",
+        "page": 10,
+        "score": 0.1392
+      },
+      {
+        "chunk_id": "b6020a83-80f5-4148-9b47-03a04af492a5",
+        "page": 1,
+        "score": 0.1042
+      },
+      {
+        "chunk_id": "37f35990-b12a-4d26-80e8-aff0e2a724ad",
+        "page": 5,
+        "score": 0.035
+      },
+      {
+        "chunk_id": "47a31ab4-d217-4a12-be68-85a0c49ff6bc",
+        "page": 8,
+        "score": 0.0347
+      },
+      {
+        "chunk_id": "c591270b-e0d0-4d52-8f5e-93dd948d9182",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f45d048f-1c5a-4cbe-a0e3-d3928fbc0df9",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "5f553809-b13d-4d72-a955-64a852687043",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c6c75665-38aa-4f64-a172-9360406dbec1",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f5806436-9b6a-4ae1-846b-2a5bfe2e28cd",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "497c7694-ea50-4af7-9e05-b1c53eb8569e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e2cb1b95-a5f8-4686-883c-3785a5b514e5",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4299aac4-aba0-470f-a315-d50b04208758",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf130e81-6641-499f-acb0-08ed762f29bd",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "68d996f0-1e8e-4531-9e13-28a80d4f5e3b",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e87b3c45-fac9-42ae-a540-8fd381f79eb3",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ac2e0a2f-0c73-4796-8748-809f2b11cf68",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "28016860-5ecd-452b-9d5e-70eef65c36ca",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7153b280-d067-42a6-967c-bbb55f97069e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "34e89bb4-97a3-4936-8a75-fb80ec6188cc",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b0720266-1cfc-4eab-8e4c-c1c1fb98ba07",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e1ccfbae-201a-4ad6-9616-d320e2b1c657",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9f3be045-12d4-470a-b583-48d656a64ed3",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ad7a8198-d4f7-46ba-9e14-f6ace8bc0c07",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef53b8a9-7383-41d2-96cb-a5a99629525d",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef4e3127-cecd-49b4-83d6-b056b2c96d35",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f93e7a77-0431-45e2-90b7-e4e63e7b4366",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e4eb0903-647c-4424-a839-334d5cb2a628",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "15ad58f1-8343-4437-a641-543d936e6461",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c751c149-c5c8-49d3-b544-417bba563385",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a5aa1331-b0e9-40d6-b7cd-f8f776603e00",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8a6a7f39-de3f-4d26-a788-d1c6ad4d947f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4929c79d-50b9-469b-af43-9ae9f052178c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf20f159-41e1-4a93-9605-52fa5073cece",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4e17056a-470e-4561-ac2c-81519ff848f6",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ceac6853-393a-4667-b7a9-e24244b54b50",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b2663a17-da08-4fc0-83ed-9f55c73c67f7",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0924ec7b-ea77-49f4-91ea-ff191e178db5",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ba0cd2f-604d-4cc4-a5a1-b987588d8a3c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9b9dfdc9-938a-4d61-b4df-154e4bbb3e5f",
+        "page": 8,
+        "score": 0.0
+      }
+    ]
+  },
+  "4": {
+    "id": 4,
+    "question": "What is the Membership Number of Amber Jaiswal signing partner for K G SOMANI & CO LLP?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "39cfc6e5-6c34-4be9-9274-f627d03d9f71",
+        "page": 10,
+        "score": 0.4019
+      },
+      {
+        "chunk_id": "9c705bff-bb35-404a-bdc9-b74964d9e29f",
+        "page": 9,
+        "score": 0.1533
+      },
+      {
+        "chunk_id": "47a31ab4-d217-4a12-be68-85a0c49ff6bc",
+        "page": 8,
+        "score": 0.1424
+      },
+      {
+        "chunk_id": "b6020a83-80f5-4148-9b47-03a04af492a5",
+        "page": 1,
+        "score": 0.0941
+      },
+      {
+        "chunk_id": "37f35990-b12a-4d26-80e8-aff0e2a724ad",
+        "page": 5,
+        "score": 0.0765
+      },
+      {
+        "chunk_id": "c591270b-e0d0-4d52-8f5e-93dd948d9182",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f45d048f-1c5a-4cbe-a0e3-d3928fbc0df9",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "5f553809-b13d-4d72-a955-64a852687043",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c6c75665-38aa-4f64-a172-9360406dbec1",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f5806436-9b6a-4ae1-846b-2a5bfe2e28cd",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "497c7694-ea50-4af7-9e05-b1c53eb8569e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e2cb1b95-a5f8-4686-883c-3785a5b514e5",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4299aac4-aba0-470f-a315-d50b04208758",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf130e81-6641-499f-acb0-08ed762f29bd",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "68d996f0-1e8e-4531-9e13-28a80d4f5e3b",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e87b3c45-fac9-42ae-a540-8fd381f79eb3",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ac2e0a2f-0c73-4796-8748-809f2b11cf68",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "28016860-5ecd-452b-9d5e-70eef65c36ca",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7153b280-d067-42a6-967c-bbb55f97069e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "34e89bb4-97a3-4936-8a75-fb80ec6188cc",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b0720266-1cfc-4eab-8e4c-c1c1fb98ba07",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e1ccfbae-201a-4ad6-9616-d320e2b1c657",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9f3be045-12d4-470a-b583-48d656a64ed3",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ad7a8198-d4f7-46ba-9e14-f6ace8bc0c07",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef53b8a9-7383-41d2-96cb-a5a99629525d",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef4e3127-cecd-49b4-83d6-b056b2c96d35",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f93e7a77-0431-45e2-90b7-e4e63e7b4366",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e4eb0903-647c-4424-a839-334d5cb2a628",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "15ad58f1-8343-4437-a641-543d936e6461",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c751c149-c5c8-49d3-b544-417bba563385",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a5aa1331-b0e9-40d6-b7cd-f8f776603e00",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8a6a7f39-de3f-4d26-a788-d1c6ad4d947f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4929c79d-50b9-469b-af43-9ae9f052178c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf20f159-41e1-4a93-9605-52fa5073cece",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4e17056a-470e-4561-ac2c-81519ff848f6",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ceac6853-393a-4667-b7a9-e24244b54b50",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b2663a17-da08-4fc0-83ed-9f55c73c67f7",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0924ec7b-ea77-49f4-91ea-ff191e178db5",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ba0cd2f-604d-4cc4-a5a1-b987588d8a3c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9b9dfdc9-938a-4d61-b4df-154e4bbb3e5f",
+        "page": 8,
+        "score": 0.0
+      }
+    ]
+  },
+  "5": {
+    "id": 5,
+    "question": "What is the date of the Independent Auditor's Report?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "9c705bff-bb35-404a-bdc9-b74964d9e29f",
+        "page": 9,
+        "score": 0.6748
+      },
+      {
+        "chunk_id": "b6020a83-80f5-4148-9b47-03a04af492a5",
+        "page": 1,
+        "score": 0.6589
+      },
+      {
+        "chunk_id": "48591321-dca0-418f-ad76-ab7d4363e103",
+        "page": 8,
+        "score": 0.1052
+      },
+      {
+        "chunk_id": "550f69c1-4191-4c02-a16d-5565eb58700b",
+        "page": 6,
+        "score": 0.0467
+      },
+      {
+        "chunk_id": "7153b280-d067-42a6-967c-bbb55f97069e",
+        "page": 5,
+        "score": 0.0222
+      },
+      {
+        "chunk_id": "c591270b-e0d0-4d52-8f5e-93dd948d9182",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f45d048f-1c5a-4cbe-a0e3-d3928fbc0df9",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "5f553809-b13d-4d72-a955-64a852687043",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c6c75665-38aa-4f64-a172-9360406dbec1",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f5806436-9b6a-4ae1-846b-2a5bfe2e28cd",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "497c7694-ea50-4af7-9e05-b1c53eb8569e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e2cb1b95-a5f8-4686-883c-3785a5b514e5",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4299aac4-aba0-470f-a315-d50b04208758",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf130e81-6641-499f-acb0-08ed762f29bd",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "68d996f0-1e8e-4531-9e13-28a80d4f5e3b",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e87b3c45-fac9-42ae-a540-8fd381f79eb3",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ac2e0a2f-0c73-4796-8748-809f2b11cf68",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "28016860-5ecd-452b-9d5e-70eef65c36ca",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "34e89bb4-97a3-4936-8a75-fb80ec6188cc",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b0720266-1cfc-4eab-8e4c-c1c1fb98ba07",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "37f35990-b12a-4d26-80e8-aff0e2a724ad",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b4477245-6223-4fca-9ecc-b646581b6fb6",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7dca8d54-dafb-469f-8f79-51110fef5986",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "656edbc0-07b4-4317-a3a3-52658e0dbe4f",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "eaaa3a2d-45a2-4da2-a9be-a500f1e1b699",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7b85feb2-7c10-4f40-a5df-a6e475dde80c",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "28113c03-f54a-4b58-840b-7469131177ac",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ef70ced-c94c-40c3-ab9e-b72b2d469ff0",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e1ccfbae-201a-4ad6-9616-d320e2b1c657",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "47a31ab4-d217-4a12-be68-85a0c49ff6bc",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9f3be045-12d4-470a-b583-48d656a64ed3",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ad7a8198-d4f7-46ba-9e14-f6ace8bc0c07",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef53b8a9-7383-41d2-96cb-a5a99629525d",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef4e3127-cecd-49b4-83d6-b056b2c96d35",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f93e7a77-0431-45e2-90b7-e4e63e7b4366",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e4eb0903-647c-4424-a839-334d5cb2a628",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "15ad58f1-8343-4437-a641-543d936e6461",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c751c149-c5c8-49d3-b544-417bba563385",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a5aa1331-b0e9-40d6-b7cd-f8f776603e00",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8a6a7f39-de3f-4d26-a788-d1c6ad4d947f",
+        "page": 8,
+        "score": 0.0
+      }
+    ]
+  },
+  "6": {
+    "id": 6,
+    "question": "Which signing partners and membership numbers are listed for the joint statutory auditors in the signatory table?",
+    "type": "table_lookup",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "35da1de9-23b6-4741-a589-d42a94eddb6a",
+        "page": 7,
+        "score": 0.0024
+      },
+      {
+        "chunk_id": "62811942-643a-4d39-a6ed-891bdae53e2e",
+        "page": 7,
+        "score": 0.0018
+      },
+      {
+        "chunk_id": "47a31ab4-d217-4a12-be68-85a0c49ff6bc",
+        "page": 8,
+        "score": 0.0017
+      },
+      {
+        "chunk_id": "7b85feb2-7c10-4f40-a5df-a6e475dde80c",
+        "page": 6,
+        "score": 0.0015
+      },
+      {
+        "chunk_id": "9dc209ac-b203-4d71-b7b2-1bb18eb2b186",
+        "page": 7,
+        "score": 0.0014
+      },
+      {
+        "chunk_id": "b4477245-6223-4fca-9ecc-b646581b6fb6",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7dca8d54-dafb-469f-8f79-51110fef5986",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "656edbc0-07b4-4317-a3a3-52658e0dbe4f",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "eaaa3a2d-45a2-4da2-a9be-a500f1e1b699",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "550f69c1-4191-4c02-a16d-5565eb58700b",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "28113c03-f54a-4b58-840b-7469131177ac",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ef70ced-c94c-40c3-ab9e-b72b2d469ff0",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0e3ea6c4-3b68-4f21-86dd-bb6ee6cc2149",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f474682f-d0cb-4a9b-8eec-ff1bec9f6398",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "640d6ee8-bebe-4d3f-a566-ed0dfa27c79e",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "08d50524-40a5-4b6a-b1b1-a3b4e25e4c50",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "08bc042c-afe5-40b6-8572-0541c5892519",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e1ccfbae-201a-4ad6-9616-d320e2b1c657",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9f3be045-12d4-470a-b583-48d656a64ed3",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ad7a8198-d4f7-46ba-9e14-f6ace8bc0c07",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef53b8a9-7383-41d2-96cb-a5a99629525d",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef4e3127-cecd-49b4-83d6-b056b2c96d35",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f93e7a77-0431-45e2-90b7-e4e63e7b4366",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e4eb0903-647c-4424-a839-334d5cb2a628",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "15ad58f1-8343-4437-a641-543d936e6461",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c751c149-c5c8-49d3-b544-417bba563385",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a5aa1331-b0e9-40d6-b7cd-f8f776603e00",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8a6a7f39-de3f-4d26-a788-d1c6ad4d947f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4929c79d-50b9-469b-af43-9ae9f052178c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf20f159-41e1-4a93-9605-52fa5073cece",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4e17056a-470e-4561-ac2c-81519ff848f6",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ceac6853-393a-4667-b7a9-e24244b54b50",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b2663a17-da08-4fc0-83ed-9f55c73c67f7",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0924ec7b-ea77-49f4-91ea-ff191e178db5",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ba0cd2f-604d-4cc4-a5a1-b987588d8a3c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9b9dfdc9-938a-4d61-b4df-154e4bbb3e5f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7ab149d7-340d-4ffe-95a9-4ff376e77e7c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "48591321-dca0-418f-ad76-ab7d4363e103",
+        "page": 8,
+        "score": 0.0
+      }
+    ]
+  },
+  "7": {
+    "id": 7,
+    "question": "List the Companies Auditor's Report Order (CARO 2020) qualification clauses reported for subsidiaries, associates, and joint ventures.",
+    "type": "list",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "640d6ee8-bebe-4d3f-a566-ed0dfa27c79e",
+        "page": 7,
+        "score": 0.9903
+      },
+      {
+        "chunk_id": "62811942-643a-4d39-a6ed-891bdae53e2e",
+        "page": 7,
+        "score": 0.9891
+      },
+      {
+        "chunk_id": "0e3ea6c4-3b68-4f21-86dd-bb6ee6cc2149",
+        "page": 7,
+        "score": 0.987
+      },
+      {
+        "chunk_id": "9dc209ac-b203-4d71-b7b2-1bb18eb2b186",
+        "page": 7,
+        "score": 0.9862
+      },
+      {
+        "chunk_id": "08d50524-40a5-4b6a-b1b1-a3b4e25e4c50",
+        "page": 7,
+        "score": 0.9852
+      },
+      {
+        "chunk_id": "f474682f-d0cb-4a9b-8eec-ff1bec9f6398",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "08bc042c-afe5-40b6-8572-0541c5892519",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "35da1de9-23b6-4741-a589-d42a94eddb6a",
+        "page": 7,
+        "score": 0.0
+      }
+    ]
+  },
+  "8": {
+    "id": 8,
+    "question": "Who are the four joint statutory auditors, what are their respective firm registration numbers, and who are their signing partners?",
+    "type": "multi_part",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "7b85feb2-7c10-4f40-a5df-a6e475dde80c",
+        "page": 6,
+        "score": 0.0078
+      },
+      {
+        "chunk_id": "882aff2b-f74b-4301-bafa-c2e80aa883b4",
+        "page": 7,
+        "score": 0.0037
+      },
+      {
+        "chunk_id": "d90355b0-fdca-44ad-947a-361b038e27b5",
+        "page": 10,
+        "score": 0.0029
+      },
+      {
+        "chunk_id": "62811942-643a-4d39-a6ed-891bdae53e2e",
+        "page": 7,
+        "score": 0.002
+      },
+      {
+        "chunk_id": "640d6ee8-bebe-4d3f-a566-ed0dfa27c79e",
+        "page": 7,
+        "score": 0.0017
+      },
+      {
+        "chunk_id": "b4477245-6223-4fca-9ecc-b646581b6fb6",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7dca8d54-dafb-469f-8f79-51110fef5986",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "656edbc0-07b4-4317-a3a3-52658e0dbe4f",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "eaaa3a2d-45a2-4da2-a9be-a500f1e1b699",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "550f69c1-4191-4c02-a16d-5565eb58700b",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "28113c03-f54a-4b58-840b-7469131177ac",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ef70ced-c94c-40c3-ab9e-b72b2d469ff0",
+        "page": 6,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0e3ea6c4-3b68-4f21-86dd-bb6ee6cc2149",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f474682f-d0cb-4a9b-8eec-ff1bec9f6398",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "08d50524-40a5-4b6a-b1b1-a3b4e25e4c50",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "08bc042c-afe5-40b6-8572-0541c5892519",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "35da1de9-23b6-4741-a589-d42a94eddb6a",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9dc209ac-b203-4d71-b7b2-1bb18eb2b186",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f31eb8ad-0120-4c43-b422-ad50947dd943",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "eba522ba-42a7-4fee-a18f-7de244dc6c2c",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c321d432-5b20-4633-a4c8-b4cc9115c9b4",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "37709b56-1476-43a0-a8cb-4d9d2e916f7a",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4a7b2e23-2e82-4bf1-a436-b178c4204fdb",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8b9d5623-c1c0-4699-813c-2bb4a4bd73ed",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e7e2668d-1f29-46b9-bc4a-31ce1e3cbf40",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f087c0bb-46a4-4f7d-bd19-742a1836ad34",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "89138c1f-01f8-413c-87f6-8bf863feae27",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cfcc34d2-94f7-4553-bbc8-4b5af8e23252",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4257b849-e48d-455b-9b0a-9608c9aa05e4",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2b3924fb-678f-476d-a7fe-a2deee2093fa",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "44e79a01-2517-4fd2-b50c-87f3b5077c08",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7479cd55-c6e9-4c79-8d42-e40b9cb3fe41",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "af03c238-15f5-46c4-8af7-de8b8dae4e64",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c3133755-97ba-428e-8fc3-3f77eb0a59d9",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "39cfc6e5-6c34-4be9-9274-f627d03d9f71",
+        "page": 10,
+        "score": 0.0
+      }
+    ]
+  },
+  "9": {
+    "id": 9,
+    "question": "What is the auditors' opinion on the internal financial controls over financial reporting of the Holding Company and its subsidiaries?",
+    "type": "internal_financial_controls_opinion",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 10,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "003025ef-9718-496f-b3d0-accf2b964014",
+        "page": 9,
+        "score": 0.9971
+      },
+      {
+        "chunk_id": "d800fe43-769b-4d78-902d-2da1b6ba132d",
+        "page": 9,
+        "score": 0.9958
+      },
+      {
+        "chunk_id": "c3133755-97ba-428e-8fc3-3f77eb0a59d9",
+        "page": 10,
+        "score": 0.9948
+      },
+      {
+        "chunk_id": "9c705bff-bb35-404a-bdc9-b74964d9e29f",
+        "page": 9,
+        "score": 0.9745
+      },
+      {
+        "chunk_id": "b6020a83-80f5-4148-9b47-03a04af492a5",
+        "page": 1,
+        "score": 0.9667
+      },
+      {
+        "chunk_id": "c591270b-e0d0-4d52-8f5e-93dd948d9182",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f45d048f-1c5a-4cbe-a0e3-d3928fbc0df9",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "5f553809-b13d-4d72-a955-64a852687043",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c6c75665-38aa-4f64-a172-9360406dbec1",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f5806436-9b6a-4ae1-846b-2a5bfe2e28cd",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "6635995d-df6a-4295-b98d-9c2122e94f63",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4538f7f4-3ff9-4b5a-be98-72a1c4248f7a",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "dd70e902-6718-4d4b-bf1b-ba6b0552ec02",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7b13ea89-fa71-4547-96e2-1d13c6962368",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "78a88286-1f91-4160-b2d8-a90d4eae99e0",
+        "page": 9,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "44e79a01-2517-4fd2-b50c-87f3b5077c08",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7479cd55-c6e9-4c79-8d42-e40b9cb3fe41",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "af03c238-15f5-46c4-8af7-de8b8dae4e64",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "d90355b0-fdca-44ad-947a-361b038e27b5",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "39cfc6e5-6c34-4be9-9274-f627d03d9f71",
+        "page": 10,
+        "score": 0.0
+      }
+    ]
+  },
+  "10": {
+    "id": 10,
+    "question": "What are the related party disclosures and transactions reported under Note 18.11?",
+    "type": "related_party_transactions",
+    "document_id": "Financial-Statements-2016-17",
+    "expected_page": 23,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "da6cb8fd-ed88-4ce8-8d64-e0f8bda4aaa8",
+        "page": 23,
+        "score": 0.9773
+      },
+      {
+        "chunk_id": "589c5ec5-3d69-491a-8e95-89ccfc1239ab",
+        "page": 8,
+        "score": 0.0048
+      },
+      {
+        "chunk_id": "7916df83-9517-43fd-8a94-60c099feff7f",
+        "page": 24,
+        "score": 0.0046
+      },
+      {
+        "chunk_id": "f9e8bebb-4335-4803-b863-f959257c4447",
+        "page": 10,
+        "score": 0.0028
+      },
+      {
+        "chunk_id": "cd956228-5964-40a1-89aa-43cecfc89552",
+        "page": 8,
+        "score": 0.0026
+      },
+      {
+        "chunk_id": "1fa0aaf4-b712-478d-99a8-b69c6e8512e8",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7ceb1687-245f-4e44-9dbe-d76045c7cb79",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "d909efa4-4638-45d4-a784-2fd0b730b245",
+        "page": 10,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0513c1b2-01d1-4abf-ae86-0c55915f2304",
+        "page": 23,
+        "score": 0.0
+      }
+    ]
+  },
+  "11": {
+    "id": 11,
+    "question": "What is the Firm Registration Number of KOMANDOOR & CO LLP?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "9c705bff-bb35-404a-bdc9-b74964d9e29f",
+        "page": 9,
+        "score": 0.1554
+      },
+      {
+        "chunk_id": "b6020a83-80f5-4148-9b47-03a04af492a5",
+        "page": 1,
+        "score": 0.1517
+      },
+      {
+        "chunk_id": "39cfc6e5-6c34-4be9-9274-f627d03d9f71",
+        "page": 10,
+        "score": 0.1274
+      },
+      {
+        "chunk_id": "47a31ab4-d217-4a12-be68-85a0c49ff6bc",
+        "page": 8,
+        "score": 0.0242
+      },
+      {
+        "chunk_id": "37f35990-b12a-4d26-80e8-aff0e2a724ad",
+        "page": 5,
+        "score": 0.0062
+      },
+      {
+        "chunk_id": "c591270b-e0d0-4d52-8f5e-93dd948d9182",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f45d048f-1c5a-4cbe-a0e3-d3928fbc0df9",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "5f553809-b13d-4d72-a955-64a852687043",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c6c75665-38aa-4f64-a172-9360406dbec1",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f5806436-9b6a-4ae1-846b-2a5bfe2e28cd",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "497c7694-ea50-4af7-9e05-b1c53eb8569e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e2cb1b95-a5f8-4686-883c-3785a5b514e5",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4299aac4-aba0-470f-a315-d50b04208758",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf130e81-6641-499f-acb0-08ed762f29bd",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "68d996f0-1e8e-4531-9e13-28a80d4f5e3b",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e87b3c45-fac9-42ae-a540-8fd381f79eb3",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ac2e0a2f-0c73-4796-8748-809f2b11cf68",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "28016860-5ecd-452b-9d5e-70eef65c36ca",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7153b280-d067-42a6-967c-bbb55f97069e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "34e89bb4-97a3-4936-8a75-fb80ec6188cc",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b0720266-1cfc-4eab-8e4c-c1c1fb98ba07",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e1ccfbae-201a-4ad6-9616-d320e2b1c657",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9f3be045-12d4-470a-b583-48d656a64ed3",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ad7a8198-d4f7-46ba-9e14-f6ace8bc0c07",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef53b8a9-7383-41d2-96cb-a5a99629525d",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef4e3127-cecd-49b4-83d6-b056b2c96d35",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f93e7a77-0431-45e2-90b7-e4e63e7b4366",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e4eb0903-647c-4424-a839-334d5cb2a628",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "15ad58f1-8343-4437-a641-543d936e6461",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c751c149-c5c8-49d3-b544-417bba563385",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a5aa1331-b0e9-40d6-b7cd-f8f776603e00",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8a6a7f39-de3f-4d26-a788-d1c6ad4d947f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4929c79d-50b9-469b-af43-9ae9f052178c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf20f159-41e1-4a93-9605-52fa5073cece",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4e17056a-470e-4561-ac2c-81519ff848f6",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ceac6853-393a-4667-b7a9-e24244b54b50",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b2663a17-da08-4fc0-83ed-9f55c73c67f7",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0924ec7b-ea77-49f4-91ea-ff191e178db5",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ba0cd2f-604d-4cc4-a5a1-b987588d8a3c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9b9dfdc9-938a-4d61-b4df-154e4bbb3e5f",
+        "page": 8,
+        "score": 0.0
+      }
+    ]
+  },
+  "12": {
+    "id": 12,
+    "question": "Who is the signing partner for M K P S & ASSOCIATES LLP?",
+    "type": "single_fact",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "9c705bff-bb35-404a-bdc9-b74964d9e29f",
+        "page": 9,
+        "score": 0.3669
+      },
+      {
+        "chunk_id": "b6020a83-80f5-4148-9b47-03a04af492a5",
+        "page": 1,
+        "score": 0.3077
+      },
+      {
+        "chunk_id": "39cfc6e5-6c34-4be9-9274-f627d03d9f71",
+        "page": 10,
+        "score": 0.0914
+      },
+      {
+        "chunk_id": "47a31ab4-d217-4a12-be68-85a0c49ff6bc",
+        "page": 8,
+        "score": 0.0691
+      },
+      {
+        "chunk_id": "37f35990-b12a-4d26-80e8-aff0e2a724ad",
+        "page": 5,
+        "score": 0.001
+      },
+      {
+        "chunk_id": "c591270b-e0d0-4d52-8f5e-93dd948d9182",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f45d048f-1c5a-4cbe-a0e3-d3928fbc0df9",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "5f553809-b13d-4d72-a955-64a852687043",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c6c75665-38aa-4f64-a172-9360406dbec1",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f5806436-9b6a-4ae1-846b-2a5bfe2e28cd",
+        "page": 1,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "497c7694-ea50-4af7-9e05-b1c53eb8569e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e2cb1b95-a5f8-4686-883c-3785a5b514e5",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4299aac4-aba0-470f-a315-d50b04208758",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf130e81-6641-499f-acb0-08ed762f29bd",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "68d996f0-1e8e-4531-9e13-28a80d4f5e3b",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e87b3c45-fac9-42ae-a540-8fd381f79eb3",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ac2e0a2f-0c73-4796-8748-809f2b11cf68",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "28016860-5ecd-452b-9d5e-70eef65c36ca",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7153b280-d067-42a6-967c-bbb55f97069e",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "34e89bb4-97a3-4936-8a75-fb80ec6188cc",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b0720266-1cfc-4eab-8e4c-c1c1fb98ba07",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e1ccfbae-201a-4ad6-9616-d320e2b1c657",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9f3be045-12d4-470a-b583-48d656a64ed3",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ad7a8198-d4f7-46ba-9e14-f6ace8bc0c07",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef53b8a9-7383-41d2-96cb-a5a99629525d",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef4e3127-cecd-49b4-83d6-b056b2c96d35",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f93e7a77-0431-45e2-90b7-e4e63e7b4366",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e4eb0903-647c-4424-a839-334d5cb2a628",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "15ad58f1-8343-4437-a641-543d936e6461",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c751c149-c5c8-49d3-b544-417bba563385",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a5aa1331-b0e9-40d6-b7cd-f8f776603e00",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8a6a7f39-de3f-4d26-a788-d1c6ad4d947f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4929c79d-50b9-469b-af43-9ae9f052178c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf20f159-41e1-4a93-9605-52fa5073cece",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4e17056a-470e-4561-ac2c-81519ff848f6",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ceac6853-393a-4667-b7a9-e24244b54b50",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b2663a17-da08-4fc0-83ed-9f55c73c67f7",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "0924ec7b-ea77-49f4-91ea-ff191e178db5",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "2ba0cd2f-604d-4cc4-a5a1-b987588d8a3c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9b9dfdc9-938a-4d61-b4df-154e4bbb3e5f",
+        "page": 8,
+        "score": 0.0
+      }
+    ]
+  },
+  "13": {
+    "id": 13,
+    "question": "What are the names and CINs of the associate and joint venture companies mentioned in the CARO qualifications table?",
+    "type": "table_lookup",
+    "document_id": "RagTest-Independent-Auditors-Report1",
+    "expected_page": 8,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "40e4a3ad-6504-47d9-8fd3-f95290c149c1",
+        "page": 8,
+        "score": 0.9724
+      },
+      {
+        "chunk_id": "8a6a7f39-de3f-4d26-a788-d1c6ad4d947f",
+        "page": 8,
+        "score": 0.9268
+      },
+      {
+        "chunk_id": "b2663a17-da08-4fc0-83ed-9f55c73c67f7",
+        "page": 8,
+        "score": 0.9127
+      },
+      {
+        "chunk_id": "f474682f-d0cb-4a9b-8eec-ff1bec9f6398",
+        "page": 7,
+        "score": 0.8997
+      },
+      {
+        "chunk_id": "c15d00b7-76b7-4c40-9c4f-f900ebfff064",
+        "page": 8,
+        "score": 0.8953
+      },
+      {
+        "chunk_id": "0e3ea6c4-3b68-4f21-86dd-bb6ee6cc2149",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "640d6ee8-bebe-4d3f-a566-ed0dfa27c79e",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "08d50524-40a5-4b6a-b1b1-a3b4e25e4c50",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "08bc042c-afe5-40b6-8572-0541c5892519",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "35da1de9-23b6-4741-a589-d42a94eddb6a",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "62811942-643a-4d39-a6ed-891bdae53e2e",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9dc209ac-b203-4d71-b7b2-1bb18eb2b186",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "db4898ae-d356-4e64-aa68-09c382f02a5f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "31e07680-60bf-4589-ae6d-6403123d7df9",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "3e0e88e2-30e7-49c5-8440-a829d274634f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b13d3886-6c93-4fda-847c-b951277856ac",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e18479c4-9861-48b6-b1fd-4b98ccb078fe",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8cf6ba24-e70f-4f52-86dc-ecdfd2289675",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "375d7d89-772e-4244-800c-ceb27c5d9718",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "20f6cf60-6303-41c1-9f80-52cebcc2e658",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8adf8ec4-10ae-48c6-8c5a-6ef44e407b82",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "65711079-1d32-4910-baaf-8e1dfc588c8f",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7d666c0a-3841-4684-ad4c-43e6624bd705",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "fd4dd64d-414e-4a33-a285-7943d7733500",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9cb59bac-755e-4b70-aa9f-7f33b796c313",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "3345c13d-534e-4728-bd51-483aea545f98",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7b5579a1-81eb-4c60-9284-4a3c01a60f9a",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e1ccfbae-201a-4ad6-9616-d320e2b1c657",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "47a31ab4-d217-4a12-be68-85a0c49ff6bc",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "9f3be045-12d4-470a-b583-48d656a64ed3",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ad7a8198-d4f7-46ba-9e14-f6ace8bc0c07",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef53b8a9-7383-41d2-96cb-a5a99629525d",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "ef4e3127-cecd-49b4-83d6-b056b2c96d35",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "f93e7a77-0431-45e2-90b7-e4e63e7b4366",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "e4eb0903-647c-4424-a839-334d5cb2a628",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "15ad58f1-8343-4437-a641-543d936e6461",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c751c149-c5c8-49d3-b544-417bba563385",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a5aa1331-b0e9-40d6-b7cd-f8f776603e00",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4929c79d-50b9-469b-af43-9ae9f052178c",
+        "page": 8,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "cf20f159-41e1-4a93-9605-52fa5073cece",
+        "page": 8,
+        "score": 0.0
+      }
+    ]
+  },
+  "14": {
+    "id": 14,
+    "question": "What is the total revenue and capital expenditure of Tesla Inc for the fiscal year 2024?",
+    "type": "unanswerable",
+    "document_id": null,
+    "expected_page": null,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "f575f6fd-01cd-4508-9cba-c55383c9fe65",
+        "page": 11,
+        "score": 0.0304
+      },
+      {
+        "chunk_id": "38d4142c-75b9-46bf-8262-a43ec5d0a5ff",
+        "page": 22,
+        "score": 0.0166
+      },
+      {
+        "chunk_id": "0513c1b2-01d1-4abf-ae86-0c55915f2304",
+        "page": 23,
+        "score": 0.0089
+      },
+      {
+        "chunk_id": "91595d32-94c1-4ed9-8179-24af40fc6e57",
+        "page": 5,
+        "score": 0.0041
+      },
+      {
+        "chunk_id": "f497130b-33cb-4bf0-a47d-c702713b7f44",
+        "page": 7,
+        "score": 0.0034
+      },
+      {
+        "chunk_id": "9001cb22-a7e0-4e63-8076-4d9b17990677",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "8902cfec-b6a6-442b-b14c-f85d088bd449",
+        "page": 5,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "7deab546-ee23-4b76-9ce5-9ee9c4c5bc0c",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b1b324cf-1776-4193-a601-7e506e384e6a",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "bd2d0c47-069c-48e0-b9c8-897fd4ad341e",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "97e76c1d-ae1a-468b-ba9c-ec1559afed04",
+        "page": 11,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "94b003b6-cf54-4b8b-94e6-c5695602c6d0",
+        "page": 11,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "23691c5b-dbb8-4662-9359-75293d46b9d0",
+        "page": 22,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b3d8f21c-fab6-43b0-9fc5-9e6560bf0831",
+        "page": 22,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "da6cb8fd-ed88-4ce8-8d64-e0f8bda4aaa8",
+        "page": 23,
+        "score": 0.0
+      }
+    ]
+  },
+  "15": {
+    "id": 15,
+    "question": "What is the capital of France and what are the details of the Eiffel Tower renovation project?",
+    "type": "unanswerable",
+    "document_id": null,
+    "expected_page": null,
+    "retrieved_chunks": [
+      {
+        "chunk_id": "f497130b-33cb-4bf0-a47d-c702713b7f44",
+        "page": 7,
+        "score": 0.0073
+      },
+      {
+        "chunk_id": "60a874db-b19b-4840-b1bd-aabfb255c76f",
+        "page": 34,
+        "score": 0.0069
+      },
+      {
+        "chunk_id": "0b0def35-3e41-485f-8388-b4b1b2564193",
+        "page": 34,
+        "score": 0.0014
+      },
+      {
+        "chunk_id": "69909546-9886-454c-a44c-6040d603fdde",
+        "page": 18,
+        "score": 0.001
+      },
+      {
+        "chunk_id": "789d385f-3ea4-4f88-8333-d148c2a66ad1",
+        "page": 13,
+        "score": 0.0009
+      },
+      {
+        "chunk_id": "7deab546-ee23-4b76-9ce5-9ee9c4c5bc0c",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b1b324cf-1776-4193-a601-7e506e384e6a",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "bd2d0c47-069c-48e0-b9c8-897fd4ad341e",
+        "page": 7,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "4741ea39-f099-432a-acbb-27adb39d3114",
+        "page": 18,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "252d54a9-2a54-48e7-aa45-64c754f61e2b",
+        "page": 18,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "a3de8195-49a3-4090-b2b0-602cd4e9da51",
+        "page": 18,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "c8a0dde8-4bd8-4b9e-b092-1d9121eb41fa",
+        "page": 18,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "add19709-c875-420a-a69a-8988a8d6d676",
+        "page": 34,
+        "score": 0.0
+      },
+      {
+        "chunk_id": "b8eb79a6-8516-453f-9448-a0345061cb89",
+        "page": 34,
+        "score": 0.0
+      }
+    ]
+  }
+}

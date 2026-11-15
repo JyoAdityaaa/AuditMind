@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AuditMind — Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/variables.css">
+  <style>
+    body { font-family: var(--font-sans); background: var(--bg-deep); color: var(--text-primary); margin: 0; padding: 0; }
+    .admin-header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0 32px;
+      height: var(--header-height);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: var(--shadow-card);
+    }
+    .admin-header-left { display: flex; align-items: center; gap: 12px; }
+    .admin-logo-text { font-size: 18px; font-weight: 700; color: var(--text-primary); letter-spacing: -0.5px; }
+    .admin-badge {
+      font-size: 11px; font-weight: 600; padding: 2px 8px;
+      background: var(--accent-indigo-soft); color: var(--accent-indigo);
+      border-radius: var(--radius-full); border: 1px solid rgba(79,70,229,0.2);
+    }
+    .admin-header-right { display: flex; align-items: center; gap: 16px; }
+    #header-user { font-size: 13px; color: var(--text-secondary); }
+    .btn-logout {
+      padding: 7px 14px; font-size: 13px; font-weight: 600;
+      background: transparent; color: var(--accent-indigo);
+      border: 1px solid var(--accent-indigo); border-radius: var(--radius-sm);
+      cursor: pointer; transition: all var(--duration-fast) var(--ease-out);
+      font-family: var(--font-sans);
+    }
+    .btn-logout:hover { background: var(--accent-indigo); color: #fff; }
+    .admin-container { max-width: 1000px; margin: 32px auto; padding: 0 24px; }
+    .section-card {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md); padding: 24px; margin-bottom: 24px;
+      box-shadow: var(--shadow-card);
+    }
+    .section-title { font-size: 16px; font-weight: 700; margin: 0 0 20px; color: var(--text-primary); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border-subtle); }
+    th { font-weight: 600; color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: var(--radius-full);
+      font-size: 11px; font-weight: 600;
+    }
+    .badge-admin    { background: var(--accent-indigo-soft); color: var(--accent-indigo); }
+    .badge-reviewer { background: var(--accent-emerald-soft); color: var(--accent-emerald); }
+    .badge-user     { background: rgba(100,116,139,0.1); color: var(--text-secondary); }
+    .badge-active   { background: var(--accent-emerald-soft); color: var(--accent-emerald); }
+    .badge-inactive { background: var(--accent-rose-soft); color: var(--accent-rose); }
+    .action-btn {
+      padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
+      border-radius: var(--radius-sm); border: 1px solid; font-family: var(--font-sans);
+      transition: all var(--duration-fast) var(--ease-out);
+    }
+    .btn-deactivate { color: var(--accent-rose); border-color: var(--accent-rose); background: transparent; }
+    .btn-deactivate:hover { background: var(--accent-rose); color: #fff; }
+    .btn-activate { color: var(--accent-emerald); border-color: var(--accent-emerald); background: transparent; }
+    .btn-activate:hover { background: var(--accent-emerald); color: #fff; }
+    .btn-role { color: var(--accent-indigo); border-color: var(--accent-indigo); background: transparent; }
+    .btn-role:hover { background: var(--accent-indigo); color: #fff; }
+    .create-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: end; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+    input[type="text"], input[type="password"], select {
+      padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm);
+      font-family: var(--font-sans); font-size: 13px; color: var(--text-primary);
+      background: var(--bg-deep); outline: none;
+      transition: border-color var(--duration-fast) var(--ease-out);
+    }
+    input:focus, select:focus { border-color: var(--border-focus); box-shadow: 0 0 0 3px var(--accent-indigo-soft); }
+    .btn-primary {
+      padding: 9px 18px; background: var(--accent-indigo); color: #fff; border: none;
+      border-radius: var(--radius-sm); font-family: var(--font-sans); font-size: 13px;
+      font-weight: 600; cursor: pointer; white-space: nowrap;
+      transition: background var(--duration-fast) var(--ease-out);
+    }
+    .btn-primary:hover { background: var(--accent-violet); }
+    #create-error { color: var(--accent-rose); font-size: 12px; margin-top: 6px; display: none; }
+    #create-success { color: var(--accent-emerald); font-size: 12px; margin-top: 6px; display: none; }
+    .nav-link { font-size: 13px; color: var(--accent-indigo); text-decoration: none; font-weight: 500; }
+    .nav-link:hover { text-decoration: underline; }
+    .activity-row td { font-size: 12px; }
+    .event-pill {
+      display: inline-block; padding: 2px 7px; border-radius: var(--radius-full);
+      font-size: 11px; font-weight: 600; background: rgba(100,116,139,0.1); color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <header class="admin-header">
+    <div class="admin-header-left">
+      <span class="admin-logo-text">AuditMind</span>
+      <span class="admin-badge">Admin</span>
+    </div>
+    <div class="admin-header-right">
+      <span id="header-user"></span>
+      <a href="/app" class="nav-link">← Workspace</a>
+      <button class="btn-logout" id="btn-logout">Sign Out</button>
+    </div>
+  </header>
+
+  <div class="admin-container">
+
+    <!-- Create User -->
+    <div class="section-card">
+      <div class="section-title">Create New User</div>
+      <div class="create-form">
+        <div class="form-group">
+          <label for="new-username">Username</label>
+          <input type="text" id="new-username" placeholder="e.g. jsmith" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label for="new-password">Password (min 10 chars)</label>
+          <input type="password" id="new-password" placeholder="••••••••••" autocomplete="new-password">
+        </div>
+        <div class="form-group">
+          <label for="new-role">Role</label>
+          <select id="new-role">
+            <option value="user">user</option>
+            <option value="reviewer">reviewer</option>
+            <option value="admin">admin</option>
+          </select>
+        </div>
+        <button class="btn-primary" id="btn-create">Create User</button>
+      </div>
+      <div id="create-error"></div>
+      <div id="create-success"></div>
+    </div>
+
+    <!-- Users Table -->
+    <div class="section-card">
+      <div class="section-title">Users</div>
+      <table id="users-table">
+        <thead>
+          <tr>
+            <th>ID</th><th>Username</th><th>Role</th><th>Status</th>
+            <th>Created</th><th>Last Login</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="users-tbody">
+          <tr><td colspan="7" style="color:var(--text-muted); padding:20px;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Activity Log -->
+    <div class="section-card">
+      <div class="section-title">Recent Activity</div>
+      <table id="activity-table">
+        <thead>
+          <tr><th>Time</th><th>Event</th><th>User</th><th>Detail</th><th>IP</th></tr>
+        </thead>
+        <tbody id="activity-tbody">
+          <tr><td colspan="5" style="color:var(--text-muted); padding:20px;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>
+
