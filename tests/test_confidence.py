@@ -638,6 +638,117 @@ def check_22_defect_e_ungrounded_figure_forces_low():
     assert res["score"] <= 39
 
 
+def check_23_headings_and_list_marker_coverage_1_0():
+    # 23a. Heading excluded, each bullet cited -> coverage 1.0
+    ans1 = (
+        "### Key Audit Matters\n"
+        "- Revenue recognition on long-term fixed-price contracts, given the judgment involved. [1]\n"
+        "- Valuation of deferred tax assets, given reliance on projected income. [1]"
+    )
+    res1 = compute_confidence(
+        answer=ans1,
+        question="What were the key audit matters?",
+        citations_map={"1": {"text": "Revenue recognition long-term contracts deferred tax assets"}},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res1["signals"]["citation_coverage"] == 1.0, (
+        f"Expected coverage 1.0 for ans1, got {res1['signals']['citation_coverage']}"
+    )
+
+    # 23b. Contiguous list followed by standalone marker line -> coverage 1.0
+    ans2 = (
+        "- GST demand disputes: INR 18.6 crore\n"
+        "- Income-tax demand disputes: INR 2.8 crore\n"
+        "- Bank guarantees: INR 1.0 crore\n\n"
+        "[1]"
+    )
+    chunk2 = {"1": {"text": "GST demand disputes 18.6 crore, Income-tax demand 2.8 crore, Bank guarantees 1.0 crore"}}
+    res2 = compute_confidence(
+        answer=ans2,
+        question="What makes up contingent liabilities?",
+        citations_map=chunk2,
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res2["signals"]["citation_coverage"] == 1.0, (
+        f"Expected coverage 1.0 for ans2, got {res2['signals']['citation_coverage']}"
+    )
+
+
+def check_24_paragraph_coverage_and_coverage_gate():
+    # 24a. Two sentences where only one has a marker -> coverage 0.5
+    ans_2s = (
+        "Total revenue for the fiscal year was 842 crore. "
+        "Net profit after tax reached 96 crore. [1]"
+    )
+    chunk = {"1": {"text": "Total revenue 842 crore, Net profit 96 crore"}}
+    res_2s = compute_confidence(
+        answer=ans_2s,
+        question="What was revenue and profit?",
+        citations_map=chunk,
+        scores=[5.0, 3.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_2s["signals"]["citation_coverage"] == 0.5, (
+        f"Expected coverage 0.5, got {res_2s['signals']['citation_coverage']}"
+    )
+
+    # 24b. 1 of 3 sentences cited gives coverage < 0.5 and cannot be High even with strong scores
+    ans_3s = (
+        "Total revenue for the fiscal year was 842 crore. "
+        "Operating expenses stood at 500 crore. "
+        "Net profit after tax reached 96 crore. [1]"
+    )
+    chunk3 = {"1": {"text": "Total revenue 842 crore, expenses 500 crore, Net profit 96 crore"}}
+    strong_scores = [5.5, 3.8, 2.5]
+    res_3s = compute_confidence(
+        answer=ans_3s,
+        question="What were the financial results?",
+        citations_map=chunk3,
+        scores=strong_scores,
+        retrieval_status=None,
+        cached=False,
+    )
+    cov_3s = res_3s["signals"]["citation_coverage"]
+    assert cov_3s is not None and cov_3s < 0.5, (
+        f"Expected coverage < 0.5, got {cov_3s}"
+    )
+    assert res_3s["level"] == "medium", (
+        f"Expected level 'medium' due to coverage gate, got {res_3s['level']}"
+    )
+    assert any(
+        r["text"] == "Less than half of the statements carry a citation"
+        for r in res_3s["reasons"]
+    ), f"Expected 'Less than half of the statements carry a citation' in reasons: {res_3s['reasons']}"
+
+
+def check_25_list_bullets_with_trailing_sentence_and_marker():
+    ans_c = (
+        "- Revenue recognition policies are applied consistently.\n"
+        "- Valuation of deferred tax assets follows standard norms.\n"
+        "- Contingent liabilities are reviewed each quarter.\n\n"
+        "The statutory auditor concurred with these disclosures.\n\n"
+        "[1]"
+    )
+    chunk_c = {"1": {"text": "The statutory auditor concurred with these disclosures."}}
+    res_c = compute_confidence(
+        answer=ans_c,
+        question="What are the accounting policies?",
+        citations_map=chunk_c,
+        scores=[4.0, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    # 3 bullets uncited, 1 sentence cited -> coverage = 1 / 4 = 0.25
+    assert res_c["signals"]["citation_coverage"] == 0.25, (
+        f"Expected coverage 0.25, got {res_c['signals']['citation_coverage']}"
+    )
+
+
 CHECKS = [
     (1, "cached gives verified", check_01_cached),
     (2, "Refusal phrase and no_candidates give no_evidence", check_02_refusal_and_no_candidates),
@@ -661,6 +772,9 @@ CHECKS = [
     (20, "Defect C: [doc-card-Synthetic_Annual_Report_TestCorp] counts as a citation", check_20_defect_c_doc_card_citation),
     (21, "Defect D: FY 2025-26 and March 31, 2026 create no number claims", check_21_defect_d_dates_create_no_number_claims),
     (22, "Defect E: A real ungrounded figure such as 21.9 still forces Low", check_22_defect_e_ungrounded_figure_forces_low),
+    (23, "Defect F: Headings excluded and trailing list marker gives coverage 1.0", check_23_headings_and_list_marker_coverage_1_0),
+    (24, "Defect G: Paragraph coverage 0.5 and coverage gate prevents High for < 0.5", check_24_paragraph_coverage_and_coverage_gate),
+    (25, "Defect H: List bullets with trailing sentence and marker applies to sentence only", check_25_list_bullets_with_trailing_sentence_and_marker),
 ]
 
 

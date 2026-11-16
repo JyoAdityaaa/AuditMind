@@ -47,7 +47,18 @@ def _get_settings() -> Dict[str, Any]:
         "CONF_MARGIN_FULL": _float_env("CONF_MARGIN_FULL", 2.0),
         "CONF_HIGH_SCORE": _int_env("CONF_HIGH_SCORE", 70),
         "CONF_MEDIUM_SCORE": _int_env("CONF_MEDIUM_SCORE", 40),
+        "CONF_COVERAGE_MIN": _float_env("CONF_COVERAGE_MIN", 0.5),
     }
+
+
+def _is_heading_line(line: str) -> bool:
+    """Return True if line is a Markdown heading (starting with 1 to 6 # characters)."""
+    return bool(re.match(r"^#{1,6}(?:\s+|$)", line.strip()))
+
+
+def _is_list_line(line: str) -> bool:
+    """Return True if line starts with -, *, or a number followed by . or )."""
+    return bool(re.match(r"^(?:[-*](?![*-])|\d+[.)])(?:\s+|$)", line.strip()))
 
 
 MONTHS_REGEX = (
@@ -279,6 +290,7 @@ def _compute_confidence_impl(
     conf_margin_full = settings["CONF_MARGIN_FULL"]
     conf_high_score = settings["CONF_HIGH_SCORE"]
     conf_medium_score = settings["CONF_MEDIUM_SCORE"]
+    conf_coverage_min = settings["CONF_COVERAGE_MIN"]
 
     # --- Signal: s_top ---
     best_score = valid_scores[0]
@@ -322,19 +334,39 @@ def _compute_confidence_impl(
     cited_marker_nums = [m for m in cited_markers if m.isdigit()]
     only_doc_card = (cited_sources > 0 and len(cited_marker_nums) == 0)
 
-    # Split into statements by newline and sentence ends
+    # Pre-process standalone citation marker lines following contiguous list blocks
+    raw_lines = clean_answer.split("\n")
+    lines = list(raw_lines)
+    for i in range(len(lines)):
+        s_line = lines[i].strip()
+        if _is_standalone_marker(s_line):
+            # Look backwards skipping blank lines
+            prev_idx = i - 1
+            while prev_idx >= 0 and lines[prev_idx].strip() == "":
+                prev_idx -= 1
+            if prev_idx >= 0 and _is_list_line(lines[prev_idx]):
+                # Find contiguous block of list lines ending at prev_idx
+                block_start = prev_idx
+                while block_start - 1 >= 0 and _is_list_line(lines[block_start - 1]):
+                    block_start -= 1
+                marker_text = s_line
+                for idx in range(block_start, prev_idx + 1):
+                    lines[idx] = lines[idx] + " " + marker_text
+                lines[i] = ""
+
+    # Split into statements by newline and sentence ends, excluding Markdown heading lines
     raw_statements = []
-    for line in clean_answer.split("\n"):
-        line = line.strip()
-        if not line:
+    for line in lines:
+        line_s = line.strip()
+        if not line_s or _is_heading_line(line_s):
             continue
-        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z\[])", line)
+        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z\[])", line_s)
         for p in parts:
             p_clean = p.strip()
             if p_clean:
                 raw_statements.append(p_clean)
 
-    # Merge standalone marker statements into the previous statement
+    # Merge standalone marker statements into the previous statement (e.g. after a normal paragraph)
     merged_statements: List[str] = []
     for stmt in raw_statements:
         if _is_standalone_marker(stmt):
@@ -539,7 +571,10 @@ def _compute_confidence_impl(
     elif (composite >= conf_high_score and supporting_chunks >= 2) or (
         composite >= conf_high_score and s_margin >= 1.0
     ):
-        level = "high"
+        if cov_signal is not None and cov_signal < conf_coverage_min:
+            level = "medium"
+        else:
+            level = "high"
         final_score = composite
     elif composite >= conf_medium_score:
         level = "medium"
@@ -638,6 +673,14 @@ def _compute_confidence_impl(
                     "tone": "warn",
                 }
             )
+
+    if cov_signal is not None and cov_signal < conf_coverage_min:
+        reasons.append(
+            {
+                "text": "Less than half of the statements carry a citation",
+                "tone": "warn",
+            }
+        )
 
     # Relevance margin reason (optional helper when alternative passages exist)
     if len(valid_scores) > 1 and s_margin < 0.25:
