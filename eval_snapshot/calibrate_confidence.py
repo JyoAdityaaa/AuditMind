@@ -27,6 +27,7 @@ import time
 import json
 import re
 import csv
+import math
 import datetime
 from typing import List, Dict, Any, Optional, Tuple
 import requests
@@ -386,23 +387,34 @@ def save_runs(runs: List[Dict[str, Any]]):
 
 def reconstruct_level(item: Dict[str, Any], high_threshold: int, med_threshold: int) -> str:
     """
-    Reconstruct confidence level for given candidate HIGH and MEDIUM thresholds.
-    Hard rules:
-      - numbers_not_found is non-empty -> low
-      - citation_coverage is 0 -> low
-      - best score is below -4.0 -> low
-    Otherwise:
-      - high if raw_score >= HIGH and (supporting passages >= 2 or margin >= 2.0)
-      - medium if raw_score >= MEDIUM
-      - low otherwise
+    Simulate confidence level exactly as core/confidence.py does.
+    Copied directly from core/confidence.py (lines 495-549):
+      1. Hard rules applied first (forces level "low"):
+         - Ungrounded numbers > 0 (len(numbers_ungrounded) > 0)
+         - No citations (cited_sources == 0 or citation_coverage == 0)
+         - Best score below CONF_LOW_LOGIT (-4.0)
+      2. If hard rules do not fire:
+         - "high" if raw_score >= HIGH and (supporting_chunks >= 2 or margin >= 2.0)
+         - "medium" if raw_score >= MEDIUM
+         - "low" otherwise
+    Special cases:
+      - "verified", "no_evidence", "unscored" retain their status.
     """
     conf = item.get("confidence") or {}
     level_orig = conf.get("level")
     if level_orig == "verified":
         return "verified"
+    if level_orig == "no_evidence":
+        return "no_evidence"
+    if level_orig == "unscored":
+        return "unscored"
 
     signals = conf.get("signals") or {}
     numbers_ungrounded = signals.get("numbers_ungrounded", [])
+    cited_sources = signals.get("cited_sources")
+    if cited_sources is None:
+        cited_sources = 1 if signals.get("citation_coverage", 0) > 0 else 0
+
     cov = signals.get("citation_coverage")
     best_score = signals.get("top_score")
     raw_score = signals.get("raw_score")
@@ -416,15 +428,15 @@ def reconstruct_level(item: Dict[str, Any], high_threshold: int, med_threshold: 
     if best_score is None or raw_score is None:
         return "low"
 
-    # Hard rules:
-    if len(numbers_ungrounded) > 0:
+    # 1. Hard rules (force level "low"):
+    if cited_sources == 0 or cov == 0 or cov == 0.0:
         return "low"
-    if cov is None or cov == 0 or cov == 0.0:
+    if len(numbers_ungrounded) > 0:
         return "low"
     if best_score < -4.0:
         return "low"
 
-    # Level determination
+    # 2. Level determination
     if raw_score >= high_threshold and (supp >= 2 or margin >= 2.0):
         return "high"
     elif raw_score >= med_threshold:
@@ -439,8 +451,9 @@ def run_threshold_grid_search(valid_items: List[Dict[str, Any]]) -> List[Dict[st
       HIGH: 50 to 90 step 5
       MEDIUM: 20 to 60 step 5 (where MEDIUM < HIGH)
     Reports:
-      wrong_at_high, wrong_at_med_or_high,
-      correct_facts_high, correct_facts_med, correct_facts_low
+      wrong_at_high, derived_at_high, wrong_at_med,
+      correct_facts_hi_med, correct_facts_high, correct_facts_med, correct_facts_low,
+      dist (Euclidean distance to target baseline 70, 45).
     """
     high_range = list(range(50, 95, 5))
     med_range = list(range(20, 65, 5))
@@ -452,7 +465,8 @@ def run_threshold_grid_search(valid_items: List[Dict[str, Any]]) -> List[Dict[st
                 continue
 
             wrong_at_high = 0
-            wrong_at_med_or_high = 0
+            derived_at_high = 0
+            wrong_at_med = 0
             correct_facts_high = 0
             correct_facts_med = 0
             correct_facts_low = 0
@@ -463,37 +477,66 @@ def run_threshold_grid_search(valid_items: List[Dict[str, Any]]) -> List[Dict[st
                 correct = item.get("correct")
                 kind = item.get("kind")
 
-                is_wrong = (correct == "N") or (kind == "derived" and lvl == "high")
-
                 if lvl == "high":
-                    if is_wrong:
+                    if correct == "N":
                         wrong_at_high += 1
+                        wrong_high_items.append(item)
+                    if kind == "derived":
+                        derived_at_high += 1
                         wrong_high_items.append(item)
                     if kind == "fact" and correct == "Y":
                         correct_facts_high += 1
                 elif lvl == "medium":
+                    if correct == "N":
+                        wrong_at_med += 1
                     if kind == "fact" and correct == "Y":
                         correct_facts_med += 1
-                else:  # low
+                else:  # low / no_evidence / unscored
                     if kind == "fact" and correct == "Y":
                         correct_facts_low += 1
 
-                if lvl in ("high", "medium"):
-                    if is_wrong:
-                        wrong_at_med_or_high += 1
+            correct_facts_hi_med = correct_facts_high + correct_facts_med
+            dist = math.sqrt((high - 70) ** 2 + (med - 45) ** 2)
+            wrong_at_med_or_high = wrong_at_high + derived_at_high + wrong_at_med
 
             grid_results.append({
                 "high": high,
                 "medium": med,
                 "wrong_at_high": wrong_at_high,
+                "derived_at_high": derived_at_high,
+                "wrong_at_med": wrong_at_med,
                 "wrong_at_med_or_high": wrong_at_med_or_high,
+                "correct_facts_hi_med": correct_facts_hi_med,
                 "correct_facts_high": correct_facts_high,
                 "correct_facts_med": correct_facts_med,
                 "correct_facts_low": correct_facts_low,
+                "dist": dist,
                 "wrong_high_items": wrong_high_items,
             })
 
     return grid_results
+
+
+def pair_ranking_key(r: Dict[str, Any]):
+    """
+    Ranking order for pairs:
+      (a) zero wrong at High
+      (b) zero derived at High
+      (c) most correct facts at High plus Medium
+      (d) fewest wrong at Medium
+      (e) if still tied, choose pair closest to HIGH 70 and MEDIUM 45
+    """
+    return (
+        r["wrong_at_high"] == 0,       # (a) True > False
+        r["derived_at_high"] == 0,     # (b) True > False
+        r["correct_facts_hi_med"],     # (c) Most correct facts at High + Medium
+        -r["wrong_at_med"],            # (d) Fewest wrong at Medium
+        -r["dist"],                    # (e) Closest to (70, 45)
+        -r["wrong_at_high"],           # Fallback if wrong_at_high > 0
+        -r["derived_at_high"],         # Fallback if derived_at_high > 0
+        r["high"],                     # Deterministic tie-breaker
+        r["medium"],
+    )
 
 
 def main():
@@ -502,13 +545,19 @@ def main():
     print("=" * 80)
     print(f"Target URL: {BASE_URL}")
 
-    session = requests.Session()
-    if not login(session, BASE_URL):
-        sys.exit(1)
-
     runs = load_runs()
     completed_runs = {r["q"].strip(): r for r in runs if r.get("status") == "ok"}
     print(f"Loaded {len(completed_runs)} already completed question runs from cache.")
+
+    # Check if there are missing questions requiring server calls
+    missing_questions = [q for q in QUESTIONS if q["q"].strip() not in completed_runs]
+    session = None
+    if missing_questions:
+        session = requests.Session()
+        if not login(session, BASE_URL):
+            sys.exit(1)
+    else:
+        print("All questions are present in cache. Re-running analysis without new server calls.")
 
     # Execute questions
     for idx, q_item in enumerate(QUESTIONS, 1):
@@ -743,55 +792,47 @@ def main():
     print("=" * 80)
     grid_results = run_threshold_grid_search(valid_items)
 
-    print(f"{'HIGH':>5} | {'MED':>5} | {'Wrong@High':>10} | {'Wrong@Med/Hi':>12} | {'Facts@Hi':>8} | {'Facts@Med':>9} | {'Facts@Low':>9}")
-    print("-" * 75)
+    print(f"{'HIGH':>5} | {'MED':>5} | {'Wrong@Hi':>8} | {'Derived@Hi':>10} | {'Wrong@Med':>9} | {'Facts@Hi+Med':>12} | {'Facts@Hi':>8} | {'Facts@Med':>9} | {'Facts@Low':>9} | {'Dist(70,45)':>11}")
+    print("-" * 105)
     for res in grid_results:
         print(
-            f"{res['high']:>5} | {res['medium']:>5} | {res['wrong_at_high']:>10} | "
-            f"{res['wrong_at_med_or_high']:>12} | {res['correct_facts_high']:>8} | "
-            f"{res['correct_facts_med']:>9} | {res['correct_facts_low']:>9}"
+            f"{res['high']:>5} | {res['medium']:>5} | {res['wrong_at_high']:>8} | "
+            f"{res['derived_at_high']:>10} | {res['wrong_at_med']:>9} | "
+            f"{res['correct_facts_hi_med']:>12} | {res['correct_facts_high']:>8} | "
+            f"{res['correct_facts_med']:>9} | {res['correct_facts_low']:>9} | "
+            f"{res['dist']:>11.2f}"
         )
 
-    # Optimal threshold selection
-    candidates = [r for r in grid_results if r["wrong_at_high"] == 0]
-    recommended_pair = None
-    if candidates:
-        # Sort key:
-        # 1. most correct facts at high (descending)
-        # 2. fewest wrong at medium or high (ascending -> -r["wrong_at_med_or_high"] descending)
-        # 3. higher MEDIUM (descending)
-        # 4. higher HIGH (descending)
-        candidates.sort(
-            key=lambda r: (
-                r["correct_facts_high"],
-                -r["wrong_at_med_or_high"],
-                r["medium"],
-                r["high"],
-            ),
-            reverse=True,
-        )
-        recommended_pair = candidates[0]
-        print("\n" + "-" * 80)
-        print("RECOMMENDED THRESHOLD SETTING:")
-        print(f"  CONF_HIGH_SCORE:   {recommended_pair['high']}")
-        print(f"  CONF_MEDIUM_SCORE: {recommended_pair['medium']}")
-        print(f"  Wrong at High:     {recommended_pair['wrong_at_high']}")
-        print(f"  Wrong at Med/High: {recommended_pair['wrong_at_med_or_high']}")
-        print(f"  Correct Facts at High:   {recommended_pair['correct_facts_high']}")
-        print(f"  Correct Facts at Medium: {recommended_pair['correct_facts_med']}")
-        print(f"  Correct Facts at Low:    {recommended_pair['correct_facts_low']}")
-        print("-" * 80)
-    else:
-        print("\n" + "!" * 80)
-        print("WARNING: No candidate threshold pair achieved zero wrong answers at level HIGH.")
-        # Find best fallback by minimum wrong_at_high
-        grid_results.sort(key=lambda r: (r["wrong_at_high"], -r["correct_facts_high"]))
-        fallback = grid_results[0]
-        print(f"Lowest wrong answers at High is {fallback['wrong_at_high']} (HIGH={fallback['high']}, MED={fallback['medium']})")
-        print("Wrong answers reaching HIGH:")
-        for item in fallback["wrong_high_items"]:
-            print(f"  - [{item.get('kind')}] {item.get('q')}: {item.get('response')[:120]}...")
-        print("!" * 80)
+    # Rank candidate pairs according to specification:
+    # (a) zero wrong at High
+    # (b) zero derived at High
+    # (c) most correct facts at High plus Medium
+    # (d) fewest wrong at Medium
+    # (e) if still tied, choose pair closest to HIGH 70 and MEDIUM 45
+    ranked_pairs = sorted(grid_results, key=pair_ranking_key, reverse=True)
+    top_5_pairs = ranked_pairs[:5]
+    chosen_pair = ranked_pairs[0]
+
+    print("\n" + "=" * 80)
+    print("TOP 5 CANDIDATE THRESHOLD PAIRS")
+    print("=" * 80)
+    print(f"{'Rank':<5} | {'HIGH':>4} | {'MED':>4} | {'Facts@Hi+Med (Hi/Med/Low)':<25} | {'Wrong@Hi':>8} | {'Derived@Hi':>10} | {'Wrong@Med':>9} | {'Dist(70,45)':>11} | {'Status'}")
+    print("-" * 105)
+    for idx, r in enumerate(top_5_pairs, 1):
+        status = " [CHOSEN]" if idx == 1 else ""
+        breakdown = f"{r['correct_facts_hi_med']} ({r['correct_facts_high']:>2}/{r['correct_facts_med']:>2}/{r['correct_facts_low']:>2})"
+        print(f"{idx:<5} | {r['high']:>4} | {r['medium']:>4} | {breakdown:<25} | {r['wrong_at_high']:>8} | {r['derived_at_high']:>10} | {r['wrong_at_med']:>9} | {r['dist']:>11.2f} |{status}")
+
+    print("\n" + "-" * 80)
+    print("CHOSEN THRESHOLD SETTING:")
+    print(f"  CONF_HIGH_SCORE:   {chosen_pair['high']}")
+    print(f"  CONF_MEDIUM_SCORE: {chosen_pair['medium']}")
+    print(f"  Wrong at High:     {chosen_pair['wrong_at_high']}")
+    print(f"  Derived at High:   {chosen_pair['derived_at_high']}")
+    print(f"  Wrong at Medium:   {chosen_pair['wrong_at_med']}")
+    print(f"  Correct Facts at High + Medium: {chosen_pair['correct_facts_hi_med']} / 20 (High: {chosen_pair['correct_facts_high']}, Medium: {chosen_pair['correct_facts_med']}, Low: {chosen_pair['correct_facts_low']})")
+    print(f"  Distance to (70, 45): {chosen_pair['dist']:.2f}")
+    print("-" * 80)
 
     # Analysis 7d: False Alarms
     print("\n" + "=" * 80)
@@ -829,7 +870,8 @@ def main():
         derived_at_high=derived_at_high,
         total_unsafe_high=total_unsafe_high,
         grid_results=grid_results,
-        recommended_pair=recommended_pair,
+        top_5_pairs=top_5_pairs,
+        chosen_pair=chosen_pair,
         false_alarms=false_alarms,
         error_items=error_items,
     )
@@ -846,7 +888,8 @@ def generate_markdown_report(
     derived_at_high: int,
     total_unsafe_high: int,
     grid_results: List[Dict[str, Any]],
-    recommended_pair: Optional[Dict[str, Any]],
+    top_5_pairs: List[Dict[str, Any]],
+    chosen_pair: Optional[Dict[str, Any]],
     false_alarms: List[Dict[str, Any]],
     error_items: List[Dict[str, Any]],
 ):
@@ -865,12 +908,13 @@ def generate_markdown_report(
     md.append(f"- **Breakdown**: {fact_count} Fact, {derived_count} Derived, {refusal_count} Refusal")
     if error_items:
         md.append(f"- **Errors / Skipped**: {len(error_items)}")
-    if recommended_pair:
-        md.append(f"- **Recommended Setting**: `CONF_HIGH_SCORE = {recommended_pair['high']}`, `CONF_MEDIUM_SCORE = {recommended_pair['medium']}`")
-        md.append(f"- **Safety Performance**: {recommended_pair['wrong_at_high']} wrong answers at High, {recommended_pair['wrong_at_med_or_high']} wrong answers at Med/High")
-        md.append(f"- **Fact Coverage at High**: {recommended_pair['correct_facts_high']} / {fact_count} correct facts achieved High")
+    if chosen_pair:
+        md.append(f"- **Chosen Setting**: `CONF_HIGH_SCORE = {chosen_pair['high']}`, `CONF_MEDIUM_SCORE = {chosen_pair['medium']}`")
+        md.append(f"- **Safety Performance**: {chosen_pair['wrong_at_high']} wrong at High, {chosen_pair['derived_at_high']} derived at High, {chosen_pair['wrong_at_med']} wrong at Medium")
+        md.append(f"- **Fact Coverage at High + Medium**: {chosen_pair['correct_facts_hi_med']} / {fact_count} facts (High: {chosen_pair['correct_facts_high']}, Medium: {chosen_pair['correct_facts_med']}, Low: {chosen_pair['correct_facts_low']})")
+        md.append(f"- **Distance to Baseline (70, 45)**: {chosen_pair['dist']:.2f}")
     else:
-        md.append("- **Recommended Setting**: None achieved zero wrong answers at High (review details below)")
+        md.append("- **Chosen Setting**: None available (review details below)")
 
     md.append("\n## 2. Evaluation Results Table")
     md.append("| Question | Kind | Level | Score | Raw | Best | Margin | Supp | Cov | Unfound | Correct |")
@@ -901,25 +945,44 @@ def generate_markdown_report(
     md.append("- **Hard rules applied**: level becomes `low` if ungrounded numbers > 0, citation coverage = 0, or best score < -4.0.")
     md.append("- **High criteria**: `raw_score >= HIGH` and (`supporting passages >= 2` or `margin >= 2.0`).")
     md.append("- **Medium criteria**: `raw_score >= MEDIUM`.")
-    md.append("\n| HIGH | MEDIUM | Wrong@High | Wrong@Med/High | Correct Facts@High | Correct Facts@Med | Correct Facts@Low |")
-    md.append("| :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+    md.append("- **Ranking criteria**: (a) zero wrong at High, (b) zero derived at High, (c) most correct facts at High plus Medium, (d) fewest wrong at Medium, (e) closest to HIGH 70 and MEDIUM 45.")
+
+    md.append("\n### Top 5 Candidate Threshold Pairs")
+    md.append("| Rank | HIGH | MEDIUM | Facts@Hi+Med | Facts@Hi | Facts@Med | Facts@Low | Wrong@Hi | Derived@Hi | Wrong@Med | Dist(70,45) | Status |")
+    md.append("| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |")
+    for idx, r in enumerate(top_5_pairs, 1):
+        status = "**CHOSEN**" if idx == 1 else ""
+        md.append(
+            f"| {idx} | {r['high']} | {r['medium']} | {r['correct_facts_hi_med']} | "
+            f"{r['correct_facts_high']} | {r['correct_facts_med']} | {r['correct_facts_low']} | "
+            f"{r['wrong_at_high']} | {r['derived_at_high']} | {r['wrong_at_med']} | "
+            f"{r['dist']:.2f} | {status} |"
+        )
+
+    if chosen_pair:
+        md.append("\n### Chosen Threshold Setting")
+        md.append(f"- **`CONF_HIGH_SCORE = {chosen_pair['high']}`**")
+        md.append(f"- **`CONF_MEDIUM_SCORE = {chosen_pair['medium']}`**")
+        md.append("- **Evaluation against Ranking Criteria**:")
+        md.append(f"  - **(a) Zero wrong at High**: `{chosen_pair['wrong_at_high']}`")
+        md.append(f"  - **(b) Zero derived at High**: `{chosen_pair['derived_at_high']}`")
+        md.append(f"  - **(c) Most correct facts at High + Medium**: `{chosen_pair['correct_facts_hi_med']} / {fact_count}` (High: {chosen_pair['correct_facts_high']}, Medium: {chosen_pair['correct_facts_med']}, Low: {chosen_pair['correct_facts_low']})")
+        md.append(f"  - **(d) Fewest wrong at Medium**: `{chosen_pair['wrong_at_med']}`")
+        md.append(f"  - **(e) Distance to target baseline (70, 45)**: `{chosen_pair['dist']:.2f}` (closest match)")
+    else:
+        md.append("\n### Chosen Threshold Setting")
+        md.append("> [!WARNING]\n> No evaluated parameter setting achieved zero wrong answers at High level.")
+
+    md.append("\n### Full Grid Search Results")
+    md.append("| HIGH | MEDIUM | Wrong@Hi | Derived@Hi | Wrong@Med | Facts@Hi+Med | Facts@Hi | Facts@Med | Facts@Low | Dist(70,45) |")
+    md.append("| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
     for res in grid_results:
         md.append(
             f"| {res['high']} | {res['medium']} | {res['wrong_at_high']} | "
-            f"{res['wrong_at_med_or_high']} | {res['correct_facts_high']} | "
-            f"{res['correct_facts_med']} | {res['correct_facts_low']} |"
+            f"{res['derived_at_high']} | {res['wrong_at_med']} | "
+            f"{res['correct_facts_hi_med']} | {res['correct_facts_high']} | "
+            f"{res['correct_facts_med']} | {res['correct_facts_low']} | {res['dist']:.2f} |"
         )
-
-    if recommended_pair:
-        md.append(f"\n### Recommendation Rationale")
-        md.append(
-            f"Setting **`CONF_HIGH_SCORE = {recommended_pair['high']}`** and **`CONF_MEDIUM_SCORE = {recommended_pair['medium']}`** "
-            f"maximizes correct fact answers at High ({recommended_pair['correct_facts_high']}) with strictly 0 wrong answers at High, "
-            f"minimizing wrong answers across all levels ({recommended_pair['wrong_at_med_or_high']} at Med/High)."
-        )
-    else:
-        md.append("\n### Recommendation Rationale")
-        md.append("> [!WARNING]\n> No evaluated parameter setting achieved zero wrong answers at High level.")
 
     md.append("\n## 6. False Alarms Review")
     if false_alarms:
