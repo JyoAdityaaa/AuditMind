@@ -8,8 +8,8 @@ Who chairs the Audit Committee?,fact,high,91,91,1.76,1.75,4,1.00,0,Y
 What was the employee attrition rate?,fact,medium,68,68,0.01,0.01,3,1.00,0,Y
 What acquisition was approved after year end?,fact,medium,68,68,0.02,0.02,5,1.00,0,Y
 What did the auditors highlight in the Emphasis of Matter?,fact,high,70,70,0.14,0.13,4,1.00,0,Y
-What were the key audit matters?,fact,high,77,77,1.04,1.03,5,0.67,0,Y
-What makes up the INR 22.4 crore contingent liabilities?,fact,high,82,82,1.90,1.88,5,0.25,0,Y
+What were the key audit matters?,fact,high,82,82,1.04,1.03,5,1.00,0,Y
+What makes up the INR 22.4 crore contingent liabilities?,fact,high,93,93,1.90,1.88,5,1.00,0,Y
 What were the related party transactions?,fact,high,92,92,1.81,1.80,2,1.00,0,Y
 What were the capital commitments?,fact,medium,68,68,0.02,0.02,3,1.00,0,Y
 What was the customer concentration from top five clients?,fact,high,79,79,0.85,0.83,2,1.00,0,Y
