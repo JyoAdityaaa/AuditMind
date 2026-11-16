@@ -11,7 +11,7 @@ import logging
 import math
 import os
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -50,24 +50,91 @@ def _get_settings() -> Dict[str, Any]:
     }
 
 
+MONTHS_REGEX = (
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
+    r"Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+)
+
+
 def _strip_generated_at(text: str) -> str:
-    """Remove trailing '*Generated at: ...*' line and normalize whitespace."""
+    """
+    Remove 'Generated at: ...' line (with or without surrounding asterisks, any date format)
+    and normalize whitespace.
+    """
     if not text:
         return ""
-    # Strip multiline or inline Generated at patterns
-    cleaned = re.sub(
-        r"(\n|\r|\A)\s*\*?Generated at:.*?(?=\n|\r|\Z)",
+    lines = text.split("\n")
+    cleaned_lines = []
+    for line in lines:
+        stripped = line.strip()
+        if re.match(r"^\s*[*_]*\s*Generated\s+at\b.*$", stripped, flags=re.IGNORECASE):
+            continue
+        cleaned_lines.append(line)
+    result = "\n".join(cleaned_lines)
+    result = re.sub(
+        r"[*_]*\s*Generated\s+at\b.*$",
         "",
-        text,
+        result,
         flags=re.IGNORECASE,
     )
-    cleaned = re.sub(
-        r"\*?Generated at:.*?(?:\*|$)",
-        "",
-        cleaned,
-        flags=re.IGNORECASE,
-    )
-    return cleaned.strip()
+    return result.strip()
+
+
+def _get_date_spans(text: str) -> List[Tuple[int, int]]:
+    """Find character spans of date components to ignore from numeric claims."""
+    spans: List[Tuple[int, int]] = []
+    if not text:
+        return spans
+
+    # 1. Fiscal year ranges, e.g. "2025-26", "FY 2025-26", "FY2025-26", "FY 25-26", "2025-2026", "2025/26"
+    for m in re.finditer(r"\b(?:FY\s*)?\d{4}\s*[-/–]\s*\d{2,4}\b", text, flags=re.IGNORECASE):
+        spans.append((m.start(), m.end()))
+    for m in re.finditer(r"\bFY\s*\d{2}\s*[-/–]\s*\d{2}\b", text, flags=re.IGNORECASE):
+        spans.append((m.start(), m.end()))
+    for m in re.finditer(r"\bFY\s*\d{2,4}\b", text, flags=re.IGNORECASE):
+        spans.append((m.start(), m.end()))
+
+    # 2. 1 or 2 digit number adjacent to a month name:
+    # Month then Day: "March 31", "March 31st", "March 31,", "Mar 31", "March. 31"
+    for m in re.finditer(rf"\b{MONTHS_REGEX}\b\s*\.?\s*,?\s*(\d{{1,2}})(?:st|nd|rd|th)?\b", text, flags=re.IGNORECASE):
+        spans.append(m.span(1))
+
+    # Day then Month: "31 March", "31st March", "31st of March", "31 of March"
+    for m in re.finditer(rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s*(?:of\s+|[-/]\s*)?{MONTHS_REGEX}\b", text, flags=re.IGNORECASE):
+        spans.append(m.span(1))
+
+    return spans
+
+
+def _is_date_number(
+    raw_str: str,
+    d: decimal.Decimal,
+    start_pos: int,
+    end_pos: int,
+    date_spans: List[Tuple[int, int]],
+) -> bool:
+    """Return True if number is a 4-digit year (1990-2100) or part of a date/fiscal year."""
+    # A 4-digit year from 1990 to 2100 (without comma or decimal)
+    if "." not in raw_str and "," not in raw_str and len(raw_str) == 4:
+        if 1990 <= d <= 2100 and d == int(d):
+            return True
+
+    # Check if number overlaps with any date / fiscal year span
+    for s_start, s_end in date_spans:
+        if max(start_pos, s_start) < min(end_pos, s_end):
+            return True
+
+    return False
+
+
+def _is_standalone_marker(stmt: str) -> bool:
+    """Return True if stmt consists only of citation markers and optional punctuation/whitespace."""
+    if not stmt:
+        return False
+    if not re.search(r"\[[a-zA-Z0-9_\-]+\]", stmt):
+        return False
+    stripped = re.sub(r"\[[a-zA-Z0-9_\-]+\]", "", stmt).strip()
+    return not bool(re.search(r"[a-zA-Z0-9]", stripped))
 
 
 def _extract_decimals(text: str) -> set:
@@ -246,9 +313,14 @@ def _compute_confidence_impl(
         s_support = 1.0
 
     # --- Signal: s_cov & cited_sources ---
-    citation_matches = re.findall(r"\[(\d+)\]", clean_answer)
-    cited_marker_nums = sorted(list(set(citation_matches)), key=lambda x: int(x))
-    cited_sources = len(cited_marker_nums)
+    all_citation_matches = re.findall(r"\[([a-zA-Z0-9_\-]+)\]", clean_answer)
+    cited_markers: List[str] = []
+    for m in all_citation_matches:
+        if m not in cited_markers:
+            cited_markers.append(m)
+    cited_sources = len(cited_markers)
+    cited_marker_nums = [m for m in cited_markers if m.isdigit()]
+    only_doc_card = (cited_sources > 0 and len(cited_marker_nums) == 0)
 
     # Split into statements by newline and sentence ends
     raw_statements = []
@@ -262,7 +334,18 @@ def _compute_confidence_impl(
             if p_clean:
                 raw_statements.append(p_clean)
 
-    valid_statements = [s for s in raw_statements if len(s) >= 15]
+    # Merge standalone marker statements into the previous statement
+    merged_statements: List[str] = []
+    for stmt in raw_statements:
+        if _is_standalone_marker(stmt):
+            if merged_statements:
+                merged_statements[-1] = merged_statements[-1] + " " + stmt
+            else:
+                merged_statements.append(stmt)
+        else:
+            merged_statements.append(stmt)
+
+    valid_statements = [s for s in merged_statements if len(s) >= 15]
     if not valid_statements:
         if cited_sources > 0:
             s_cov = 1.0
@@ -271,7 +354,7 @@ def _compute_confidence_impl(
             s_cov = 0.0
             cov_signal = 0.0
     else:
-        cited_stmts = [s for s in valid_statements if re.search(r"\[\d+\]", s)]
+        cited_stmts = [s for s in valid_statements if re.search(r"\[[a-zA-Z0-9_\-]+\]", s)]
         s_cov = len(cited_stmts) / len(valid_statements)
         cov_signal = round(s_cov, 4)
 
@@ -281,37 +364,69 @@ def _compute_confidence_impl(
 
     # Collect cited chunk texts from citations_map
     cited_chunk_texts: List[str] = []
-    if isinstance(citations_map, dict):
-        if cited_sources > 0:
-            for num_str in cited_marker_nums:
-                entry = citations_map.get(num_str)
-                if entry is None:
-                    try:
-                        entry = citations_map.get(int(num_str))
-                    except (ValueError, TypeError):
-                        pass
-                if isinstance(entry, dict):
-                    t = entry.get("text", "")
-                    if t:
-                        cited_chunk_texts.append(str(t))
-                elif isinstance(entry, str):
-                    cited_chunk_texts.append(entry)
-        else:
+    cited_text_unavailable = False
+
+    if only_doc_card:
+        if isinstance(citations_map, dict):
             for entry in citations_map.values():
                 if isinstance(entry, dict):
                     t = entry.get("text", "")
                     if t:
                         cited_chunk_texts.append(str(t))
-                elif isinstance(entry, str):
+                elif isinstance(entry, str) and entry:
                     cited_chunk_texts.append(entry)
-    elif isinstance(citations_map, (list, tuple)):
-        for item in citations_map:
-            if isinstance(item, dict):
-                t = item.get("text", "")
-                if t:
-                    cited_chunk_texts.append(str(t))
-            elif isinstance(item, str):
-                cited_chunk_texts.append(item)
+        elif isinstance(citations_map, (list, tuple)):
+            for item in citations_map:
+                if isinstance(item, dict):
+                    t = item.get("text", "")
+                    if t:
+                        cited_chunk_texts.append(str(t))
+                elif isinstance(item, str) and item:
+                    cited_chunk_texts.append(item)
+
+        if not citations_map or len(cited_chunk_texts) == 0:
+            cited_text_unavailable = True
+    else:
+        if isinstance(citations_map, dict):
+            if cited_sources > 0:
+                for num_str in cited_marker_nums:
+                    entry = citations_map.get(num_str)
+                    if entry is None:
+                        try:
+                            entry = citations_map.get(int(num_str))
+                        except (ValueError, TypeError):
+                            pass
+                    if isinstance(entry, dict):
+                        t = entry.get("text", "")
+                        if t:
+                            cited_chunk_texts.append(str(t))
+                    elif isinstance(entry, str) and entry:
+                        cited_chunk_texts.append(entry)
+                for marker in cited_markers:
+                    if not marker.isdigit() and marker in citations_map:
+                        entry = citations_map[marker]
+                        if isinstance(entry, dict):
+                            t = entry.get("text", "")
+                            if t:
+                                cited_chunk_texts.append(str(t))
+                        elif isinstance(entry, str) and entry:
+                            cited_chunk_texts.append(entry)
+            else:
+                for entry in citations_map.values():
+                    if isinstance(entry, dict):
+                        t = entry.get("text", "")
+                        if t:
+                            cited_chunk_texts.append(str(t))
+                    elif isinstance(entry, str) and entry:
+                        cited_chunk_texts.append(entry)
+        elif isinstance(citations_map, (list, tuple)):
+            for item in citations_map:
+                if isinstance(item, dict):
+                    t = item.get("text", "")
+                    if t:
+                        cited_chunk_texts.append(str(t))
+                elif isinstance(item, str) and item:
+                    cited_chunk_texts.append(item)
 
     # Extract all decimal values from cited chunk texts
     chunk_decimals = set()
@@ -319,44 +434,62 @@ def _compute_confidence_impl(
         chunk_decimals.update(_extract_decimals(c_text))
 
     # Extract numbers from answer (after stripping citation markers)
-    answer_no_cits = re.sub(r"\[\d+\]", "", clean_answer)
+    answer_no_cits = re.sub(r"\[[a-zA-Z0-9_\-]+\]", "", clean_answer)
     candidate_numbers = []
 
-    for m in re.finditer(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", answer_no_cits):
-        raw_str = m.group(0)
-        cleaned_str = raw_str.replace(",", "")
-        try:
-            d = decimal.Decimal(cleaned_str)
-        except decimal.InvalidOperation:
-            continue
-
-        # Ignore integers from 0 to 9 without decimals
-        if "." not in raw_str and 0 <= d <= 9 and d == int(d):
-            continue
-
-        # Ignore any number that also appears in the question
-        if d in question_decimals:
-            continue
-
-        candidate_numbers.append((raw_str, d))
-
-    numbers_total = len(candidate_numbers)
-    ungrounded_list: List[str] = []
-    grounded_count = 0
-
-    for raw_str, d in candidate_numbers:
-        if d in chunk_decimals:
-            grounded_count += 1
-        else:
-            if raw_str not in ungrounded_list:
-                ungrounded_list.append(raw_str)
-
-    if numbers_total == 0:
+    if cited_text_unavailable:
+        candidate_numbers = []
+        numbers_total = 0
+        ungrounded_list: List[str] = []
+        grounded_count = 0
         s_num = 1.0
+        numbers_ungrounded = []
     else:
-        s_num = grounded_count / numbers_total
+        date_spans = _get_date_spans(answer_no_cits)
 
-    numbers_ungrounded = ungrounded_list[:5]
+        for m in re.finditer(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", answer_no_cits):
+            raw_str = m.group(0).rstrip(",")
+            if not raw_str:
+                continue
+            cleaned_str = raw_str.replace(",", "")
+            try:
+                d = decimal.Decimal(cleaned_str)
+            except decimal.InvalidOperation:
+                continue
+
+            # Ignore integers from 0 to 9 without decimals
+            if "." not in raw_str and 0 <= d <= 9 and d == int(d):
+                continue
+
+            # Ignore any number that also appears in the question
+            if d in question_decimals:
+                continue
+
+            # Ignore date numbers (years 1990-2100, month days, fiscal year ranges)
+            m_start = m.start()
+            m_end = m_start + len(raw_str)
+            if _is_date_number(raw_str, d, m_start, m_end, date_spans):
+                continue
+
+            candidate_numbers.append((raw_str, d))
+
+        numbers_total = len(candidate_numbers)
+        ungrounded_list: List[str] = []
+        grounded_count = 0
+
+        for raw_str, d in candidate_numbers:
+            if d in chunk_decimals:
+                grounded_count += 1
+            else:
+                if raw_str not in ungrounded_list:
+                    ungrounded_list.append(raw_str)
+
+        if numbers_total == 0:
+            s_num = 1.0
+        else:
+            s_num = grounded_count / numbers_total
+
+        numbers_ungrounded = ungrounded_list[:5]
 
     # 5. Hard rules (force level "low")
     hard_rules_fired = False
@@ -419,7 +552,14 @@ def _compute_confidence_impl(
     reasons: List[Dict[str, str]] = list(bad_reasons)
 
     # Numeric grounding reason
-    if numbers_total > 0 and len(ungrounded_list) == 0:
+    if cited_text_unavailable:
+        reasons.append(
+            {
+                "text": "Cited text unavailable for number check",
+                "tone": "warn",
+            }
+        )
+    elif numbers_total > 0 and len(ungrounded_list) == 0:
         if numbers_total == 1:
             reasons.append(
                 {

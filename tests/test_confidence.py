@@ -19,6 +19,11 @@ Standalone test suite verifying all 17 specification checks:
 15. Hand-written sample with chunk 'Total Revenue 842 711' and scores [5.2, 1.1, -0.5]
 16. Unsorted scores sorted descending, best is max, margin never negative
 17. Hard rule caps score at CONF_MEDIUM_SCORE - 1, keeping raw_score
+18. Defect A: Net profit with date March 31 2026 has numbers_ungrounded empty and coverage 1.0
+19. Defect B: Answer ending with Generated at line has the same coverage as without it
+20. Defect C: [doc-card-Synthetic_Annual_Report_TestCorp] counts as a citation
+21. Defect D: FY 2025-26 and March 31, 2026 create no number claims
+22. Defect E: A real ungrounded figure such as 21.9 still forces Low
 """
 
 import os
@@ -483,6 +488,156 @@ def check_17_hard_rule_score_cap_and_raw_score():
     assert res_no_cit["signals"]["raw_score"] > 39
 
 
+def check_18_defect_a_net_profit_date_and_coverage():
+    ans = "Net profit after tax was INR 96 crore for the year ended March 31 2026. [1]"
+    chunk = {"1": {"text": "Net profit after tax was 96 crore."}}
+    scores = [5.0, 3.0]
+    res = compute_confidence(
+        answer=ans,
+        question="What was net profit?",
+        citations_map=chunk,
+        scores=scores,
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res["signals"]["numbers_ungrounded"] == [], (
+        f"Expected numbers_ungrounded == [], got {res['signals']['numbers_ungrounded']}"
+    )
+    assert res["signals"]["citation_coverage"] == 1.0, (
+        f"Expected coverage 1.0, got {res['signals']['citation_coverage']}"
+    )
+
+
+def check_19_defect_b_generated_at_same_coverage():
+    ans_without = "TestCorp reported total revenue of INR 842 crore for FY 2025-26. [1]"
+    chunk = {"1": {"text": "Total Revenue 842 crore"}}
+    scores = [5.0, 3.0]
+    res_without = compute_confidence(
+        answer=ans_without,
+        question="What was revenue?",
+        citations_map=chunk,
+        scores=scores,
+        retrieval_status=None,
+        cached=False,
+    )
+
+    generated_at_footers = [
+        "\n\n*Generated at: 2026-11-15 12:13:04 PM IST*",
+        "\n*Generated at: 2026-11-15*",
+        "\nGenerated at: 2026-11-15 12:13:04 PM IST",
+        "\n*Generated at 15 November 2026*",
+        "\n**Generated at:** 2026-11-15 12:13:04 PM IST",
+    ]
+    for footer in generated_at_footers:
+        ans_with = ans_without + footer
+        res_with = compute_confidence(
+            answer=ans_with,
+            question="What was revenue?",
+            citations_map=chunk,
+            scores=scores,
+            retrieval_status=None,
+            cached=False,
+        )
+        assert res_with["signals"]["citation_coverage"] == res_without["signals"]["citation_coverage"], (
+            f"Coverage mismatch for footer {footer!r}: with={res_with['signals']['citation_coverage']} "
+            f"vs without={res_without['signals']['citation_coverage']}"
+        )
+
+
+def check_20_defect_c_doc_card_citation():
+    # 20a. doc-card marker counts as a citation
+    ans = "Annual report details. [doc-card-Synthetic_Annual_Report_TestCorp]"
+    scores = [4.5, 2.0]
+    res = compute_confidence(
+        answer=ans,
+        question="Tell me about TestCorp",
+        citations_map={},
+        scores=scores,
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res["signals"]["cited_sources"] == 1, (
+        f"Expected cited_sources == 1, got {res['signals']['cited_sources']}"
+    )
+    assert res["signals"]["citation_coverage"] == 1.0, (
+        f"Expected coverage 1.0, got {res['signals']['citation_coverage']}"
+    )
+    assert not any(
+        r["text"] == "The answer has no citations" for r in res["reasons"]
+    ), f"Did not expect 'no citations' reason: {res['reasons']}"
+
+    # 20b. Numbers with empty citations_map are ignored with warn reason
+    ans_num = "Revenue was 842 crore for FY 2025-26. [doc-card-Synthetic_Annual_Report_TestCorp]"
+    res_empty_map = compute_confidence(
+        answer=ans_num,
+        question="What was revenue?",
+        citations_map={},
+        scores=scores,
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_empty_map["signals"]["numbers_ungrounded"] == []
+    assert any(
+        r["text"] == "Cited text unavailable for number check" and r["tone"] == "warn"
+        for r in res_empty_map["reasons"]
+    ), f"Expected 'Cited text unavailable for number check' warn reason, got {res_empty_map['reasons']}"
+    assert res_empty_map["level"] != "low", f"Expected not low, got {res_empty_map['level']}"
+
+    # 20c. Numbers with populated citations_map are grounded against all entries
+    citations_map_pop = {"chunk_01": {"text": "Total revenue 842 crore"}}
+    res_pop_map = compute_confidence(
+        answer=ans_num,
+        question="What was revenue?",
+        citations_map=citations_map_pop,
+        scores=scores,
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_pop_map["signals"]["numbers_ungrounded"] == []
+    assert res_pop_map["signals"]["numbers_total"] == 1
+    assert res_pop_map["level"] in ("high", "medium")
+
+
+def check_21_defect_d_dates_create_no_number_claims():
+    ans = "The annual figures for FY 2025-26 as of March 31, 2026. [1]"
+    chunk = {"1": {"text": "Some text without numbers"}}
+    scores = [4.0, 2.0]
+    res = compute_confidence(
+        answer=ans,
+        question="What are the dates?",
+        citations_map=chunk,
+        scores=scores,
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res["signals"]["numbers_total"] == 0, (
+        f"Expected numbers_total == 0, got {res['signals']['numbers_total']}"
+    )
+    assert res["signals"]["numbers_ungrounded"] == [], (
+        f"Expected numbers_ungrounded == [], got {res['signals']['numbers_ungrounded']}"
+    )
+
+
+def check_22_defect_e_ungrounded_figure_forces_low():
+    ans = "EBITDA margin was 21.9 percent for FY 2025-26. [1]"
+    chunk = {"1": {"text": "Revenue was 842 crore for FY 2025-26."}}
+    scores = [5.0, 3.5]
+    res = compute_confidence(
+        answer=ans,
+        question="What was EBITDA margin?",
+        citations_map=chunk,
+        scores=scores,
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res["level"] == "low", f"Expected level 'low', got {res['level']}"
+    assert "21.9" in res["signals"]["numbers_ungrounded"], (
+        f"Expected '21.9' in numbers_ungrounded, got {res['signals']['numbers_ungrounded']}"
+    )
+    assert any("21.9" in r["text"] and r["tone"] == "bad" for r in res["reasons"])
+    assert res["score"] <= 39
+
+
 CHECKS = [
     (1, "cached gives verified", check_01_cached),
     (2, "Refusal phrase and no_candidates give no_evidence", check_02_refusal_and_no_candidates),
@@ -501,6 +656,11 @@ CHECKS = [
     (15, "Hand-written sample with chunk 'Total Revenue 842 711' and scores [5.2, 1.1, -0.5]", check_15_hand_written_sample),
     (16, "Unsorted scores sorted descending, best is max, margin never negative", check_16_unsorted_scores_descending_and_non_negative_margin),
     (17, "Hard rule caps score at CONF_MEDIUM_SCORE - 1, keeping raw_score", check_17_hard_rule_score_cap_and_raw_score),
+    (18, "Defect A: Net profit with date March 31 2026 has numbers_ungrounded empty and coverage 1.0", check_18_defect_a_net_profit_date_and_coverage),
+    (19, "Defect B: Answer ending with Generated at line has the same coverage as without it", check_19_defect_b_generated_at_same_coverage),
+    (20, "Defect C: [doc-card-Synthetic_Annual_Report_TestCorp] counts as a citation", check_20_defect_c_doc_card_citation),
+    (21, "Defect D: FY 2025-26 and March 31, 2026 create no number claims", check_21_defect_d_dates_create_no_number_claims),
+    (22, "Defect E: A real ungrounded figure such as 21.9 still forces Low", check_22_defect_e_ungrounded_figure_forces_low),
 ]
 
 
