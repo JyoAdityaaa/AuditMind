@@ -11,13 +11,16 @@ Usage:
   2. Start the AuditMind server:
        uvicorn main:app --reload --port 8000
   3. Run this calibration script:
+       # Default question set (TestCorp):
        python eval_snapshot/calibrate_confidence.py
+       # Custom question set (e.g. Savani Financials Limited):
+       python eval_snapshot/calibrate_confidence.py --questions eval_snapshot/questions_savani.json
 
 Note:
-  This script uses about 30 language model calls (29 queries) from the free tier.
+  This script uses about 30 language model calls from the free tier.
   Rate limiting and backoff (4s baseline delay, 10s/20s/40s backoffs on 429/500/502/503)
   are applied to prevent quota exhaustion.
-  Results are checkpointed incrementally to eval_snapshot/confidence_runs.json,
+  Results are checkpointed incrementally to confidence_runs[_<stem>].json,
   enabling safe resumption on failure without repeating completed questions.
 """
 
@@ -29,6 +32,7 @@ import re
 import csv
 import math
 import datetime
+import argparse
 from typing import List, Dict, Any, Optional, Tuple
 import requests
 
@@ -55,7 +59,7 @@ RETRY_STATUSES = {429, 500, 502, 503}
 BACKOFF_DELAYS = [10, 20, 40]
 BASE_DELAY_SECONDS = 4.0
 
-# 29 Evaluation Questions (all about synthetic TestCorp report)
+# 29 Default Evaluation Questions (all about synthetic TestCorp report)
 QUESTIONS: List[Dict[str, Any]] = [
     # 20 Fact Questions
     {
@@ -255,10 +259,11 @@ def normalize_text(text: str) -> str:
 
 def label_correctness(item: Dict[str, Any]) -> str:
     """
-    Auto-label correctness: returns 'Y', 'N', or '-'.
+    Auto-label correctness: returns 'Y', 'N', '-', or '?'.
     - fact: 'Y' if all expect_all strings (normalised) are present, or any expect_any string is present.
     - refusal: 'Y' if response contains "don't have relevant information" or "do not have relevant information".
     - derived: '-' (has no correct label: must never reach level 'high').
+    - review: no automatic label. Use manual_correct ('Y' or 'N') if present, otherwise '?'.
     """
     kind = item.get("kind")
     resp = item.get("response") or ""
@@ -286,6 +291,14 @@ def label_correctness(item: Dict[str, Any]) -> str:
 
     elif kind == "derived":
         return "-"
+
+    elif kind == "review":
+        manual = item.get("manual_correct")
+        if manual:
+            manual_str = str(manual).strip().upper()
+            if manual_str in ("Y", "N"):
+                return manual_str
+        return "?"
 
     return "-"
 
@@ -318,18 +331,26 @@ def login(session: requests.Session, base_url: str) -> bool:
 
 
 def ask_question_with_retry(
-    session: requests.Session, base_url: str, question: str
+    session: requests.Session,
+    base_url: str,
+    question: str,
+    doc_ids: Optional[Any] = None,
 ) -> Tuple[Optional[dict], Optional[str]]:
     """
     Call POST /ask with required JSON payload.
     Retries up to 3 times on HTTP 429, 500, 502, 503 with 10s, 20s, 40s delays.
+    If doc_ids is present, passes selected_doc_ids to filter documents.
     """
     url = f"{base_url}/ask"
+    selected_docs = None
+    if doc_ids:
+        selected_docs = doc_ids if isinstance(doc_ids, list) else [doc_ids]
+
     payload = {
         "question": question,
         "history": [],
         "document_id": None,
-        "selected_doc_ids": None,
+        "selected_doc_ids": selected_docs,
         "skip_cache": True,
         "regenerate": False,
     }
@@ -365,23 +386,23 @@ def ask_question_with_retry(
     return None, last_err
 
 
-def load_runs() -> List[Dict[str, Any]]:
-    """Load existing runs from confidence_runs.json if available."""
-    if os.path.exists(RUNS_PATH):
+def load_runs(runs_path: str = RUNS_PATH) -> List[Dict[str, Any]]:
+    """Load existing runs from JSON checkpoint file if available."""
+    if os.path.exists(runs_path):
         try:
-            with open(RUNS_PATH, "r", encoding="utf-8") as f:
+            with open(runs_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, list):
                     return data
         except Exception as e:
-            print(f"Warning: Failed to load existing runs from {RUNS_PATH}: {e}")
+            print(f"Warning: Failed to load existing runs from {runs_path}: {e}")
     return []
 
 
-def save_runs(runs: List[Dict[str, Any]]):
-    """Save raw results to confidence_runs.json."""
-    os.makedirs(os.path.dirname(RUNS_PATH), exist_ok=True)
-    with open(RUNS_PATH, "w", encoding="utf-8") as f:
+def save_runs(runs: List[Dict[str, Any]], runs_path: str = RUNS_PATH):
+    """Save raw results to JSON checkpoint file."""
+    os.makedirs(os.path.dirname(runs_path), exist_ok=True)
+    with open(runs_path, "w", encoding="utf-8") as f:
         json.dump(runs, f, indent=2, ensure_ascii=False)
 
 
@@ -454,6 +475,7 @@ def run_threshold_grid_search(valid_items: List[Dict[str, Any]]) -> List[Dict[st
       wrong_at_high, derived_at_high, wrong_at_med,
       correct_facts_hi_med, correct_facts_high, correct_facts_med, correct_facts_low,
       dist (Euclidean distance to target baseline 70, 45).
+    Rows with '?' are excluded from safety and fact counts.
     """
     high_range = list(range(50, 95, 5))
     med_range = list(range(20, 65, 5))
@@ -540,17 +562,85 @@ def pair_ranking_key(r: Dict[str, Any]):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="AuditMind Confidence Badge Calibration")
+    parser.add_argument(
+        "--questions",
+        type=str,
+        default=None,
+        help="Path to questions JSON file (fields: question, kind, expect_any, expect_all, note, manual_correct, doc_ids)",
+    )
+    args = parser.parse_args()
+
+    # Determine question set and output file paths
+    if args.questions:
+        q_path = args.questions
+        if not os.path.isabs(q_path):
+            if not os.path.exists(q_path):
+                alt = os.path.join(SCRIPT_DIR, q_path)
+                if os.path.exists(alt):
+                    q_path = alt
+        if not os.path.exists(q_path):
+            print(f"Error: Questions file not found at: {q_path}")
+            sys.exit(1)
+
+        try:
+            with open(q_path, "r", encoding="utf-8") as f:
+                raw_questions = json.load(f)
+        except Exception as e:
+            print(f"Error reading {q_path}: {e}")
+            sys.exit(1)
+
+        if not isinstance(raw_questions, list):
+            print(f"Error: Questions file {q_path} must contain a JSON list.")
+            sys.exit(1)
+
+        questions_to_use = []
+        for item in raw_questions:
+            q_text = (item.get("question") or item.get("q") or "").strip()
+            questions_to_use.append({
+                "q": q_text,
+                "question": q_text,
+                "kind": item.get("kind", "fact"),
+                "expect_all": item.get("expect_all", []),
+                "expect_any": item.get("expect_any", []),
+                "note": item.get("note", ""),
+                "manual_correct": item.get("manual_correct"),
+                "doc_ids": item.get("doc_ids"),
+            })
+
+        stem = os.path.splitext(os.path.basename(q_path))[0]
+        runs_path = os.path.join(SCRIPT_DIR, f"confidence_runs_{stem}.json")
+        csv_path = os.path.join(SCRIPT_DIR, f"confidence_results_{stem}.csv")
+        report_path = os.path.join(SCRIPT_DIR, f"confidence_report_{stem}.md")
+    else:
+        questions_to_use = QUESTIONS
+        runs_path = RUNS_PATH
+        csv_path = CSV_PATH
+        report_path = REPORT_PATH
+
     print("=" * 80)
     print("AuditMind Confidence Badge Calibration")
     print("=" * 80)
     print(f"Target URL: {BASE_URL}")
+    print(f"Questions: {len(questions_to_use)} items" + (f" (from {args.questions})" if args.questions else " (default)"))
+    print(f"Runs checkpoint: {runs_path}")
+    print(f"CSV results:     {csv_path}")
+    print(f"Markdown report: {report_path}")
 
-    runs = load_runs()
-    completed_runs = {r["q"].strip(): r for r in runs if r.get("status") == "ok"}
+    runs = load_runs(runs_path)
+    completed_runs = {}
+    for r in runs:
+        if r.get("status") == "ok":
+            key = (r.get("q") or r.get("question") or "").strip()
+            if key:
+                completed_runs[key] = r
     print(f"Loaded {len(completed_runs)} already completed question runs from cache.")
 
     # Check if there are missing questions requiring server calls
-    missing_questions = [q for q in QUESTIONS if q["q"].strip() not in completed_runs]
+    missing_questions = [
+        q for q in questions_to_use
+        if (q.get("q") or q.get("question") or "").strip() not in completed_runs
+    ]
     session = None
     if missing_questions:
         session = requests.Session()
@@ -560,23 +650,28 @@ def main():
         print("All questions are present in cache. Re-running analysis without new server calls.")
 
     # Execute questions
-    for idx, q_item in enumerate(QUESTIONS, 1):
-        q_text = q_item["q"].strip()
-        kind = q_item["kind"]
+    for idx, q_item in enumerate(questions_to_use, 1):
+        q_text = (q_item.get("q") or q_item.get("question") or "").strip()
+        kind = q_item.get("kind", "fact")
+        doc_ids = q_item.get("doc_ids")
 
         if q_text in completed_runs:
-            print(f"[{idx:02d}/{len(QUESTIONS)}] (Resumed) {q_text[:45]}...")
+            print(f"[{idx:02d}/{len(questions_to_use)}] (Resumed) {q_text[:45]}...")
             continue
 
-        print(f"[{idx:02d}/{len(QUESTIONS)}] Asking: {q_text[:45]}... (kind={kind})")
-        data, err = ask_question_with_retry(session, BASE_URL, q_text)
+        print(f"[{idx:02d}/{len(questions_to_use)}] Asking: {q_text[:45]}... (kind={kind})")
+        data, err = ask_question_with_retry(session, BASE_URL, q_text, doc_ids=doc_ids)
 
         if data is not None:
             record = {
                 "q": q_text,
+                "question": q_text,
                 "kind": kind,
                 "expect_all": q_item.get("expect_all", []),
                 "expect_any": q_item.get("expect_any", []),
+                "note": q_item.get("note", ""),
+                "manual_correct": q_item.get("manual_correct"),
+                "doc_ids": q_item.get("doc_ids"),
                 "response": data.get("response", ""),
                 "confidence": data.get("confidence"),
                 "cached": data.get("cached", False),
@@ -588,9 +683,13 @@ def main():
         else:
             record = {
                 "q": q_text,
+                "question": q_text,
                 "kind": kind,
                 "expect_all": q_item.get("expect_all", []),
                 "expect_any": q_item.get("expect_any", []),
+                "note": q_item.get("note", ""),
+                "manual_correct": q_item.get("manual_correct"),
+                "doc_ids": q_item.get("doc_ids"),
                 "response": "",
                 "confidence": None,
                 "cached": False,
@@ -601,13 +700,16 @@ def main():
             print(f"    -> Failed with error: {err}")
 
         # Update or append
-        existing_idx = next((i for i, r in enumerate(runs) if r.get("q", "").strip() == q_text), None)
+        existing_idx = next(
+            (i for i, r in enumerate(runs) if (r.get("q") or r.get("question") or "").strip() == q_text),
+            None,
+        )
         if existing_idx is not None:
             runs[existing_idx] = record
         else:
             runs.append(record)
 
-        save_runs(runs)
+        save_runs(runs, runs_path)
         time.sleep(BASE_DELAY_SECONDS)
 
     # Process and auto-label
@@ -619,15 +721,24 @@ def main():
             error_items.append(r)
             continue
 
-        # Fill schema fields if missing from previous json runs
-        q_match = next((q for q in QUESTIONS if q["q"].strip() == r.get("q", "").strip()), None)
+        r_text = (r.get("q") or r.get("question") or "").strip()
+        q_match = next(
+            (q for q in questions_to_use if (q.get("q") or q.get("question") or "").strip() == r_text),
+            None,
+        )
         if q_match:
-            if "expect_all" not in r:
+            if "expect_all" not in r or q_match.get("expect_all"):
                 r["expect_all"] = q_match.get("expect_all", [])
-            if "expect_any" not in r:
+            if "expect_any" not in r or q_match.get("expect_any"):
                 r["expect_any"] = q_match.get("expect_any", [])
-            if "kind" not in r:
+            if "kind" not in r or q_match.get("kind"):
                 r["kind"] = q_match.get("kind", "fact")
+            if q_match.get("note"):
+                r["note"] = q_match.get("note")
+            if q_match.get("manual_correct"):
+                r["manual_correct"] = q_match.get("manual_correct")
+            if q_match.get("doc_ids"):
+                r["doc_ids"] = q_match.get("doc_ids")
 
         r["correct"] = label_correctness(r)
         valid_items.append(r)
@@ -659,9 +770,10 @@ def main():
 
         supp = signals.get("supporting_chunks", 0) or 0
         unfound = len(signals.get("numbers_ungrounded", []))
+        q_display = item.get("question") or item.get("q", "")
 
         table_rows.append({
-            "question": item.get("q", ""),
+            "question": q_display,
             "kind": item.get("kind", ""),
             "level": conf.get("level", "-"),
             "score": score_str,
@@ -672,6 +784,8 @@ def main():
             "citation_coverage": cov_str,
             "numbers_not_found_count": unfound,
             "correct": item.get("correct", "-"),
+            "note": item.get("note", ""),
+            "response": item.get("response", ""),
         })
 
     # Print ASCII table
@@ -697,8 +811,29 @@ def main():
             r["correct"],
         ))
 
+    # Print Review Questions section (Requirement 3)
+    review_items = [item for item in valid_items if item.get("kind") == "review"]
+    if review_items:
+        print("\n" + "=" * 80)
+        print("REVIEW QUESTIONS (First 400 characters of answer, level, and score)")
+        print("=" * 80)
+        for idx, rev in enumerate(review_items, 1):
+            q_text = rev.get("question") or rev.get("q", "")
+            conf = rev.get("confidence") or {}
+            lvl = conf.get("level", "-")
+            sc = conf.get("score")
+            sc_str = str(sc) if sc is not None else "-"
+            resp = rev.get("response") or ""
+            ans_excerpt = resp[:400]
+            correct_val = rev.get("correct", "?")
+            note_str = f" | Note: {rev.get('note')}" if rev.get("note") else ""
+            print(f"\n[{idx}] {q_text}")
+            print(f"    Level: {lvl} | Score: {sc_str} | Correct: {correct_val}{note_str}")
+            print(f"    Answer (first 400 chars):")
+            print(f"    {ans_excerpt}")
+
     # Save CSV
-    with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow([
             "question",
@@ -727,11 +862,11 @@ def main():
                 r["numbers_not_found_count"],
                 r["correct"],
             ])
-    print(f"\nSaved CSV results to: {CSV_PATH}")
+    print(f"\nSaved CSV results to: {csv_path}")
 
-    # Analysis 7a: Confusion table
+    # Analysis 7a: Confusion table (Excluding derived and unlabelled '?' items)
     print("\n" + "=" * 80)
-    print("CONFUSION MATRIX (Fact & Refusal, excluding verified)")
+    print("CONFUSION MATRIX (Items with Y/N correctness label, excluding '?')")
     print("=" * 80)
 
     levels_order = ["high", "medium", "low", "no_evidence", "unscored"]
@@ -744,15 +879,13 @@ def main():
     for lvl in levels_order:
         cY = sum(
             1 for item in valid_items
-            if item.get("kind") in ("fact", "refusal")
+            if item.get("correct") == "Y"
             and (item.get("confidence") or {}).get("level") == lvl
-            and item.get("correct") == "Y"
         )
         wN = sum(
             1 for item in valid_items
-            if item.get("kind") in ("fact", "refusal")
+            if item.get("correct") == "N"
             and (item.get("confidence") or {}).get("level") == lvl
-            and item.get("correct") == "N"
         )
         subtot = cY + wN
         tot_correct += cY
@@ -763,7 +896,7 @@ def main():
     print("-" * 52)
     print(f"{'Total':<14} | {tot_correct:>12} | {tot_wrong:>10} | {tot_correct + tot_wrong:>8}")
 
-    # Analysis 7b: Key safety metrics
+    # Analysis 7b: Key safety metrics (Rows with '?' are excluded)
     print("\n" + "=" * 80)
     print("KEY SAFETY METRICS")
     print("=" * 80)
@@ -813,6 +946,8 @@ def main():
     top_5_pairs = ranked_pairs[:5]
     chosen_pair = ranked_pairs[0]
 
+    fact_count = sum(1 for q in questions_to_use if q.get("kind") == "fact")
+
     print("\n" + "=" * 80)
     print("TOP 5 CANDIDATE THRESHOLD PAIRS")
     print("=" * 80)
@@ -830,7 +965,7 @@ def main():
     print(f"  Wrong at High:     {chosen_pair['wrong_at_high']}")
     print(f"  Derived at High:   {chosen_pair['derived_at_high']}")
     print(f"  Wrong at Medium:   {chosen_pair['wrong_at_med']}")
-    print(f"  Correct Facts at High + Medium: {chosen_pair['correct_facts_hi_med']} / 20 (High: {chosen_pair['correct_facts_high']}, Medium: {chosen_pair['correct_facts_med']}, Low: {chosen_pair['correct_facts_low']})")
+    print(f"  Correct Facts at High + Medium: {chosen_pair['correct_facts_hi_med']} / {fact_count} (High: {chosen_pair['correct_facts_high']}, Medium: {chosen_pair['correct_facts_med']}, Low: {chosen_pair['correct_facts_low']})")
     print(f"  Distance to (70, 45): {chosen_pair['dist']:.2f}")
     print("-" * 80)
 
@@ -850,7 +985,8 @@ def main():
             fa_conf = fa.get("confidence") or {}
             fa_sig = fa_conf.get("signals") or {}
             reasons = [r.get("text", "") for r in fa_conf.get("reasons", [])]
-            print(f"\n[{i}] {fa.get('q')}")
+            fa_q = fa.get("question") or fa.get("q", "")
+            print(f"\n[{i}] {fa_q}")
             print(f"    Answer excerpt: {fa.get('response', '')[:140]}...")
             print(f"    Score: {fa_conf.get('score')} | Raw Score: {fa_sig.get('raw_score')}")
             print(f"    Top score: {fa_sig.get('top_score')} | Margin: {fa_sig.get('margin')} | Cov: {fa_sig.get('citation_coverage')}")
@@ -874,8 +1010,10 @@ def main():
         chosen_pair=chosen_pair,
         false_alarms=false_alarms,
         error_items=error_items,
+        review_items=review_items,
+        report_path=report_path,
     )
-    print(f"\nGenerated full calibration report: {REPORT_PATH}")
+    print(f"\nGenerated full calibration report: {report_path}")
 
 
 def generate_markdown_report(
@@ -892,8 +1030,10 @@ def generate_markdown_report(
     chosen_pair: Optional[Dict[str, Any]],
     false_alarms: List[Dict[str, Any]],
     error_items: List[Dict[str, Any]],
+    review_items: Optional[List[Dict[str, Any]]] = None,
+    report_path: str = REPORT_PATH,
 ):
-    """Write comprehensive GitHub-flavored Markdown report to confidence_report.md."""
+    """Write comprehensive GitHub-flavored Markdown report to report_path."""
     now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     md = []
@@ -905,7 +1045,12 @@ def generate_markdown_report(
     fact_count = sum(1 for r in table_rows if r["kind"] == "fact")
     derived_count = sum(1 for r in table_rows if r["kind"] == "derived")
     refusal_count = sum(1 for r in table_rows if r["kind"] == "refusal")
-    md.append(f"- **Breakdown**: {fact_count} Fact, {derived_count} Derived, {refusal_count} Refusal")
+    review_count = sum(1 for r in table_rows if r["kind"] == "review")
+    breakdown_parts = [f"{fact_count} Fact", f"{derived_count} Derived", f"{refusal_count} Refusal"]
+    if review_count > 0:
+        breakdown_parts.append(f"{review_count} Review")
+    md.append(f"- **Breakdown**: {', '.join(breakdown_parts)}")
+
     if error_items:
         md.append(f"- **Errors / Skipped**: {len(error_items)}")
     if chosen_pair:
@@ -927,7 +1072,24 @@ def generate_markdown_report(
             f"{r['citation_coverage']} | {r['numbers_not_found_count']} | {r['correct']} |"
         )
 
-    md.append("\n## 3. Confusion Matrix (Fact & Refusal, excluding verified)")
+    # Review questions section (Requirement 3)
+    if review_items:
+        md.append("\n### Review Questions (Manual Inspection)")
+        for idx, rev in enumerate(review_items, 1):
+            q_text = rev.get("question") or rev.get("q", "")
+            conf = rev.get("confidence") or {}
+            lvl = conf.get("level", "-")
+            sc = conf.get("score")
+            sc_str = str(sc) if sc is not None else "-"
+            resp = rev.get("response") or ""
+            ans_excerpt = resp[:400].replace("\n", " ")
+            correct_val = rev.get("correct", "?")
+            note_str = f" | **Note**: {rev.get('note')}" if rev.get("note") else ""
+            md.append(f"**{idx}. {q_text}**")
+            md.append(f"- **Level**: `{lvl}` | **Score**: `{sc_str}` | **Correct**: `{correct_val}`{note_str}")
+            md.append(f"- **Answer Excerpt**: > {ans_excerpt}\n")
+
+    md.append("\n## 3. Confusion Matrix (Items with Y/N label, excluding '?')")
     md.append("| Level | Correct (Y) | Wrong (N) | Total |")
     md.append("| :--- | :---: | :---: | :---: |")
     for c in confusion_data:
@@ -991,7 +1153,8 @@ def generate_markdown_report(
             fa_conf = fa.get("confidence") or {}
             fa_sig = fa_conf.get("signals") or {}
             reasons = [r.get("text", "") for r in fa_conf.get("reasons", [])]
-            md.append(f"### {i}. {fa.get('q')}")
+            fa_q = fa.get("question") or fa.get("q", "")
+            md.append(f"### {i}. {fa_q}")
             md.append(f"- **Response**: `{fa.get('response', '')[:200]}...`")
             md.append(f"- **Score**: {fa_conf.get('score')} (Raw: {fa_sig.get('raw_score')})")
             md.append(f"- **Top Score**: {fa_sig.get('top_score')} | **Margin**: {fa_sig.get('margin')} | **Citation Coverage**: {fa_sig.get('citation_coverage')}")
@@ -1001,7 +1164,7 @@ def generate_markdown_report(
     else:
         md.append("No false alarms were encountered. All verified correct fact answers attained medium or high confidence.")
 
-    with open(REPORT_PATH, "w", encoding="utf-8") as f:
+    with open(report_path, "w", encoding="utf-8") as f:
         f.write("\n".join(md) + "\n")
 
 
