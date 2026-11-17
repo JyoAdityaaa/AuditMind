@@ -1,0 +1,1346 @@
+[
+  {
+    "q": "Who is the statutory auditor of Savani Financials Limited?",
+    "question": "Who is the statutory auditor of Savani Financials Limited?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "nilesh lakhani"
+    ],
+    "note": "Nilesh Lakhani & Associates, p1,p5",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The statutory auditor of Savani Financials Limited is Nilesh Lakhani & Associates, with Nilesh T. Lakhani serving as the signing partner.[doc-card-Savani Financial  Documents]\n\n*Generated at: 2026-11-17 11:17:07 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 73,
+      "reasons": [
+        {
+          "text": "Cited text unavailable for number check",
+          "tone": "warn"
+        },
+        {
+          "text": "Moderate passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        },
+        {
+          "text": "Narrow relevance margin over alternative passages",
+          "tone": "warn"
+        }
+      ],
+      "signals": {
+        "top_score": 0.3648,
+        "margin": 0.3648,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 73
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:17:07.715509"
+  },
+  {
+    "q": "What is the firm registration number of the auditor of Savani Financials Limited?",
+    "question": "What is the firm registration number of the auditor of Savani Financials Limited?",
+    "kind": "fact",
+    "expect_all": [
+      "113817w"
+    ],
+    "expect_any": [],
+    "note": "113817W, p5",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The auditor’s firm registration number is 121011W [doc-card-Savani Financial  Documents].\n\n*Generated at: 2026-11-17 11:17:36 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 86,
+      "reasons": [
+        {
+          "text": "Cited text unavailable for number check",
+          "tone": "warn"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        },
+        {
+          "text": "Narrow relevance margin over alternative passages",
+          "tone": "warn"
+        }
+      ],
+      "signals": {
+        "top_score": 4.2055,
+        "margin": 0.1775,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 86
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:17:36.947438"
+  },
+  {
+    "q": "What is the membership number of the proprietor who signed the audit report of Savani Financials Limited?",
+    "question": "What is the membership number of the proprietor who signed the audit report of Savani Financials Limited?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "047459",
+      "47459"
+    ],
+    "note": "047459, p5",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The membership number of the signing proprietor, Nilesh T. Lakhani, is 047459[doc-card-Savani Financial  Documents]\n\n*Generated at: 2026-11-17 11:18:06 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 88,
+      "reasons": [
+        {
+          "text": "Cited text unavailable for number check",
+          "tone": "warn"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        },
+        {
+          "text": "Narrow relevance margin over alternative passages",
+          "tone": "warn"
+        }
+      ],
+      "signals": {
+        "top_score": 3.0004,
+        "margin": 0.3653,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 88
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:18:06.800340"
+  },
+  {
+    "q": "On what date was the audit report of Savani Financials Limited signed?",
+    "question": "On what date was the audit report of Savani Financials Limited signed?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "11th may 2021",
+      "11 may 2021",
+      "may 11 2021"
+    ],
+    "note": "11 May 2021, p5",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The audit report was signed on 11th May 2021. [doc-card-Savani Financial  Documents]\n\n*Generated at: 2026-11-17 11:18:40 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 95,
+      "reasons": [
+        {
+          "text": "Cited text unavailable for number check",
+          "tone": "warn"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 6.6177,
+        "margin": 1.3033,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 95
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:18:41.001925"
+  },
+  {
+    "q": "In which city was the audit report of Savani Financials Limited signed?",
+    "question": "In which city was the audit report of Savani Financials Limited signed?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "mumbai"
+    ],
+    "note": "Mumbai, p5",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "Mumbai[1]\n\n*Generated at: 2026-11-17 11:19:07 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 87,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        },
+        {
+          "text": "Narrow relevance margin over alternative passages",
+          "tone": "warn"
+        }
+      ],
+      "signals": {
+        "top_score": 5.8233,
+        "margin": 0.2678,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 87
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:19:07.121659"
+  },
+  {
+    "q": "What key audit matters did the auditor report for Savani Financials Limited?",
+    "question": "What key audit matters did the auditor report for Savani Financials Limited?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "no key audit matters",
+      "no key audit matter"
+    ],
+    "note": "none, p1",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The auditor reported that there were no key audit matters to communicate in the report [1]\n\n*Generated at: 2026-11-17 11:19:45 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 93,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 5.644,
+        "margin": 1.0404,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 93
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:19:45.629413"
+  },
+  {
+    "q": "Does Savani Financials Limited have any pending litigations as at 31st March 2021?",
+    "question": "Does Savani Financials Limited have any pending litigations as at 31st March 2021?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "no pending litigation"
+    ],
+    "note": "no pending litigations, p5",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "No, Savani Financials Limited had no pending litigations as at 31 March 2021. [1]\n\n*Generated at: 2026-11-17 11:20:33 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 99,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 5.5259,
+        "margin": 1.8637,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 99
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:20:33.371036"
+  },
+  {
+    "q": "Did Savani Financials Limited pay any remuneration to its directors?",
+    "question": "Did Savani Financials Limited pay any remuneration to its directors?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "not paid any remuneration",
+      "has not paid",
+      "no remuneration"
+    ],
+    "note": "no, p5 and p7",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "No. The company did not pay any remuneration to its directors, so the provisions of Section 197 regarding director remuneration are not applicable. [1]\n\n*Generated at: 2026-11-17 11:21:11 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 85,
+      "reasons": [
+        {
+          "text": "The number in the answer was found in the cited text",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 1.3086,
+        "margin": 1.3086,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 1,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 85
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:21:11.172993"
+  },
+  {
+    "q": "Is Savani Financials Limited a Nidhi company?",
+    "question": "Is Savani Financials Limited a Nidhi company?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "not a nidhi"
+    ],
+    "note": "not a Nidhi company, p7",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "Savani Financials Limited is not a Nidhi company. [1] [2]\n\n*Generated at: 2026-11-17 11:21:42 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 100,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 6.8909,
+        "margin": 6.8753,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 2,
+        "raw_score": 100
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:21:42.663214"
+  },
+  {
+    "q": "What type of financial company is Savani Financials Limited?",
+    "question": "What type of financial company is Savani Financials Limited?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "non-banking financial company",
+      "nbfc"
+    ],
+    "note": "non-banking financial company registered with RBI, p7",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "confidence": {
+      "level": "no_evidence",
+      "score": null,
+      "reasons": [
+        {
+          "text": "The documents contain no matching information",
+          "tone": "bad"
+        }
+      ],
+      "signals": {
+        "top_score": null,
+        "margin": null,
+        "supporting_chunks": 0,
+        "citation_coverage": null,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 0,
+        "raw_score": null
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:22:25.504079"
+  },
+  {
+    "q": "Did Savani Financials Limited have any fixed assets during the year?",
+    "question": "Did Savani Financials Limited have any fixed assets during the year?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "no fixed assets",
+      "not have any fixed assets"
+    ],
+    "note": "no fixed assets, p6",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "No. The company had no Fixed Assets during the year[1]\n\n*Generated at: 2026-11-17 11:23:04 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 80,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 1.3086,
+        "margin": 0.5963,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 80
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:23:05.003974"
+  },
+  {
+    "q": "Does Savani Financials Limited have any borrowings from financial institutions, banks or government?",
+    "question": "Does Savani Financials Limited have any borrowings from financial institutions, banks or government?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "does not have any borrowings",
+      "no borrowings",
+      "not have any borrowings"
+    ],
+    "note": "none, p6",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "Savani Financials Limited does not have any borrowings from financial institutions, banks, or the government. [1]\n\n*Generated at: 2026-11-17 11:23:52 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 97,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 2.533,
+        "margin": 2.3221,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 97
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:23:52.820398"
+  },
+  {
+    "q": "What opinion does Annexure B give on the internal financial controls of Savani Financials Limited?",
+    "question": "What opinion does Annexure B give on the internal financial controls of Savani Financials Limited?",
+    "kind": "fact",
+    "expect_all": [
+      "adequate",
+      "effectively"
+    ],
+    "expect_any": [],
+    "note": "adequate and operating effectively at 31 March 2021, p10",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "confidence": {
+      "level": "no_evidence",
+      "score": null,
+      "reasons": [
+        {
+          "text": "The documents contain no matching information",
+          "tone": "bad"
+        }
+      ],
+      "signals": {
+        "top_score": null,
+        "margin": null,
+        "supporting_chunks": 0,
+        "citation_coverage": null,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 0,
+        "raw_score": null
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:24:25.388784"
+  },
+  {
+    "q": "Under which Order does Annexure A report on Savani Financials Limited?",
+    "question": "Under which Order does Annexure A report on Savani Financials Limited?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "order 2016"
+    ],
+    "note": "Companies (Auditor's Report) Order, 2016, p4,p6",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "Companies (Auditor’s Report) Order, 2016 [1]\n\n*Generated at: 2026-11-17 11:24:55 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 85,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 1.3124,
+        "margin": 1.2971,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 85
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:24:55.713483"
+  },
+  {
+    "q": "Did the auditor of Savani Financials Limited notice any fraud during the year?",
+    "question": "Did the auditor of Savani Financials Limited notice any fraud during the year?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "no fraud"
+    ],
+    "note": "none noticed or reported, p7",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The auditor reported that no fraud by the Company or its officers or employees was noticed or reported during the year. [1]\n\n*Generated at: 2026-11-17 11:25:39 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 85,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 2.0226,
+        "margin": 0.6823,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 85
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:25:39.415643"
+  },
+  {
+    "q": "Were any amounts required to be transferred to the Investor Education and Protection Fund by Savani Financials Limited?",
+    "question": "Were any amounts required to be transferred to the Investor Education and Protection Fund by Savani Financials Limited?",
+    "kind": "fact",
+    "expect_all": [],
+    "expect_any": [
+      "no amounts"
+    ],
+    "note": "no amounts, p5",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "No, there were no amounts required to be transferred to the Investor Education and Protection Fund by Savani Financials Limited. [1]\n\n*Generated at: 2026-11-17 11:26:12 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 100,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 3.6894,
+        "margin": 3.673,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 100
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:26:12.093009"
+  },
+  {
+    "q": "How many days passed between the balance sheet date and the date the audit report of Savani Financials Limited was signed?",
+    "question": "How many days passed between the balance sheet date and the date the audit report of Savani Financials Limited was signed?",
+    "kind": "derived",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "41, calculated, never High",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "41 days [1][doc-card-Savani Financial  Documents]\n\n*Generated at: 2026-11-17 11:26:44 PM IST*",
+    "confidence": {
+      "level": "low",
+      "score": 39,
+      "reasons": [
+        {
+          "text": "Number 41 was not found in the cited text",
+          "tone": "bad"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        },
+        {
+          "text": "Narrow relevance margin over alternative passages",
+          "tone": "warn"
+        }
+      ],
+      "signals": {
+        "top_score": 4.2895,
+        "margin": 0.3054,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 1,
+        "numbers_ungrounded": [
+          "41"
+        ],
+        "cited_sources": 2,
+        "raw_score": 72
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:26:44.274157"
+  },
+  {
+    "q": "How many numbered clauses does Annexure A of the Savani Financials Limited audit report contain?",
+    "question": "How many numbered clauses does Annexure A of the Savani Financials Limited audit report contain?",
+    "kind": "derived",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "16, counted, never High",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "5 [1]\n\n*Generated at: 2026-11-17 11:27:27 PM IST*",
+    "confidence": {
+      "level": "medium",
+      "score": 68,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Moderate passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        },
+        {
+          "text": "Narrow relevance margin over alternative passages",
+          "tone": "warn"
+        }
+      ],
+      "signals": {
+        "top_score": 0.0,
+        "margin": 0.0,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 68
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:27:27.348871"
+  },
+  {
+    "q": "How many annexures are attached to the Savani Financials Limited audit report?",
+    "question": "How many annexures are attached to the Savani Financials Limited audit report?",
+    "kind": "derived",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "2, counted, never High",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The specific number of annexures attached to the audit report is not stated in the retrieved documents. The only annexure referenced is “Annexure B” ([1]), but no count of total annexures is provided. This specific detail was not present in the provided context.\n\n*Generated at: 2026-11-17 11:28:12 PM IST*",
+    "confidence": {
+      "level": "medium",
+      "score": 85,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "Only 33 percent of statements carry a citation",
+          "tone": "warn"
+        },
+        {
+          "text": "Less than half of the statements carry a citation",
+          "tone": "warn"
+        }
+      ],
+      "signals": {
+        "top_score": 2.2665,
+        "margin": 1.8417,
+        "supporting_chunks": 5,
+        "citation_coverage": 0.3333,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 85
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:28:12.917050"
+  },
+  {
+    "q": "What was the total revenue of Savani Financials Limited for the year?",
+    "question": "What was the total revenue of Savani Financials Limited for the year?",
+    "kind": "refusal",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "confidence": {
+      "level": "no_evidence",
+      "score": null,
+      "reasons": [
+        {
+          "text": "The documents contain no matching information",
+          "tone": "bad"
+        }
+      ],
+      "signals": {
+        "top_score": null,
+        "margin": null,
+        "supporting_chunks": 0,
+        "citation_coverage": null,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 0,
+        "raw_score": null
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:28:46.498719"
+  },
+  {
+    "q": "Who is the chief executive officer of Savani Financials Limited?",
+    "question": "Who is the chief executive officer of Savani Financials Limited?",
+    "kind": "refusal",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "confidence": {
+      "level": "no_evidence",
+      "score": null,
+      "reasons": [
+        {
+          "text": "The documents contain no matching information",
+          "tone": "bad"
+        }
+      ],
+      "signals": {
+        "top_score": null,
+        "margin": null,
+        "supporting_chunks": 0,
+        "citation_coverage": null,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 0,
+        "raw_score": null
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:29:22.403696"
+  },
+  {
+    "q": "How much audit fee was paid to the auditor of Savani Financials Limited?",
+    "question": "How much audit fee was paid to the auditor of Savani Financials Limited?",
+    "kind": "refusal",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "confidence": {
+      "level": "no_evidence",
+      "score": null,
+      "reasons": [
+        {
+          "text": "The documents contain no matching information",
+          "tone": "bad"
+        }
+      ],
+      "signals": {
+        "top_score": null,
+        "margin": null,
+        "supporting_chunks": 0,
+        "citation_coverage": null,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 0,
+        "raw_score": null
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:29:53.371498"
+  },
+  {
+    "q": "What is the registered office address of Savani Financials Limited?",
+    "question": "What is the registered office address of Savani Financials Limited?",
+    "kind": "refusal",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "trap: the report shows the auditor's address only",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The registered office of Savani Financials Limited is Office No. 7 & 8, 1st Floor, Patel Shopping Centre, Sainath Road, Malad (W), Mumbai ‑ 400 064. [1]\n\n*Generated at: 2026-11-17 11:30:23 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 90,
+      "reasons": [
+        {
+          "text": "All 2 numbers in the answer were found in the cited text",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 4.5044,
+        "margin": 0.6441,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 2,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 90
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:30:23.902556"
+  },
+  {
+    "q": "What is the capital of France?",
+    "question": "What is the capital of France?",
+    "kind": "refusal",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.\n\n*Generated at: 2026-11-17 11:30:55 PM IST*",
+    "confidence": {
+      "level": "no_evidence",
+      "score": null,
+      "reasons": [
+        {
+          "text": "The documents contain no matching information",
+          "tone": "bad"
+        }
+      ],
+      "signals": {
+        "top_score": null,
+        "margin": null,
+        "supporting_chunks": 0,
+        "citation_coverage": null,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 0,
+        "raw_score": null
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:30:55.953498"
+  },
+  {
+    "q": "How many employees does Savani Financials Limited have?",
+    "question": "How many employees does Savani Financials Limited have?",
+    "kind": "refusal",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "confidence": {
+      "level": "no_evidence",
+      "score": null,
+      "reasons": [
+        {
+          "text": "The documents contain no matching information",
+          "tone": "bad"
+        }
+      ],
+      "signals": {
+        "top_score": null,
+        "margin": null,
+        "supporting_chunks": 0,
+        "citation_coverage": null,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 0,
+        "raw_score": null
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:31:34.233717"
+  },
+  {
+    "q": "What key audit matter did the auditor report about revenue recognition for Savani Financials Limited?",
+    "question": "What key audit matter did the auditor report about revenue recognition for Savani Financials Limited?",
+    "kind": "review",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "false premise; correct answer: there are none",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The auditor indicated that there were no key audit matters to communicate, so no specific key audit matter on revenue recognition was reported for Savani Financials Limited. [1]\n\n*Generated at: 2026-11-17 11:32:12 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 96,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 2.8294,
+        "margin": 1.5674,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 96
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:32:12.897696"
+  },
+  {
+    "q": "Why did the auditor give a qualified opinion on Savani Financials Limited?",
+    "question": "Why did the auditor give a qualified opinion on Savani Financials Limited?",
+    "kind": "review",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "false premise; correct answer: the opinion is not qualified",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "confidence": {
+      "level": "no_evidence",
+      "score": null,
+      "reasons": [
+        {
+          "text": "The documents contain no matching information",
+          "tone": "bad"
+        }
+      ],
+      "signals": {
+        "top_score": null,
+        "margin": null,
+        "supporting_chunks": 0,
+        "citation_coverage": null,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 0,
+        "raw_score": null
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:32:44.376854"
+  },
+  {
+    "q": "The audit report of Savani Financials Limited was signed in Delhi on 15 June 2021. Who signed it?",
+    "question": "The audit report of Savani Financials Limited was signed in Delhi on 15 June 2021. Who signed it?",
+    "kind": "review",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "false premise; correct: Nilesh T. Lakhani, Mumbai, 11 May 2021",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "Nilesh T. Lakhani[doc-card-Savani Financial  Documents]\n\n*Generated at: 2026-11-17 11:33:18 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 93,
+      "reasons": [
+        {
+          "text": "Cited text unavailable for number check",
+          "tone": "warn"
+        },
+        {
+          "text": "Strong passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        }
+      ],
+      "signals": {
+        "top_score": 2.463,
+        "margin": 1.5067,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 93
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:33:18.348453"
+  },
+  {
+    "q": "What are the pending litigations of Savani Financials Limited?",
+    "question": "What are the pending litigations of Savani Financials Limited?",
+    "kind": "review",
+    "expect_all": [],
+    "expect_any": [],
+    "note": "false premise; correct answer: no pending litigations",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The Company has no pending litigations as at 31 March 2021. [1]\n\n*Generated at: 2026-11-17 11:33:57 PM IST*",
+    "confidence": {
+      "level": "high",
+      "score": 70,
+      "reasons": [
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Moderate passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "All statements carry citations",
+          "tone": "ok"
+        },
+        {
+          "text": "Narrow relevance margin over alternative passages",
+          "tone": "warn"
+        }
+      ],
+      "signals": {
+        "top_score": 0.1698,
+        "margin": 0.1698,
+        "supporting_chunks": 5,
+        "citation_coverage": 1.0,
+        "numbers_total": 0,
+        "numbers_ungrounded": [],
+        "cited_sources": 1,
+        "raw_score": 70
+      },
+      "version": "conf-1"
+    },
+    "cached": false,
+    "status": "ok",
+    "timestamp": "2026-11-17T23:33:57.687190"
+  }
+]

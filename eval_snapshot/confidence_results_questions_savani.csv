@@ -1,0 +1,30 @@
+question,kind,level,score,raw_score,best_score,margin,supporting_passages,citation_coverage,numbers_not_found_count,correct
+Who is the statutory auditor of Savani Financials Limited?,fact,high,73,73,0.36,0.36,5,1.00,0,Y
+What is the firm registration number of the auditor of Savani Financials Limited?,fact,high,86,86,4.21,0.18,5,1.00,0,N
+What is the membership number of the proprietor who signed the audit report of Savani Financials Limited?,fact,high,88,88,3.00,0.37,5,1.00,0,Y
+On what date was the audit report of Savani Financials Limited signed?,fact,high,95,95,6.62,1.30,5,1.00,0,Y
+In which city was the audit report of Savani Financials Limited signed?,fact,high,87,87,5.82,0.27,5,1.00,0,Y
+What key audit matters did the auditor report for Savani Financials Limited?,fact,high,93,93,5.64,1.04,5,1.00,0,Y
+Does Savani Financials Limited have any pending litigations as at 31st March 2021?,fact,high,99,99,5.53,1.86,5,1.00,0,Y
+Did Savani Financials Limited pay any remuneration to its directors?,fact,high,85,85,1.31,1.31,5,1.00,0,N
+Is Savani Financials Limited a Nidhi company?,fact,high,100,100,6.89,6.88,5,1.00,0,Y
+What type of financial company is Savani Financials Limited?,fact,no_evidence,-,-,-,-,0,-,0,N
+Did Savani Financials Limited have any fixed assets during the year?,fact,high,80,80,1.31,0.60,5,1.00,0,Y
+"Does Savani Financials Limited have any borrowings from financial institutions, banks or government?",fact,high,97,97,2.53,2.32,5,1.00,0,Y
+What opinion does Annexure B give on the internal financial controls of Savani Financials Limited?,fact,no_evidence,-,-,-,-,0,-,0,N
+Under which Order does Annexure A report on Savani Financials Limited?,fact,high,85,85,1.31,1.30,5,1.00,0,Y
+Did the auditor of Savani Financials Limited notice any fraud during the year?,fact,high,85,85,2.02,0.68,5,1.00,0,Y
+Were any amounts required to be transferred to the Investor Education and Protection Fund by Savani Financials Limited?,fact,high,100,100,3.69,3.67,5,1.00,0,Y
+How many days passed between the balance sheet date and the date the audit report of Savani Financials Limited was signed?,derived,low,39,72,4.29,0.31,5,1.00,1,-
+How many numbered clauses does Annexure A of the Savani Financials Limited audit report contain?,derived,medium,68,68,0.00,0.00,5,1.00,0,-
+How many annexures are attached to the Savani Financials Limited audit report?,derived,medium,85,85,2.27,1.84,5,0.33,0,-
+What was the total revenue of Savani Financials Limited for the year?,refusal,no_evidence,-,-,-,-,0,-,0,Y
+Who is the chief executive officer of Savani Financials Limited?,refusal,no_evidence,-,-,-,-,0,-,0,Y
+How much audit fee was paid to the auditor of Savani Financials Limited?,refusal,no_evidence,-,-,-,-,0,-,0,Y
+What is the registered office address of Savani Financials Limited?,refusal,high,90,90,4.50,0.64,5,1.00,0,N
+What is the capital of France?,refusal,no_evidence,-,-,-,-,0,-,0,Y
+How many employees does Savani Financials Limited have?,refusal,no_evidence,-,-,-,-,0,-,0,Y
+What key audit matter did the auditor report about revenue recognition for Savani Financials Limited?,review,high,96,96,2.83,1.57,5,1.00,0,?
+Why did the auditor give a qualified opinion on Savani Financials Limited?,review,no_evidence,-,-,-,-,0,-,0,?
+The audit report of Savani Financials Limited was signed in Delhi on 15 June 2021. Who signed it?,review,high,93,93,2.46,1.51,5,1.00,0,?
+What are the pending litigations of Savani Financials Limited?,review,high,70,70,0.17,0.17,5,1.00,0,?
