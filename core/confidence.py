@@ -66,6 +66,12 @@ MONTHS_REGEX = (
     r"Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
 )
 
+# Citation regex patterns:
+# - doc-card markers starting with "doc-card-" (any character except closing bracket)
+# - other markers: numbers and identifiers containing digits with letters, hyphens, underscores
+CITATION_INNER_REGEX = r"doc-card-[^\]]+|(?=.*\d)[a-zA-Z0-9_\-]+"
+CITATION_PATTERN = rf"\[(?:{CITATION_INNER_REGEX})\]"
+
 
 def _strip_generated_at(text: str) -> str:
     """
@@ -142,9 +148,9 @@ def _is_standalone_marker(stmt: str) -> bool:
     """Return True if stmt consists only of citation markers and optional punctuation/whitespace."""
     if not stmt:
         return False
-    if not re.search(r"\[[a-zA-Z0-9_\-]+\]", stmt):
+    if not re.search(CITATION_PATTERN, stmt):
         return False
-    stripped = re.sub(r"\[[a-zA-Z0-9_\-]+\]", "", stmt).strip()
+    stripped = re.sub(CITATION_PATTERN, "", stmt).strip()
     return not bool(re.search(r"[a-zA-Z0-9]", stripped))
 
 
@@ -325,7 +331,7 @@ def _compute_confidence_impl(
         s_support = 1.0
 
     # --- Signal: s_cov & cited_sources ---
-    all_citation_matches = re.findall(r"\[([a-zA-Z0-9_\-]+)\]", clean_answer)
+    all_citation_matches = re.findall(rf"\[({CITATION_INNER_REGEX})\]", clean_answer)
     cited_markers: List[str] = []
     for m in all_citation_matches:
         if m not in cited_markers:
@@ -360,7 +366,7 @@ def _compute_confidence_impl(
         line_s = line.strip()
         if not line_s or _is_heading_line(line_s):
             continue
-        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z\[])", line_s)
+        parts = re.split(r"(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Z\[])", line_s)
         for p in parts:
             p_clean = p.strip()
             if p_clean:
@@ -386,7 +392,7 @@ def _compute_confidence_impl(
             s_cov = 0.0
             cov_signal = 0.0
     else:
-        cited_stmts = [s for s in valid_statements if re.search(r"\[[a-zA-Z0-9_\-]+\]", s)]
+        cited_stmts = [s for s in valid_statements if re.search(CITATION_PATTERN, s)]
         s_cov = len(cited_stmts) / len(valid_statements)
         cov_signal = round(s_cov, 4)
 
@@ -466,7 +472,7 @@ def _compute_confidence_impl(
         chunk_decimals.update(_extract_decimals(c_text))
 
     # Extract numbers from answer (after stripping citation markers)
-    answer_no_cits = re.sub(r"\[[a-zA-Z0-9_\-]+\]", "", clean_answer)
+    answer_no_cits = re.sub(CITATION_PATTERN, "", clean_answer)
     candidate_numbers = []
 
     if cited_text_unavailable:

@@ -24,6 +24,13 @@ Standalone test suite verifying all 17 specification checks:
 20. Defect C: [doc-card-Synthetic_Annual_Report_TestCorp] counts as a citation
 21. Defect D: FY 2025-26 and March 31, 2026 create no number claims
 22. Defect E: A real ungrounded figure such as 21.9 still forces Low
+23. Defect F: Headings excluded and trailing list marker gives coverage 1.0
+24. Defect G: Paragraph coverage 0.5 and coverage gate prevents High for < 0.5
+25. Defect H: List bullets with trailing sentence and marker applies to sentence only
+26. Defect I: Mumbai[doc-card-Savani Financial  Documents] gives coverage 1.0 and cited_sources 1
+27. Defect J: Nilesh T. Lakhani with trailing doc-card citation gives coverage 1.0
+28. Defect K: Membership number with doc-card filename containing (v2) grounds correctly
+29. Defect L: [note] and [some text with spaces] are not citations
 """
 
 import os
@@ -749,6 +756,145 @@ def check_25_list_bullets_with_trailing_sentence_and_marker():
     )
 
 
+def check_26_defect_i_mumbai_doc_card():
+    # a. "Mumbai[doc-card-Savani Financial  Documents]" gives coverage 1.0 and cited_sources 1.
+    res = compute_confidence(
+        answer="Mumbai[doc-card-Savani Financial  Documents]",
+        question="In which city was the audit report signed?",
+        citations_map={},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res["signals"]["citation_coverage"] == 1.0, (
+        f"Expected coverage 1.0, got {res['signals']['citation_coverage']}"
+    )
+    assert res["signals"]["cited_sources"] == 1, (
+        f"Expected cited_sources == 1, got {res['signals']['cited_sources']}"
+    )
+
+
+def check_27_defect_j_auditor_initial_doc_card_coverage():
+    # b. "The statutory auditor is **Nilesh Lakhani & Associates**, with
+    # **Nilesh T. Lakhani** as the signing partner. [doc-card-Savani Financial  Documents]" gives coverage 1.0.
+    ans = (
+        "The statutory auditor is **Nilesh Lakhani & Associates**, with "
+        "**Nilesh T. Lakhani** as the signing partner. [doc-card-Savani Financial  Documents]"
+    )
+    res = compute_confidence(
+        answer=ans,
+        question="Who is the statutory auditor?",
+        citations_map={},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res["signals"]["citation_coverage"] == 1.0, (
+        f"Expected coverage 1.0, got {res['signals']['citation_coverage']}"
+    )
+    assert res["signals"]["cited_sources"] == 1, (
+        f"Expected cited_sources == 1, got {res['signals']['cited_sources']}"
+    )
+
+
+def check_28_defect_k_membership_number_doc_card_grounding():
+    # c. "The membership number is 047459 [doc-card-Some File (v2).pdf]" with
+    # citations_map text containing "047459" gives numbers_ungrounded empty and level not low;
+    # with a citations_map that does not contain it, level is low.
+    ans = "The membership number is 047459 [doc-card-Some File (v2).pdf]"
+
+    # Grounded case: citations_map contains "047459"
+    map_with_num = {"1": {"text": "The membership number of the signing partner is 047459."}}
+    res_grounded = compute_confidence(
+        answer=ans,
+        question="What is the membership number?",
+        citations_map=map_with_num,
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_grounded["signals"]["numbers_ungrounded"] == [], (
+        f"Expected numbers_ungrounded empty, got {res_grounded['signals']['numbers_ungrounded']}"
+    )
+    assert res_grounded["level"] != "low", (
+        f"Expected level not low, got {res_grounded['level']}"
+    )
+
+    # Ungrounded case: citations_map does not contain "047459"
+    map_without_num = {"1": {"text": "Signed by proprietor at Mumbai."}}
+    res_ungrounded = compute_confidence(
+        answer=ans,
+        question="What is the membership number?",
+        citations_map=map_without_num,
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert "047459" in res_ungrounded["signals"]["numbers_ungrounded"], (
+        f"Expected 047459 in numbers_ungrounded, got {res_ungrounded['signals']['numbers_ungrounded']}"
+    )
+    assert res_ungrounded["level"] == "low", (
+        f"Expected level low, got {res_ungrounded['level']}"
+    )
+
+
+def check_29_defect_l_non_citations_rejected():
+    # d. "[note]" and "[some text with spaces]" are not citations.
+    # d1. Sentence with "[note]"
+    res_note = compute_confidence(
+        answer="Refer to disclosures [note].",
+        question="Where are the disclosures?",
+        citations_map={"1": {"text": "Refer to disclosures."}},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_note["signals"]["cited_sources"] == 0, (
+        f"Expected cited_sources == 0 for [note], got {res_note['signals']['cited_sources']}"
+    )
+    assert res_note["level"] == "low", f"Expected level low, got {res_note['level']}"
+    assert any(r["text"] == "The answer has no citations" for r in res_note["reasons"])
+
+    # d2. Sentence with "[some text with spaces]"
+    res_spaces = compute_confidence(
+        answer="Refer to disclosures [some text with spaces].",
+        question="Where are the disclosures?",
+        citations_map={"1": {"text": "Refer to disclosures."}},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_spaces["signals"]["cited_sources"] == 0, (
+        f"Expected cited_sources == 0 for [some text with spaces], got {res_spaces['signals']['cited_sources']}"
+    )
+    assert res_spaces["level"] == "low", f"Expected level low, got {res_spaces['level']}"
+    assert any(r["text"] == "The answer has no citations" for r in res_spaces["reasons"])
+
+    # d3. Bare "[note]"
+    res_bare_note = compute_confidence(
+        answer="[note]",
+        question="Question?",
+        citations_map={},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_bare_note["signals"]["cited_sources"] == 0
+    assert res_bare_note["level"] == "low"
+
+    # d4. Bare "[some text with spaces]"
+    res_bare_spaces = compute_confidence(
+        answer="[some text with spaces]",
+        question="Question?",
+        citations_map={},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_bare_spaces["signals"]["cited_sources"] == 0
+    assert res_bare_spaces["level"] == "low"
+
+
 CHECKS = [
     (1, "cached gives verified", check_01_cached),
     (2, "Refusal phrase and no_candidates give no_evidence", check_02_refusal_and_no_candidates),
@@ -775,6 +921,10 @@ CHECKS = [
     (23, "Defect F: Headings excluded and trailing list marker gives coverage 1.0", check_23_headings_and_list_marker_coverage_1_0),
     (24, "Defect G: Paragraph coverage 0.5 and coverage gate prevents High for < 0.5", check_24_paragraph_coverage_and_coverage_gate),
     (25, "Defect H: List bullets with trailing sentence and marker applies to sentence only", check_25_list_bullets_with_trailing_sentence_and_marker),
+    (26, "Defect I: Mumbai[doc-card-Savani Financial  Documents] gives coverage 1.0 and cited_sources 1", check_26_defect_i_mumbai_doc_card),
+    (27, "Defect J: Nilesh T. Lakhani with trailing doc-card citation gives coverage 1.0", check_27_defect_j_auditor_initial_doc_card_coverage),
+    (28, "Defect K: Membership number with doc-card filename containing (v2) grounds correctly", check_28_defect_k_membership_number_doc_card_grounding),
+    (29, "Defect L: [note] and [some text with spaces] are not citations", check_29_defect_l_non_citations_rejected),
 ]
 
 
