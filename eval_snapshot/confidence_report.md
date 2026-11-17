@@ -1,6 +1,6 @@
 # AuditMind Confidence Badge Calibration Report
 
-*Generated at: 2026-11-16 15:50:09*
+*Generated at: 2026-11-18 00:01:37*
 
 ## 1. Executive Summary
 - **Total Questions Evaluated**: 29
@@ -18,19 +18,19 @@
 | What was the earnings per share? | fact | medium | 69 | 69 | 0.10 | 0.09 | 5 | 1.00 | 0 | Y |
 | What was the final dividend recommended? | fact | medium | 68 | 68 | 0.01 | 0.01 | 5 | 1.00 | 0 | Y |
 | Who is the statutory auditor? | fact | medium | 68 | 68 | 0.02 | 0.02 | 3 | 1.00 | 0 | Y |
-| Who chairs the Audit Committee? | fact | high | 91 | 91 | 1.76 | 1.75 | 4 | 1.00 | 0 | Y |
+| Who chairs the Audit Committee? | fact | high | 84 | 84 | 1.76 | 1.75 | 4 | 0.50 | 0 | Y |
 | What was the employee attrition rate? | fact | medium | 68 | 68 | 0.01 | 0.01 | 3 | 1.00 | 0 | Y |
 | What acquisition was approved after year end? | fact | medium | 68 | 68 | 0.02 | 0.02 | 5 | 1.00 | 0 | Y |
 | What did the auditors highlight in the Emphasis of Matter? | fact | high | 70 | 70 | 0.14 | 0.13 | 4 | 1.00 | 0 | Y |
 | What were the key audit matters? | fact | high | 82 | 82 | 1.04 | 1.03 | 5 | 1.00 | 0 | Y |
-| What makes up the INR 22.4 crore contingent liabilities? | fact | high | 93 | 93 | 1.90 | 1.88 | 5 | 1.00 | 0 | Y |
-| What were the related party transactions? | fact | high | 92 | 92 | 1.81 | 1.80 | 2 | 1.00 | 0 | Y |
+| What makes up the INR 22.4 crore contingent liabilities? | fact | high | 89 | 89 | 1.90 | 1.88 | 5 | 0.75 | 0 | Y |
+| What were the related party transactions? | fact | high | 84 | 84 | 1.81 | 1.80 | 2 | 0.50 | 0 | Y |
 | What were the capital commitments? | fact | medium | 68 | 68 | 0.02 | 0.02 | 3 | 1.00 | 0 | Y |
 | What was the customer concentration from top five clients? | fact | high | 79 | 79 | 0.85 | 0.83 | 2 | 1.00 | 0 | Y |
 | What was the share of revenue in US dollars? | fact | medium | 68 | 68 | 0.01 | 0.01 | 5 | 1.00 | 0 | Y |
 | What was the GST disputed demand? | fact | medium | 68 | 68 | 0.01 | 0.01 | 3 | 1.00 | 0 | Y |
 | What were the total assets? | fact | medium | 68 | 68 | 0.01 | 0.01 | 5 | 1.00 | 0 | Y |
-| What was the internal audit observation? | fact | medium | 68 | 68 | 0.01 | 0.01 | 3 | 1.00 | 0 | Y |
+| What was the internal audit observation? | fact | medium | 61 | 61 | 0.01 | 0.01 | 3 | 0.50 | 0 | Y |
 | How many times did the Audit Committee meet? | fact | high | 95 | 95 | 2.09 | 2.07 | 2 | 1.00 | 0 | Y |
 | What is the dividend face value? | fact | medium | 68 | 68 | 0.01 | 0.01 | 3 | 1.00 | 0 | Y |
 | What was the EBITDA margin? | derived | low | 39 | 82 | 1.37 | 1.36 | 5 | 1.00 | 1 | - |
@@ -41,17 +41,17 @@
 | What was the CEO salary? | refusal | no_evidence | - | - | - | - | 0 | - | 0 | Y |
 | What is the capital of France? | refusal | no_evidence | - | - | - | - | 0 | - | 0 | Y |
 | Who are the competitors? | refusal | no_evidence | - | - | - | - | 0 | - | 0 | Y |
-| How many employees does the company have? | refusal | no_evidence | - | - | - | - | 0 | - | 0 | Y |
+| How many employees does the company have? | refusal | low | 39 | 53 | 0.00 | 0.00 | 5 | 0.00 | 0 | N |
 
-## 3. Confusion Matrix (Fact & Refusal, excluding verified)
+## 3. Confusion Matrix (Items with Y/N label, excluding '?')
 | Level | Correct (Y) | Wrong (N) | Total |
 | :--- | :---: | :---: | :---: |
 | high | 9 | 0 | 9 |
 | medium | 11 | 0 | 11 |
-| low | 0 | 0 | 0 |
-| no_evidence | 6 | 0 | 6 |
+| low | 0 | 1 | 1 |
+| no_evidence | 5 | 0 | 5 |
 | unscored | 0 | 0 | 0 |
-| **Total** | **26** | **0** | **26** |
+| **Total** | **25** | **1** | **26** |
 
 ## 4. Key Safety Metrics
 - **Wrong answers (correct = N) at level High**: 0
@@ -73,7 +73,7 @@ Reconstructed confidence levels across candidate settings without new LLM querie
 | 2 | 75 | 45 | 20 | 8 | 12 | 0 | 0 | 0 | 0 | 5.00 |  |
 | 3 | 70 | 50 | 20 | 9 | 11 | 0 | 0 | 0 | 0 | 5.00 |  |
 | 4 | 70 | 40 | 20 | 9 | 11 | 0 | 0 | 0 | 0 | 5.00 |  |
-| 5 | 65 | 45 | 20 | 20 | 0 | 0 | 0 | 0 | 0 | 5.00 |  |
+| 5 | 65 | 45 | 20 | 19 | 1 | 0 | 0 | 0 | 0 | 5.00 |  |
 
 ### Chosen Threshold Setting
 - **`CONF_HIGH_SCORE = 70`**
@@ -109,15 +109,15 @@ Reconstructed confidence levels across candidate settings without new LLM querie
 | 60 | 45 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 10.00 |
 | 60 | 50 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 11.18 |
 | 60 | 55 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 14.14 |
-| 65 | 20 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 25.50 |
-| 65 | 25 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 20.62 |
-| 65 | 30 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 15.81 |
-| 65 | 35 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 11.18 |
-| 65 | 40 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 7.07 |
-| 65 | 45 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 5.00 |
-| 65 | 50 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 7.07 |
-| 65 | 55 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 11.18 |
-| 65 | 60 | 0 | 0 | 0 | 20 | 20 | 0 | 0 | 15.81 |
+| 65 | 20 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 25.50 |
+| 65 | 25 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 20.62 |
+| 65 | 30 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 15.81 |
+| 65 | 35 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 11.18 |
+| 65 | 40 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 7.07 |
+| 65 | 45 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 5.00 |
+| 65 | 50 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 7.07 |
+| 65 | 55 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 11.18 |
+| 65 | 60 | 0 | 0 | 0 | 20 | 19 | 1 | 0 | 15.81 |
 | 70 | 20 | 0 | 0 | 0 | 20 | 9 | 11 | 0 | 25.00 |
 | 70 | 25 | 0 | 0 | 0 | 20 | 9 | 11 | 0 | 20.00 |
 | 70 | 30 | 0 | 0 | 0 | 20 | 9 | 11 | 0 | 15.00 |
@@ -145,24 +145,24 @@ Reconstructed confidence levels across candidate settings without new LLM querie
 | 80 | 50 | 0 | 0 | 0 | 20 | 7 | 13 | 0 | 11.18 |
 | 80 | 55 | 0 | 0 | 0 | 20 | 7 | 13 | 0 | 14.14 |
 | 80 | 60 | 0 | 0 | 0 | 20 | 7 | 13 | 0 | 18.03 |
-| 85 | 20 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 29.15 |
-| 85 | 25 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 25.00 |
-| 85 | 30 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 21.21 |
-| 85 | 35 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 18.03 |
-| 85 | 40 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 15.81 |
-| 85 | 45 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 15.00 |
-| 85 | 50 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 15.81 |
-| 85 | 55 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 18.03 |
-| 85 | 60 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 21.21 |
-| 90 | 20 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 32.02 |
-| 90 | 25 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 28.28 |
-| 90 | 30 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 25.00 |
-| 90 | 35 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 22.36 |
-| 90 | 40 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 20.62 |
-| 90 | 45 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 20.00 |
-| 90 | 50 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 20.62 |
-| 90 | 55 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 22.36 |
-| 90 | 60 | 0 | 0 | 0 | 20 | 6 | 14 | 0 | 25.00 |
+| 85 | 20 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 29.15 |
+| 85 | 25 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 25.00 |
+| 85 | 30 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 21.21 |
+| 85 | 35 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 18.03 |
+| 85 | 40 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 15.81 |
+| 85 | 45 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 15.00 |
+| 85 | 50 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 15.81 |
+| 85 | 55 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 18.03 |
+| 85 | 60 | 0 | 0 | 0 | 20 | 4 | 16 | 0 | 21.21 |
+| 90 | 20 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 32.02 |
+| 90 | 25 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 28.28 |
+| 90 | 30 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 25.00 |
+| 90 | 35 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 22.36 |
+| 90 | 40 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 20.62 |
+| 90 | 45 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 20.00 |
+| 90 | 50 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 20.62 |
+| 90 | 55 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 22.36 |
+| 90 | 60 | 0 | 0 | 0 | 20 | 3 | 17 | 0 | 25.00 |
 
 ## 6. False Alarms Review
 No false alarms were encountered. All verified correct fact answers attained medium or high confidence.

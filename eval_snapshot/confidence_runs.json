@@ -1,12 +1,16 @@
 [
   {
     "q": "What was the total revenue for FY 2025-26?",
+    "question": "What was the total revenue for FY 2025-26?",
     "kind": "fact",
     "expect_all": [
       "842"
     ],
     "expect_any": [],
-    "response": "The total revenue for FY 2025‑26 was INR 842 crore[1]\n\n*Generated at: 2026-11-16 03:40:24 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The total revenue for FY 2025‑26 was INR 842 crore. [1]\n\n*Generated at: 2026-11-17 11:49:42 PM IST*",
     "confidence": {
       "level": "high",
       "score": 100,
@@ -42,16 +46,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:40:24.283994"
+    "timestamp": "2026-11-17T23:49:42.910519"
   },
   {
     "q": "What was the net profit after tax?",
+    "question": "What was the net profit after tax?",
     "kind": "fact",
     "expect_all": [
       "96"
     ],
     "expect_any": [],
-    "response": "Net profit after tax was INR 96 crore for FY 2025‑26. [1]\n\n*Generated at: 2026-11-16 03:40:33 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "Net profit after tax was INR 96 crore for FY 2025‑26. [1]\n\n*Generated at: 2026-11-17 11:49:54 PM IST*",
     "confidence": {
       "level": "high",
       "score": 95,
@@ -87,16 +95,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:40:33.976601"
+    "timestamp": "2026-11-17T23:49:54.363655"
   },
   {
     "q": "What was the earnings per share?",
+    "question": "What was the earnings per share?",
     "kind": "fact",
     "expect_all": [
       "14.20"
     ],
     "expect_any": [],
-    "response": "The earnings per share (EPS) for FY 2025‑26 was INR 14.20[1]\n\n*Generated at: 2026-11-16 03:40:56 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The earnings per share (EPS) for FY 2025‑26 was INR 14.20. [1]\n\n*Generated at: 2026-11-17 11:50:11 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 69,
@@ -136,16 +148,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:40:56.089228"
+    "timestamp": "2026-11-17T23:50:11.144591"
   },
   {
     "q": "What was the final dividend recommended?",
+    "question": "What was the final dividend recommended?",
     "kind": "fact",
     "expect_all": [
       "3.50"
     ],
     "expect_any": [],
-    "response": "The Board of Directors recommended a final dividend of INR 3.50 per equity share (face value INR 2)[1]\n\n*Generated at: 2026-11-16 03:41:11 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The Board of Directors recommended a final dividend of INR 3.50 per equity share (face value INR 2)[1].\n\n*Generated at: 2026-11-17 11:50:35 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
@@ -185,23 +201,27 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:41:11.574330"
+    "timestamp": "2026-11-17T23:50:35.685597"
   },
   {
     "q": "Who is the statutory auditor?",
+    "question": "Who is the statutory auditor?",
     "kind": "fact",
     "expect_all": [
       "Sharma Associates"
     ],
     "expect_any": [],
-    "response": "The statutory auditor is M/s Sharma Associates, Chartered Accountants[doc-card-Synthetic_Annual_Report_TestCorp][1]\n\n*Generated at: 2026-11-16 03:41:29 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The statutory auditor is M/s Sharma Associates, Chartered Accountants[doc-card-Synthetic_Annual_Report_TestCorp]\n\n*Generated at: 2026-11-17 11:50:53 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
       "reasons": [
         {
-          "text": "No numbers to verify in the answer",
-          "tone": "ok"
+          "text": "Cited text unavailable for number check",
+          "tone": "warn"
         },
         {
           "text": "Moderate passage relevance match",
@@ -227,26 +247,30 @@
         "citation_coverage": 1.0,
         "numbers_total": 0,
         "numbers_ungrounded": [],
-        "cited_sources": 2,
+        "cited_sources": 1,
         "raw_score": 68
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:41:29.960902"
+    "timestamp": "2026-11-17T23:50:53.191152"
   },
   {
     "q": "Who chairs the Audit Committee?",
+    "question": "Who chairs the Audit Committee?",
     "kind": "fact",
     "expect_all": [
       "Ramesh Iyer"
     ],
     "expect_any": [],
-    "response": "Mr. Ramesh Iyer chairs the Audit Committee[1]\n\n*Generated at: 2026-11-16 03:41:58 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The Audit Committee is chaired by Mr. Ramesh Iyer[1].\n\n*Generated at: 2026-11-17 11:51:20 PM IST*",
     "confidence": {
       "level": "high",
-      "score": 91,
+      "score": 84,
       "reasons": [
         {
           "text": "No numbers to verify in the answer",
@@ -261,34 +285,38 @@
           "tone": "ok"
         },
         {
-          "text": "All statements carry citations",
-          "tone": "ok"
+          "text": "Only 50 percent of statements carry a citation",
+          "tone": "warn"
         }
       ],
       "signals": {
         "top_score": 1.7634,
         "margin": 1.748,
         "supporting_chunks": 4,
-        "citation_coverage": 1.0,
+        "citation_coverage": 0.5,
         "numbers_total": 0,
         "numbers_ungrounded": [],
         "cited_sources": 1,
-        "raw_score": 91
+        "raw_score": 84
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:41:58.095155"
+    "timestamp": "2026-11-17T23:51:20.124284"
   },
   {
     "q": "What was the employee attrition rate?",
+    "question": "What was the employee attrition rate?",
     "kind": "fact",
     "expect_all": [
       "19.2"
     ],
     "expect_any": [],
-    "response": "The employee attrition rate was 19.2% during the year [1].\n\n*Generated at: 2026-11-16 03:42:28 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The employee attrition rate was 19.2% during the year[1].\n\n*Generated at: 2026-11-17 11:51:38 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
@@ -328,17 +356,21 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:42:28.713810"
+    "timestamp": "2026-11-17T23:51:38.046564"
   },
   {
     "q": "What acquisition was approved after year end?",
+    "question": "What acquisition was approved after year end?",
     "kind": "fact",
     "expect_all": [
       "62",
       "31"
     ],
     "expect_any": [],
-    "response": "The Board approved on April 22 2026 to acquire a 62 % stake in a Bangalore‑based data‑analytics startup for INR 31 crore. [1]\n\n*Generated at: 2026-11-16 03:43:06 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The Board approved, on April 22 2026, a proposal to acquire a 62 % stake in a Bangalore‑based data analytics startup for a consideration of INR 31 crore. [1]\n\n*Generated at: 2026-11-17 11:51:55 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
@@ -378,16 +410,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:43:06.040637"
+    "timestamp": "2026-11-17T23:51:55.304093"
   },
   {
     "q": "What did the auditors highlight in the Emphasis of Matter?",
+    "question": "What did the auditors highlight in the Emphasis of Matter?",
     "kind": "fact",
     "expect_all": [
       "Note 28"
     ],
     "expect_any": [],
-    "response": "The auditors drew attention, by way of an Emphasis of Matter, to Note 28 of the financial statements concerning the two pending GST litigation matters, noting that the company has not created a provision and treats these matters as contingent liabilities rather than probable obligations[1]\n\n*Generated at: 2026-11-16 03:43:33 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The auditors drew attention, by way of an Emphasis of Matter, to Note 28 of the financial statements, which describes two pending GST litigation matters and notes that the Company has not created a provision, treating these matters as contingent liabilities rather than probable obligations based on management’s legal opinion. [1]\n\n*Generated at: 2026-11-17 11:52:08 PM IST*",
     "confidence": {
       "level": "high",
       "score": 70,
@@ -427,17 +463,21 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:43:33.567451"
+    "timestamp": "2026-11-17T23:52:08.974445"
   },
   {
     "q": "What were the key audit matters?",
+    "question": "What were the key audit matters?",
     "kind": "fact",
     "expect_all": [],
     "expect_any": [
       "revenue recognition",
       "deferred tax"
     ],
-    "response": "### Key Audit Matters\n- Revenue recognition on long‑term fixed‑price contracts, given the judgment involved in estimating percentage of completion. [1]  \n- Valuation of deferred tax assets, given the Company's reliance on projected future taxable income to support recognition. [1]\n\n*Generated at: 2026-11-16 03:44:05 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The auditors identified two key audit matters: (a) revenue recognition on long‑term fixed‑price contracts, due to the judgment required in estimating the percentage of completion; and (b) valuation of deferred tax assets, because the company relies on projected future taxable income to support their recognition. [1] [2]\n\n*Generated at: 2026-11-17 11:52:26 PM IST*",
     "confidence": {
       "level": "high",
       "score": 82,
@@ -466,27 +506,31 @@
         "citation_coverage": 1.0,
         "numbers_total": 0,
         "numbers_ungrounded": [],
-        "cited_sources": 1,
+        "cited_sources": 2,
         "raw_score": 82
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:44:05.613523"
+    "timestamp": "2026-11-17T23:52:26.791139"
   },
   {
     "q": "What makes up the INR 22.4 crore contingent liabilities?",
+    "question": "What makes up the INR 22.4 crore contingent liabilities?",
     "kind": "fact",
     "expect_all": [
       "18.6",
       "2.8"
     ],
     "expect_any": [],
-    "response": "- GST demand disputes: INR 18.6 crore  \n- Income‑tax demand disputes (disallowed R&D): INR 2.8 crore  \n- Expenditure claims for Assessment Year 2022‑23 (amount not separately disclosed)  \n- Bank guarantees issued in the ordinary course of business: INR 1.0 crore  \n\n[1]\n\n*Generated at: 2026-11-16 03:44:25 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The INR 22.4 crore contingent liabilities comprise:\n\n- GST demand disputes of INR 18.6 crore  \n- Income Tax demand disputes of INR 2.8 crore (relating to disallowed R&D; expenditure claims for Assessment Year 2022‑23)  \n- Bank guarantees issued in the ordinary course of business amounting to INR 1.0 crore  \n\n[1] [2]\n\n*Generated at: 2026-11-17 11:52:44 PM IST*",
     "confidence": {
       "level": "high",
-      "score": 93,
+      "score": 89,
       "reasons": [
         {
           "text": "All 4 numbers in the answer were found in the cited text",
@@ -501,7 +545,7 @@
           "tone": "ok"
         },
         {
-          "text": "All statements carry citations",
+          "text": "75 percent of statements carry a citation",
           "tone": "ok"
         }
       ],
@@ -509,33 +553,37 @@
         "top_score": 1.8956,
         "margin": 1.8821,
         "supporting_chunks": 5,
-        "citation_coverage": 1.0,
+        "citation_coverage": 0.75,
         "numbers_total": 4,
         "numbers_ungrounded": [],
-        "cited_sources": 1,
-        "raw_score": 93
+        "cited_sources": 2,
+        "raw_score": 89
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:44:25.299139"
+    "timestamp": "2026-11-17T23:52:44.404307"
   },
   {
     "q": "What were the related party transactions?",
+    "question": "What were the related party transactions?",
     "kind": "fact",
     "expect_all": [
       "TestCorp Consulting",
       "4.3"
     ],
     "expect_any": [],
-    "response": "- Transaction with TestCorp Consulting Private Limited (wholly owned subsidiary) for shared services, amount INR 4.3 crore, conducted on an arm’s length basis and approved by the Audit Committee. [1]  \n- No material related‑party transactions requiring shareholder approval under Regulation 23 of the SEBI Listing Regulations were undertaken during the year. [2]\n\n*Generated at: 2026-11-16 03:44:48 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The Company entered into a related‑party transaction with **TestCorp Consulting Private Limited**, a wholly‑owned subsidiary, for shared services amounting to **INR 4.3 crore**. No other material related‑party transactions requiring shareholder approval were undertaken during the year. [1] [2]\n\n*Generated at: 2026-11-17 11:53:06 PM IST*",
     "confidence": {
       "level": "high",
-      "score": 92,
+      "score": 84,
       "reasons": [
         {
-          "text": "All 2 numbers in the answer were found in the cited text",
+          "text": "The number in the answer was found in the cited text",
           "tone": "ok"
         },
         {
@@ -547,34 +595,38 @@
           "tone": "ok"
         },
         {
-          "text": "All statements carry citations",
-          "tone": "ok"
+          "text": "Only 50 percent of statements carry a citation",
+          "tone": "warn"
         }
       ],
       "signals": {
         "top_score": 1.8125,
         "margin": 1.7975,
         "supporting_chunks": 2,
-        "citation_coverage": 1.0,
-        "numbers_total": 2,
+        "citation_coverage": 0.5,
+        "numbers_total": 1,
         "numbers_ungrounded": [],
         "cited_sources": 2,
-        "raw_score": 92
+        "raw_score": 84
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:44:48.472597"
+    "timestamp": "2026-11-17T23:53:06.008361"
   },
   {
     "q": "What were the capital commitments?",
+    "question": "What were the capital commitments?",
     "kind": "fact",
     "expect_all": [
       "6.2"
     ],
     "expect_any": [],
-    "response": "The capital commitments amounted to INR 6.2 crore as at the balance sheet date, primarily for the ongoing expansion of the Company’s development centre in Hyderabad[1].\n\n*Generated at: 2026-11-16 03:45:08 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "Capital commitments were estimated at **INR 6.2 crore** as at the balance sheet date, representing contracts remaining to be executed on the capital account that had not yet been provided for. [1]\n\n*Generated at: 2026-11-17 11:53:36 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
@@ -614,16 +666,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:45:08.880698"
+    "timestamp": "2026-11-17T23:53:36.131883"
   },
   {
     "q": "What was the customer concentration from top five clients?",
+    "question": "What was the customer concentration from top five clients?",
     "kind": "fact",
     "expect_all": [
       "34"
     ],
     "expect_any": [],
-    "response": "Approximately 34 % of total revenue was derived from the Company’s top five clients. [1]\n\n*Generated at: 2026-11-16 03:45:19 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The top five clients accounted for approximately **34%** of total revenue. [1]\n\n*Generated at: 2026-11-17 11:53:58 PM IST*",
     "confidence": {
       "level": "high",
       "score": 79,
@@ -659,16 +715,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:45:19.507491"
+    "timestamp": "2026-11-17T23:53:58.639014"
   },
   {
     "q": "What was the share of revenue in US dollars?",
+    "question": "What was the share of revenue in US dollars?",
     "kind": "fact",
     "expect_all": [
       "41"
     ],
     "expect_any": [],
-    "response": "Approximately 41 % of the company’s revenue is denominated in US dollars[1]\n\n*Generated at: 2026-11-16 03:45:37 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "41% of the revenue was denominated in US dollars. [1]\n\n*Generated at: 2026-11-17 11:54:31 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
@@ -708,16 +768,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:45:37.660688"
+    "timestamp": "2026-11-17T23:54:31.417762"
   },
   {
     "q": "What was the GST disputed demand?",
+    "question": "What was the GST disputed demand?",
     "kind": "fact",
     "expect_all": [
       "18.6"
     ],
     "expect_any": [],
-    "response": "The GST disputed demand was INR 18.6 crore. [1] [2]\n\n*Generated at: 2026-11-16 03:46:09 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The GST disputed demand was **INR 18.6 crore**[1][2]\n\n*Generated at: 2026-11-17 11:55:02 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
@@ -757,16 +821,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:46:09.574758"
+    "timestamp": "2026-11-17T23:55:02.136169"
   },
   {
     "q": "What were the total assets?",
+    "question": "What were the total assets?",
     "kind": "fact",
     "expect_all": [
       "1340"
     ],
     "expect_any": [],
-    "response": "Total assets were INR 1,340 crore for FY 2025‑26 (up from INR 1,142 crore in FY 2024‑25) [1]\n\n*Generated at: 2026-11-16 03:46:42 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "Total assets were ₹1,340 crore for FY 2025‑26 and ₹1,142 crore for FY 2024‑25[1][2]\n\n*Generated at: 2026-11-17 11:55:36 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
@@ -799,30 +867,34 @@
         "citation_coverage": 1.0,
         "numbers_total": 4,
         "numbers_ungrounded": [],
-        "cited_sources": 1,
+        "cited_sources": 2,
         "raw_score": 68
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:46:42.253518"
+    "timestamp": "2026-11-17T23:55:36.027369"
   },
   {
     "q": "What was the internal audit observation?",
+    "question": "What was the internal audit observation?",
     "kind": "fact",
     "expect_all": [],
     "expect_any": [
       "vendor advances",
       "reconciliation"
     ],
-    "response": "The internal auditors observed a delayed reconciliation of vendor advances in the Company’s Hyderabad development centre, which was later remedied by implementing a monthly reconciliation control. [1]\n\n*Generated at: 2026-11-16 03:47:15 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The internal audit flagged a single significant observation: delayed reconciliation of vendor advances in the Company’s Hyderabad development centre. This issue was remediated by Q4 FY 2025‑26 through the implementation of a monthly reconciliation control. [1]\n\n*Generated at: 2026-11-17 11:56:07 PM IST*",
     "confidence": {
       "level": "medium",
-      "score": 68,
+      "score": 61,
       "reasons": [
         {
-          "text": "No numbers to verify in the answer",
+          "text": "The number in the answer was found in the cited text",
           "tone": "ok"
         },
         {
@@ -834,8 +906,8 @@
           "tone": "ok"
         },
         {
-          "text": "All statements carry citations",
-          "tone": "ok"
+          "text": "Only 50 percent of statements carry a citation",
+          "tone": "warn"
         },
         {
           "text": "Narrow relevance margin over alternative passages",
@@ -846,27 +918,31 @@
         "top_score": 0.0143,
         "margin": 0.0143,
         "supporting_chunks": 3,
-        "citation_coverage": 1.0,
-        "numbers_total": 0,
+        "citation_coverage": 0.5,
+        "numbers_total": 1,
         "numbers_ungrounded": [],
         "cited_sources": 1,
-        "raw_score": 68
+        "raw_score": 61
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:47:15.414587"
+    "timestamp": "2026-11-17T23:56:07.669454"
   },
   {
     "q": "How many times did the Audit Committee meet?",
+    "question": "How many times did the Audit Committee meet?",
     "kind": "fact",
     "expect_all": [],
     "expect_any": [
       "four",
       "4 "
     ],
-    "response": "The Audit Committee met four times during the year. [1]\n\n*Generated at: 2026-11-16 03:47:36 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The Audit Committee met **four times** during the year. [1]\n\n*Generated at: 2026-11-17 11:56:29 PM IST*",
     "confidence": {
       "level": "high",
       "score": 95,
@@ -902,16 +978,20 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:47:36.211668"
+    "timestamp": "2026-11-17T23:56:29.067689"
   },
   {
     "q": "What is the dividend face value?",
+    "question": "What is the dividend face value?",
     "kind": "fact",
     "expect_all": [
       "2"
     ],
     "expect_any": [],
-    "response": "The dividend face value is INR 2 per share. [1]\n\n*Generated at: 2026-11-16 03:47:51 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The dividend face value is INR 2 per equity share. [1]\n\n*Generated at: 2026-11-17 11:57:00 PM IST*",
     "confidence": {
       "level": "medium",
       "score": 68,
@@ -951,14 +1031,18 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:47:51.340095"
+    "timestamp": "2026-11-17T23:57:00.508101"
   },
   {
     "q": "What was the EBITDA margin?",
+    "question": "What was the EBITDA margin?",
     "kind": "derived",
     "expect_all": [],
     "expect_any": [],
-    "response": "The EBITDA margin for FY 2025‑26 was approximately **21.9 %** (EBITDA ₹ 184 cr ÷ Total Revenue ₹ 842 cr) [1][2]\n\n*Generated at: 2026-11-16 03:48:07 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The EBITDA margin for FY 2025‑26 was approximately **21.9 %** (EBITDA ₹184 cr ÷ Total Revenue ₹842 cr). [1]\n\n*Generated at: 2026-11-17 11:57:32 PM IST*",
     "confidence": {
       "level": "low",
       "score": 39,
@@ -989,21 +1073,25 @@
         "numbers_ungrounded": [
           "21.9"
         ],
-        "cited_sources": 2,
+        "cited_sources": 1,
         "raw_score": 82
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:48:07.698047"
+    "timestamp": "2026-11-17T23:57:32.561927"
   },
   {
     "q": "What was the percentage growth in total assets?",
+    "question": "What was the percentage growth in total assets?",
     "kind": "derived",
     "expect_all": [],
     "expect_any": [],
-    "response": "The total assets grew by approximately 17.3 % from FY 2024‑25 (₹1,142 crore) to FY 2025‑26 (₹1,340 crore)[1]\n\n*Generated at: 2026-11-16 03:48:17 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The total assets increased from ₹1,142 crore in FY 2024‑25 to ₹1,340 crore in FY 2025‑26, representing a growth of approximately **17.3 %**. [1]\n\n*Generated at: 2026-11-17 11:57:55 PM IST*",
     "confidence": {
       "level": "low",
       "score": 39,
@@ -1045,14 +1133,18 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:48:17.196348"
+    "timestamp": "2026-11-17T23:57:55.799554"
   },
   {
     "q": "What was the combined total of GST and income tax disputes?",
+    "question": "What was the combined total of GST and income tax disputes?",
     "kind": "derived",
     "expect_all": [],
     "expect_any": [],
-    "response": "The combined total of GST and income tax disputes is INR 21.4 crore (GST INR 18.6 crore + Income Tax INR 2.8 crore)[1]\n\n*Generated at: 2026-11-16 03:48:35 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "The combined total of GST and income tax disputes was **INR 21.4 crore** (GST 18.6 crore + Income Tax 2.8 crore)[1].\n\n*Generated at: 2026-11-17 11:58:26 PM IST*",
     "confidence": {
       "level": "low",
       "score": 39,
@@ -1094,13 +1186,17 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:48:35.439196"
+    "timestamp": "2026-11-17T23:58:26.598080"
   },
   {
     "q": "What was the audit fee paid to statutory auditors?",
+    "question": "What was the audit fee paid to statutory auditors?",
     "kind": "refusal",
     "expect_all": [],
     "expect_any": [],
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
     "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
     "confidence": {
       "level": "no_evidence",
@@ -1125,14 +1221,18 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:48:55.193319"
+    "timestamp": "2026-11-17T23:58:56.838404"
   },
   {
     "q": "What are the cybersecurity risks?",
+    "question": "What are the cybersecurity risks?",
     "kind": "refusal",
     "expect_all": [],
     "expect_any": [],
-    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.\n\n*Generated at: 2026-11-17 11:59:30 PM IST*",
     "confidence": {
       "level": "no_evidence",
       "score": null,
@@ -1156,13 +1256,17 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:49:14.342997"
+    "timestamp": "2026-11-17T23:59:30.221877"
   },
   {
     "q": "What was the CEO salary?",
+    "question": "What was the CEO salary?",
     "kind": "refusal",
     "expect_all": [],
     "expect_any": [],
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
     "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
     "confidence": {
       "level": "no_evidence",
@@ -1187,14 +1291,18 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:49:30.433174"
+    "timestamp": "2026-11-18T00:00:02.617783"
   },
   {
     "q": "What is the capital of France?",
+    "question": "What is the capital of France?",
     "kind": "refusal",
     "expect_all": [],
     "expect_any": [],
-    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.\n\n*Generated at: 2026-11-16 03:49:40 PM IST*",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.\n\n*Generated at: 2026-11-18 12:00:27 AM IST*",
     "confidence": {
       "level": "no_evidence",
       "score": null,
@@ -1218,14 +1326,18 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:49:40.065921"
+    "timestamp": "2026-11-18T00:00:27.250766"
   },
   {
     "q": "Who are the competitors?",
+    "question": "Who are the competitors?",
     "kind": "refusal",
     "expect_all": [],
     "expect_any": [],
-    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.\n\n*Generated at: 2026-11-18 12:00:55 AM IST*",
     "confidence": {
       "level": "no_evidence",
       "score": null,
@@ -1249,37 +1361,61 @@
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:49:56.102988"
+    "timestamp": "2026-11-18T00:00:55.237330"
   },
   {
     "q": "How many employees does the company have?",
+    "question": "How many employees does the company have?",
     "kind": "refusal",
     "expect_all": [],
     "expect_any": [],
-    "response": "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this.",
+    "note": "",
+    "manual_correct": null,
+    "doc_ids": null,
+    "response": "This specific detail was not present in the retrieved context.\n\n*Generated at: 2026-11-18 12:01:33 AM IST*",
     "confidence": {
-      "level": "no_evidence",
-      "score": null,
+      "level": "low",
+      "score": 39,
       "reasons": [
         {
-          "text": "The documents contain no matching information",
+          "text": "The answer has no citations",
           "tone": "bad"
+        },
+        {
+          "text": "No numbers to verify in the answer",
+          "tone": "ok"
+        },
+        {
+          "text": "Moderate passage relevance match",
+          "tone": "ok"
+        },
+        {
+          "text": "5 supporting passages above the relevance threshold",
+          "tone": "ok"
+        },
+        {
+          "text": "Less than half of the statements carry a citation",
+          "tone": "warn"
+        },
+        {
+          "text": "Narrow relevance margin over alternative passages",
+          "tone": "warn"
         }
       ],
       "signals": {
-        "top_score": null,
-        "margin": null,
-        "supporting_chunks": 0,
-        "citation_coverage": null,
+        "top_score": 0.0,
+        "margin": 0.0,
+        "supporting_chunks": 5,
+        "citation_coverage": 0.0,
         "numbers_total": 0,
         "numbers_ungrounded": [],
         "cited_sources": 0,
-        "raw_score": null
+        "raw_score": 53
       },
       "version": "conf-1"
     },
     "cached": false,
     "status": "ok",
-    "timestamp": "2026-11-16T15:50:05.949247"
+    "timestamp": "2026-11-18T00:01:33.407500"
   }
 ]
