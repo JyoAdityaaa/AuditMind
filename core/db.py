@@ -22,7 +22,18 @@ from datetime import datetime, timezone
 logger = logging.getLogger("AuditMind_DB")
 
 _DB_DIR  = os.path.join(os.path.dirname(os.path.dirname(__file__)), "db")
-_DB_PATH = os.path.join(_DB_DIR, "auditmind.db")
+_DB_PATH = os.getenv("AUDITMIND_DB_PATH", os.path.join(_DB_DIR, "auditmind.db"))
+
+
+def set_db_path(path: str) -> None:
+    """Override database file path (useful for testing with temporary databases)."""
+    global _DB_PATH, _DB_DIR
+    _DB_PATH = path
+    _DB_DIR = os.path.dirname(path) if os.path.dirname(path) else "."
+
+
+def get_db_path() -> str:
+    return _DB_PATH
 
 
 def _utcnow() -> str:
@@ -106,6 +117,28 @@ def init_db() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_confirmations_response_id
                 ON answer_confirmations(response_id);
+
+            CREATE TABLE IF NOT EXISTS review_items (
+                id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                question         TEXT    NOT NULL,
+                answer           TEXT    NOT NULL,
+                citations_json   TEXT,
+                confidence_level TEXT    NOT NULL,
+                doc_ids          TEXT,
+                status           TEXT    NOT NULL DEFAULT 'pending'
+                                 CHECK(status IN ('pending', 'approved', 'rejected', 'revoked')),
+                submitted_by     TEXT    NOT NULL,
+                reviewed_by      TEXT,
+                note             TEXT,
+                created_at       TEXT    NOT NULL,
+                decided_at       TEXT
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_review_items_status
+                ON review_items(status);
+
+            CREATE INDEX IF NOT EXISTS idx_review_items_created_at
+                ON review_items(created_at);
         """)
     logger.info("DB initialised at %s", _DB_PATH)
 
