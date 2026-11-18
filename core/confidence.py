@@ -360,17 +360,21 @@ def _compute_confidence_impl(
                     lines[idx] = lines[idx] + " " + marker_text
                 lines[i] = ""
 
-    # Split into statements by newline and sentence ends, excluding Markdown heading lines
+    # Split into statements by newline and sentence ends, excluding Markdown heading lines.
+    # List lines are treated as one statement each (coverage is per-list-line).
     raw_statements = []
     for line in lines:
         line_s = line.strip()
         if not line_s or _is_heading_line(line_s):
             continue
-        parts = re.split(r"(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Z\[])", line_s)
-        for p in parts:
-            p_clean = p.strip()
-            if p_clean:
-                raw_statements.append(p_clean)
+        if _is_list_line(line_s):
+            raw_statements.append(line_s)
+        else:
+            parts = re.split(r"(?<!\b[A-Z]\.)(?<=[.!?])\s+(?=[A-Z\[])", line_s)
+            for p in parts:
+                p_clean = p.strip()
+                if p_clean:
+                    raw_statements.append(p_clean)
 
     # Merge standalone marker statements into the previous statement (e.g. after a normal paragraph)
     merged_statements: List[str] = []

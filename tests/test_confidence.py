@@ -1,7 +1,7 @@
 """
 tests/test_confidence.py — Comprehensive tests for core/confidence.py.
 
-Standalone test suite verifying all 17 specification checks:
+Standalone test suite verifying all 34 specification checks:
 1. cached gives verified
 2. Refusal phrase and no_candidates give no_evidence
 3. scores None gives unscored
@@ -31,6 +31,11 @@ Standalone test suite verifying all 17 specification checks:
 27. Defect J: Nilesh T. Lakhani with trailing doc-card citation gives coverage 1.0
 28. Defect K: Membership number with doc-card filename containing (v2) grounds correctly
 29. Defect L: [note] and [some text with spaces] are not citations
+30. Defect M: Multi-sentence list item gives coverage 1.0
+31. Defect N: Two list lines where only first has marker give coverage 0.5
+32. Defect O: Paragraph of 2 sentences with one cited gives coverage 0.5
+33. Defect P: List line with two sentences and no marker gives coverage 0.0
+34. Defect Q: Numbered list line with two sentences and marker gives coverage 1.0
 """
 
 import os
@@ -895,6 +900,76 @@ def check_29_defect_l_non_citations_rejected():
     assert res_bare_spaces["level"] == "low"
 
 
+def check_30_defect_m_multi_sentence_list_item_coverage_1_0():
+    # a. "- The fee was paid in cash. It was approved by the board. [1]" gives coverage 1.0.
+    res = compute_confidence(
+        answer="- The fee was paid in cash. It was approved by the board. [1]",
+        question="How was the fee paid?",
+        citations_map={"1": {"text": "The fee was paid in cash. It was approved by the board."}},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    cov = res["signals"]["citation_coverage"]
+    assert cov == 1.0, f"Expected coverage 1.0 for multi-sentence list item with [1], got {cov}"
+
+
+def check_31_defect_n_two_list_lines_one_marker_coverage_0_5():
+    # b. Two list lines where only the first has a marker give coverage 0.5.
+    res = compute_confidence(
+        answer="- The fee was paid in cash. It was approved by the board. [1]\n- The second line is another item without citation.",
+        question="What are the details?",
+        citations_map={"1": {"text": "The fee was paid in cash."}},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    cov = res["signals"]["citation_coverage"]
+    assert cov == 0.5, f"Expected coverage 0.5 for two list lines with one cited, got {cov}"
+
+
+def check_32_defect_o_paragraph_two_sentences_one_cited_coverage_0_5():
+    # c. A paragraph of 2 sentences with one cited still gives 0.5.
+    res = compute_confidence(
+        answer="The fee was paid in cash [1]. It was approved by the board of directors later.",
+        question="How was the fee paid?",
+        citations_map={"1": {"text": "The fee was paid in cash."}},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    cov = res["signals"]["citation_coverage"]
+    assert cov == 0.5, f"Expected coverage 0.5 for 2-sentence paragraph with one cited, got {cov}"
+
+
+def check_33_defect_p_list_line_two_sentences_no_marker_coverage_0_0():
+    # d. A list line with two sentences and no marker gives coverage 0.0.
+    res = compute_confidence(
+        answer="- The fee was paid in cash. It was approved by the board of directors.",
+        question="How was the fee paid?",
+        citations_map={},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    cov = res["signals"]["citation_coverage"]
+    assert cov == 0.0, f"Expected coverage 0.0 for list line with no marker, got {cov}"
+
+
+def check_34_defect_q_numbered_list_two_sentences_marker_coverage_1_0():
+    # e. "1. First point. More detail. [1]" gives coverage 1.0.
+    res = compute_confidence(
+        answer="1. First point. More detail. [1]",
+        question="What are the points?",
+        citations_map={"1": {"text": "First point. More detail."}},
+        scores=[4.5, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    cov = res["signals"]["citation_coverage"]
+    assert cov == 1.0, f"Expected coverage 1.0 for numbered list line with [1], got {cov}"
+
+
 CHECKS = [
     (1, "cached gives verified", check_01_cached),
     (2, "Refusal phrase and no_candidates give no_evidence", check_02_refusal_and_no_candidates),
@@ -925,6 +1000,11 @@ CHECKS = [
     (27, "Defect J: Nilesh T. Lakhani with trailing doc-card citation gives coverage 1.0", check_27_defect_j_auditor_initial_doc_card_coverage),
     (28, "Defect K: Membership number with doc-card filename containing (v2) grounds correctly", check_28_defect_k_membership_number_doc_card_grounding),
     (29, "Defect L: [note] and [some text with spaces] are not citations", check_29_defect_l_non_citations_rejected),
+    (30, "Defect M: Multi-sentence list item gives coverage 1.0", check_30_defect_m_multi_sentence_list_item_coverage_1_0),
+    (31, "Defect N: Two list lines where only first has marker give coverage 0.5", check_31_defect_n_two_list_lines_one_marker_coverage_0_5),
+    (32, "Defect O: Paragraph of 2 sentences with one cited gives coverage 0.5", check_32_defect_o_paragraph_two_sentences_one_cited_coverage_0_5),
+    (33, "Defect P: List line with two sentences and no marker gives coverage 0.0", check_33_defect_p_list_line_two_sentences_no_marker_coverage_0_0),
+    (34, "Defect Q: Numbered list line with two sentences and marker gives coverage 1.0", check_34_defect_q_numbered_list_two_sentences_marker_coverage_1_0),
 ]
 
 
