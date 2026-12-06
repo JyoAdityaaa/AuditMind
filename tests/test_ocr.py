@@ -349,11 +349,12 @@ def test_join_rules_real_lines_and_standalone_bar():
     assert "|" not in lines[3]["text"]
 
 
-def test_unreadable_quarantine():
+def test_unreadable_quarantine(monkeypatch):
     """
     Item 3: A line is unreadable if confidence < 60 or alnum < 60%.
     Unreadable lines are flagged and excluded from embed_text.
     """
+    monkeypatch.setenv("OCR_ENGINE", "tesseract")
     from core.ocr import is_line_unreadable
 
     # Readable line
@@ -430,12 +431,13 @@ def test_identifier_regex_and_validation():
     assert UDIN_REGEX.search("UDIN: 12345") is None
 
 
-def test_per_page_psm_choice_is_deterministic(tmp_path):
+def test_per_page_psm_choice_is_deterministic(tmp_path, monkeypatch):
     """
     Item 1: Per-page PSM policy:
     Pass 1 uses PSM 3.
     If forced via OCR_FORCE_PSM=6, uses PSM 6 deterministically.
     """
+    monkeypatch.setenv("OCR_ENGINE", "tesseract")
     pdf_path = str(tmp_path / "psm_test.pdf")
     _create_native_pdf(pdf_path)
     doc = fitz.open(pdf_path)

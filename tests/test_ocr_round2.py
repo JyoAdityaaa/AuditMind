@@ -20,11 +20,12 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from core.ocr import ocr_page, _process_identifier_fields
 
 
-def test_pass_rule_uses_exactly_1_pass_on_clean_page():
+def test_pass_rule_uses_exactly_1_pass_on_clean_page(monkeypatch):
     """
     Pass 1 uses PSM 6. A clean page with mean confidence >= 85 and
     no weak numbers must use exactly 1 pass.
     """
+    monkeypatch.setenv("OCR_ENGINE", "tesseract")
     doc = fitz.open()
     p = doc.new_page(width=595, height=842)
     sample_text = (
@@ -56,11 +57,12 @@ def test_pass_rule_uses_exactly_1_pass_on_clean_page():
     doc_img.close()
 
 
-def test_rotated_page_90_and_180_with_correct_bbox_mapping():
+def test_rotated_page_90_and_180_with_correct_bbox_mapping(monkeypatch):
     """
     Rotated pages (90 and 180 degrees) must be detected by orientation detection,
     OCR'd, and have all bboxes mapped back within original unrotated PDF coordinates.
     """
+    monkeypatch.setenv("OCR_ENGINE", "tesseract")
     # 1. Create a native page with financial text
     doc_base = fitz.open()
     p_base = doc_base.new_page(width=600, height=800)

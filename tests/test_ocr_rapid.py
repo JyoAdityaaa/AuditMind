@@ -7,7 +7,7 @@ Covers:
 3. Vertical-overlap row grouping and proportional word splitting.
 4. Forced error, empty output, and budget timeout fall back to Tesseract cleanly.
 5. Rotated pages trigger OSD check and rotated RapidOCR re-run.
-6. OCR_ENGINE=tesseract (and unset default) preserves identical output on the 10-page synthetic corpus.
+6. Explicit OCR_ENGINE=tesseract preserves identical output on the 10-page synthetic corpus.
 """
 
 import io
@@ -321,19 +321,19 @@ def test_rapid_rotated_page_triggers_osd(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not is_tesseract_available(), reason="Tesseract OCR binary not found")
-def test_tesseract_default_unchanged_on_10page_synthetic_corpus(monkeypatch):
-    """OCR_ENGINE=tesseract produces identical chunks to unset default (and _ocr_page_tesseract) across all 10 pages."""
+def test_explicit_tesseract_unchanged_on_10page_synthetic_corpus(monkeypatch):
+    """Explicit OCR_ENGINE=tesseract produces identical chunks across repeated runs and matches _ocr_page_tesseract."""
     corpus_path = SYNTHETIC_10P_SCANNED if SYNTHETIC_10P_SCANNED.exists() else SYNTHETIC_10P_NATIVE
     assert corpus_path.exists(), f"Missing synthetic 10-page corpus at {corpus_path}"
 
     monkeypatch.setenv("OCR_CACHE_DISABLED", "0")
-    monkeypatch.delenv("OCR_ENGINE", raising=False)
-    chunks_default = chunk_pdf(str(corpus_path), force_ocr=True)
+    monkeypatch.setenv("OCR_ENGINE", "tesseract")
+    chunks_first = chunk_pdf(str(corpus_path), force_ocr=True)
 
     monkeypatch.setenv("OCR_ENGINE", "tesseract")
-    chunks_explicit = chunk_pdf(str(corpus_path), force_ocr=True)
+    chunks_second = chunk_pdf(str(corpus_path), force_ocr=True)
 
-    assert len(chunks_default) == len(chunks_explicit) > 0
+    assert len(chunks_first) == len(chunks_second) > 0
     compare_fields = (
         "page",
         "text",
@@ -348,9 +348,9 @@ def test_tesseract_default_unchanged_on_10page_synthetic_corpus(monkeypatch):
         "ocr_unreadable_ratio",
         "ocr_identifier_risk",
     )
-    for c_def, c_exp in zip(chunks_default, chunks_explicit):
+    for c_first, c_sec in zip(chunks_first, chunks_second):
         for field in compare_fields:
-            assert c_def.get(field) == c_exp.get(field), f"Mismatch in {field} on page {c_def.get('page')}"
+            assert c_first.get(field) == c_sec.get(field), f"Mismatch in {field} on page {c_first.get('page')}"
 
     # Verify direct ocr_page() dispatches equivalently to _ocr_page_tesseract
     doc = fitz.open(str(corpus_path))
@@ -360,3 +360,80 @@ def test_tesseract_default_unchanged_on_10page_synthetic_corpus(monkeypatch):
     assert [l.get("text") for l in res_page] == [l.get("text") for l in res_direct]
     assert res_page.quality.get("mean_confidence") == res_direct.quality.get("mean_confidence")
     doc.close()
+
+
+def test_rapid_rotated_90_and_180_yields_readable_text(monkeypatch):
+    """With OCR_ENGINE=rapid, pages rotated 90 and 180 degrees still yield readable text."""
+    monkeypatch.setenv("OCR_ENGINE", "rapid")
+    monkeypatch.setenv("OCR_CACHE_DISABLED", "1")
+
+    doc_base = fitz.open()
+    p_base = doc_base.new_page(width=600, height=800)
+    sample_90_text = (
+        "INDEPENDENT AUDITOR'S REPORT\n"
+        "To the Members of TestCorp Technologies Limited\n"
+        "Report on the Standalone Financial Statements\n"
+        "We have audited the accompanying standalone financial statements of TestCorp.\n"
+        "Revenue from Operations for the year ended 31st March 2026 was INR 85,20,150.00.\n"
+        "Net Profit after tax stood at INR 27,61,456.80 showing strong growth.\n"
+        "Total Assets recorded were INR 4,96,73,124.60 with healthy liquidity.\n"
+        "Management is responsible for the preparation of these financial statements\n"
+        "that give a true and fair view of the financial position and cash flows.\n"
+        "In accordance with the accounting principles generally accepted in India,\n"
+        "including the Accounting Standards specified under Section 133 of the Act.\n"
+        "This responsibility also includes maintenance of adequate accounting records\n"
+        "for safeguarding of the assets of the Company and preventing frauds.\n"
+        "Our responsibility is to express an opinion on these financial statements.\n"
+        "We conducted our audit in accordance with the Standards on Auditing.\n"
+        "Those Standards require that we comply with ethical requirements and plan\n"
+        "and perform the audit to obtain reasonable assurance about whether free from error.\n"
+        "An audit involves performing procedures to obtain audit evidence about amounts.\n"
+        "The procedures selected depend on the auditor's judgment and assessment of risk."
+    )
+    p_base.insert_textbox(fitz.Rect(50, 50, 550, 750), sample_90_text, fontsize=12)
+    pix90_src = p_base.get_pixmap(dpi=300)
+    img90_src = Image.frombytes("RGB", [pix90_src.width, pix90_src.height], pix90_src.samples)
+    rot90_img = img90_src.rotate(270, expand=True)
+    buf90 = io.BytesIO()
+    rot90_img.save(buf90, format="PNG")
+
+    doc90 = fitz.open()
+    p90 = doc90.new_page(width=800, height=600)
+    p90.insert_image(p90.rect, stream=buf90.getvalue())
+    res90 = ocr_page(p90)
+    text_90 = " ".join(l.get("text", "") for l in res90).lower()
+
+    doc_180_src = fitz.open()
+    p_180_src = doc_180_src.new_page(width=600, height=800)
+    sample_180_text = (
+        "NOTE 1: SIGNIFICANT ACCOUNTING POLICIES\n"
+        "The financial statements are prepared under historical cost convention.\n"
+        "Revenue is recognized upon transfer of control of promised goods.\n"
+        "Depreciation is provided on straight-line method based on useful life.\n"
+        "Provisions are recognized when the company has a present obligation."
+    )
+    p_180_src.insert_textbox(fitz.Rect(50, 50, 550, 500), sample_180_text, fontsize=11)
+    pix180_src = p_180_src.get_pixmap(dpi=300)
+    img180_src = Image.frombytes("RGB", [pix180_src.width, pix180_src.height], pix180_src.samples)
+    rot180_img = img180_src.rotate(180, expand=True)
+    buf180 = io.BytesIO()
+    rot180_img.save(buf180, format="PNG")
+
+    doc180 = fitz.open()
+    p180 = doc180.new_page(width=600, height=800)
+    p180.insert_image(p180.rect, stream=buf180.getvalue())
+    res180 = ocr_page(p180)
+    text_180 = " ".join(l.get("text", "") for l in res180).lower()
+
+    doc_base.close()
+    doc90.close()
+    doc_180_src.close()
+    doc180.close()
+
+    ok_90 = len(res90) > 0 and "independent" in text_90 and "testcorp" in text_90 and "revenue" in text_90
+    ok_180 = len(res180) > 0 and "accounting" in text_180 and "financial" in text_180 and "revenue" in text_180
+    assert ok_90 and ok_180, (
+        f"ok_90={ok_90} (rot={res90.quality.get('rotation')}, text={text_90[:160]!r}); "
+        f"ok_180={ok_180} (rot={res180.quality.get('rotation')}, text={text_180[:160]!r})"
+    )
+
