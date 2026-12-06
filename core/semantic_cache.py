@@ -24,8 +24,10 @@ def _qdrant_call(fn, *args, max_retries: int = 3, base_delay: float = 1.0, **kwa
     """
     _TRANSIENT = (
         "getaddrinfo", "connection error", "connecterror", "connection reset",
-        "responsehandlingexception", "socket", "11001", "11002", "errno",
-        "timeout", "timed out", "remoteprotocolerror", "remotepathreset",
+        "connection aborted", "forcibly closed", "broken pipe",
+        "responsehandlingexception", "socket", "10053", "10054", "10060",
+        "11001", "11002", "errno", "timeout", "timed out",
+        "remoteprotocolerror", "remotepathreset",
     )
     last_exc = None
     for attempt in range(max_retries + 1):

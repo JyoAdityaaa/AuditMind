@@ -139,6 +139,49 @@ def init_db() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_review_items_created_at
                 ON review_items(created_at);
+
+            CREATE TABLE IF NOT EXISTS pending_responses (
+                id          TEXT    PRIMARY KEY,
+                user_id     INTEGER NOT NULL DEFAULT 0,
+                payload_json TEXT   NOT NULL,
+                created_at  REAL    NOT NULL,
+                expires_at  REAL    NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_pending_responses_expires_at
+                ON pending_responses(expires_at);
+
+            CREATE TABLE IF NOT EXISTS chat_history (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id     INTEGER NOT NULL DEFAULT 0,
+                session_key TEXT    NOT NULL DEFAULT 'default',
+                entry_json  TEXT    NOT NULL,
+                created_at  REAL    NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_chat_history_user_session
+                ON chat_history(user_id, session_key);
+
+            CREATE TABLE IF NOT EXISTS ingest_jobs (
+                job_id        TEXT    PRIMARY KEY,
+                user_id       INTEGER NOT NULL DEFAULT 0,
+                filename      TEXT    NOT NULL,
+                status        TEXT    NOT NULL DEFAULT 'queued'
+                              CHECK(status IN ('queued', 'running', 'done', 'failed')),
+                stage         TEXT    NOT NULL DEFAULT 'queued',
+                pages_done    INTEGER NOT NULL DEFAULT 0,
+                pages_total   INTEGER NOT NULL DEFAULT 0,
+                warnings_json TEXT,
+                error         TEXT,
+                created_at    REAL    NOT NULL,
+                updated_at    REAL    NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_ingest_jobs_user_id
+                ON ingest_jobs(user_id);
+
+            CREATE INDEX IF NOT EXISTS idx_ingest_jobs_status
+                ON ingest_jobs(status);
         """)
     logger.info("DB initialised at %s", _DB_PATH)
 

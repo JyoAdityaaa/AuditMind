@@ -304,6 +304,26 @@ def approve(
     if guardrail_err:
         raise ReviewError(f"Cannot approve: {guardrail_err}")
 
+    # Refuse approval if answer spans multiple documents
+    doc_ids_raw = item.get("doc_ids")
+    if doc_ids_raw:
+        parsed_docs = None
+        if isinstance(doc_ids_raw, list):
+            parsed_docs = doc_ids_raw
+        elif isinstance(doc_ids_raw, str):
+            try:
+                p = json.loads(doc_ids_raw)
+                if isinstance(p, list):
+                    parsed_docs = p
+            except Exception:
+                pass
+        if parsed_docs and len(parsed_docs) > 1:
+            raise ReviewError(
+                f"Cannot approve review item {item_id}: answer spans multiple documents "
+                f"({len(parsed_docs)} documents: {', '.join(str(d) for d in parsed_docs)}). "
+                "Semantic cache only supports single-document answers."
+            )
+
     # Write to shared semantic cache using existing function
     doc_filter = _extract_single_doc_id(item["doc_ids"])
     _save_to_cache_fn(

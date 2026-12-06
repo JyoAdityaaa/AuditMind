@@ -61,8 +61,8 @@ def synthesize_answer(query: str, retrieved_chunks: list, doc_catalog: list = No
             [f"- {d.get('doc_name')} | Entity: {d.get('entity_name')} | Fiscal Year: {d.get('fiscal_year')} | Report Type: {d.get('report_type')}" for d in doc_catalog]
         )
 
-    import tiktoken
     try:
+        import tiktoken
         enc = tiktoken.get_encoding("cl100k_base")
         def count_toks(s): return len(enc.encode(s))
     except Exception:
@@ -162,9 +162,26 @@ Answer:"""
     t_prompt = time.time() - t_start
     logger.info(f"  [STAGE 5] Context Assembly & Prompt Construction: {t_prompt:.3f} s")
 
+    groq_max_completion_tokens = int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "1500"))
+    groq_reasoning_effort = os.getenv("GROQ_REASONING_EFFORT", "low")
+
+    # Verify request fits under 7000 tokens including max_completion_tokens
+    prompt_tokens_est = count_toks(prompt)
+    total_request_tokens = prompt_tokens_est + groq_max_completion_tokens
+    if total_request_tokens > 7000:
+        logger.warning(
+            f"Total request tokens ({total_request_tokens}) exceeds 7000 limit "
+            f"(prompt: {prompt_tokens_est}, max_completion_tokens: {groq_max_completion_tokens})"
+        )
+    else:
+        logger.info(
+            f"Request token check: total={total_request_tokens} <= 7000 "
+            f"(prompt: {prompt_tokens_est}, max_completion_tokens: {groq_max_completion_tokens})"
+        )
+
     import re
     # Extract and log chunk IDs from the final truncated context_block for verification
-    passed_chunk_ids = re.findall(r'Chunk ID: ([a-f0-9\-]+)', context_block)
+    passed_chunk_ids = re.findall(r'Chunk ID:\s*([^\s\]]+)', context_block)
     logger.info(f"Synthesizer Final Chunk IDs (Count: {len(passed_chunk_ids)}): {passed_chunk_ids}")
 
     groq_api_key = os.getenv("GROQ_API_KEY")
@@ -190,19 +207,71 @@ Answer:"""
 
         connection_failed = False
         for groq_model in groq_models:
-            for attempt in range(3):
+            model_retry_done = False
+            attempt = 0
+            while attempt < 3:
+                attempt += 1
                 try:
-                    logger.info(f"Calling Groq API ({groq_model}) for grounded generation... (Attempt {attempt+1}/3)")
-                    completion = groq_client.chat.completions.create(
-                        model=groq_model,
-                        messages=[{"role": "user", "content": prompt}],
-                        temperature=0.0,
-                        max_tokens=4096
+                    logger.info(f"Calling Groq API ({groq_model}) for grounded generation... (Attempt {attempt})")
+                    call_kwargs = {
+                        "model": groq_model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.0,
+                        "max_completion_tokens": groq_max_completion_tokens,
+                    }
+                    if "gpt-oss" in groq_model.lower():
+                        call_kwargs["reasoning_effort"] = groq_reasoning_effort
+
+                    try:
+                        completion = groq_client.chat.completions.create(**call_kwargs)
+                    except TypeError as te:
+                        if "reasoning_effort" in str(te) and "reasoning_effort" in call_kwargs:
+                            call_kwargs.pop("reasoning_effort", None)
+                            call_kwargs["extra_body"] = {"reasoning_effort": groq_reasoning_effort}
+                            completion = groq_client.chat.completions.create(**call_kwargs)
+                        else:
+                            raise
+
+                    finish_reason = None
+                    if completion.choices and len(completion.choices) > 0:
+                        finish_reason = completion.choices[0].finish_reason
+
+                    usage = getattr(completion, "usage", None)
+                    prompt_tokens = getattr(usage, "prompt_tokens", None) if usage else None
+                    completion_tokens = getattr(usage, "completion_tokens", None) if usage else None
+                    completion_tokens_details = getattr(usage, "completion_tokens_details", None) if usage else None
+                    reasoning_tokens = getattr(completion_tokens_details, "reasoning_tokens", None) if completion_tokens_details else None
+
+                    logger.info(
+                        f"Groq API call completed: model={groq_model} finish_reason={finish_reason} "
+                        f"prompt_tokens={prompt_tokens} completion_tokens={completion_tokens} "
+                        f"reasoning_tokens={reasoning_tokens}"
                     )
+
+                    content = ""
+                    if completion.choices and len(completion.choices) > 0:
+                        raw_msg = completion.choices[0].message
+                        content = getattr(raw_msg, "content", "") or ""
+
+                    content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL).strip()
+
+                    # Empty answer handling: if content is empty or finish_reason is "length", retry once on same model, then fall back to next model
+                    if not content or finish_reason == "length":
+                        reason_msg = "empty content" if not content else "finish_reason='length'"
+                        if not model_retry_done:
+                            model_retry_done = True
+                            logger.warning(
+                                f"Groq response issue ({reason_msg}) on model {groq_model}. Retrying once on same model..."
+                            )
+                            continue
+                        else:
+                            logger.warning(
+                                f"Groq response issue ({reason_msg}) persisted on model {groq_model} after retry. Falling back to next model..."
+                            )
+                            break
+
                     t_llm = time.time() - t_llm_start
                     logger.info(f"  [STAGE 6] Remote Groq API Call ({groq_model}): {t_llm:.3f} s")
-                    content = completion.choices[0].message.content or ""
-                    content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL).strip()
                     return _append_timestamp(content)
                 except Exception as e:
                     if _is_connection_error(e):
@@ -212,16 +281,18 @@ Answer:"""
                         )
                         connection_failed = True
                         break
-                        
+
                     err_str = str(e).lower()
                     is_transient = any(token in err_str for token in ["503", "429", "timeout", "rate limit"])
-                    if attempt < 2 and is_transient:
-                        wait_time = 2 * (attempt + 1)
-                        logger.warning(f"Groq API transient warning (attempt {attempt+1}/3) on model {groq_model}: {e}. Retrying in {wait_time}s...")
+                    if attempt < 3 and is_transient:
+                        wait_time = 2 * attempt
+                        logger.warning(f"Groq API transient warning (attempt {attempt}/3) on model {groq_model}: {e}. Retrying in {wait_time}s...")
                         time.sleep(wait_time)
+                        continue
                     else:
                         logger.warning(f"Groq API error on model ({groq_model}): {e}. Trying next model...")
                         break
+
             if connection_failed:
                 break
 
@@ -245,16 +316,23 @@ Answer:"""
             )
             t_llm = time.time() - t_llm_start
             logger.info(f"  [STAGE 6] Remote Gemini API Call ({target_model}): {t_llm:.3f} s")
-            return _append_timestamp(response.text)
+            gemini_text = response.text or ""
+            gemini_text = gemini_text.strip()
+            if gemini_text:
+                return _append_timestamp(gemini_text)
+            logger.warning(f"Gemini API returned empty response on model ({target_model}).")
         except Exception as e:
             err_str = str(e).lower()
             is_transient = any(token in err_str for token in ["503", "429", "404", "getaddrinfo", "connecterror", "timeout", "connection reset", "11001", "remotepathreset"])
             if attempt < 4 and is_transient:
                 wait_time = 2 * (attempt + 1)
-                print(f"Gemini API transient network/API warning (attempt {attempt+1}/5) on model {target_model}: {e}. Retrying in {wait_time}s...")
+                logger.warning(f"Gemini API transient network/API warning (attempt {attempt+1}/5) on model {target_model}: {e}. Retrying in {wait_time}s...")
                 time.sleep(wait_time)
             else:
-                raise e
+                logger.warning(f"Gemini API call failed on model ({target_model}): {e}")
+                break
+
+    return "ERROR: All generation models failed to produce a valid response"
 
 if __name__ == "__main__":
     test_query = "What is the physical count discrepancy for inventory at Pune?"

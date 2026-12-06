@@ -3,7 +3,9 @@ import os
 import uuid
 import logging
 import collections
-from typing import List, Dict, Any
+import difflib
+import math
+from typing import List, Dict, Any, Optional, Tuple
 
 import datetime
 
@@ -24,10 +26,26 @@ try:
 except ImportError:
     pdfplumber = None
 
+from core.ocr import ocr_page, ocr_document, is_tesseract_available, OCR_MAX_PAGES
+from core.page_classifier import classify_page, classify_page_layout, get_page_image_stats
+
+def is_page_scanned(page, min_chars_threshold: int = 30) -> bool:
+    """
+    Return True if a PDF page is classified as needing OCR by classify_page.
+    """
+    if page is None:
+        return False
+    try:
+        dec = classify_page(page)
+        return dec.get("method") == "ocr"
+    except Exception:
+        return False
+
+
 def pdf_has_scanned_pages(file_path: str, min_chars_threshold: int = 30) -> bool:
     """
     Fast check to determine if a PDF contains any scanned or image-only pages.
-    Returns True if at least one page has less than `min_chars_threshold` characters.
+    Returns True if at least one page is classified as 'ocr'.
     """
     if not file_path.lower().endswith(".pdf") or not os.path.exists(file_path):
         return False
@@ -36,8 +54,8 @@ def pdf_has_scanned_pages(file_path: str, min_chars_threshold: int = 30) -> bool
     try:
         doc = fitz.open(file_path)
         for page in doc:
-            text = page.get_text("text").strip()
-            if len(text) < min_chars_threshold:
+            dec = classify_page(page)
+            if dec.get("method") == "ocr":
                 doc.close()
                 return True
         doc.close()
@@ -502,6 +520,15 @@ def table_to_row_chunks(
             'bbox': table_bbox,
             'source_type': 'table_markdown',
             'table_title': table_title,
+            'extraction_method': 'native',
+            'ocr_confidence': None,
+            'ocr_number_risk': False,
+            'ocr_corrections': 0,
+            'has_columns': False,
+            'unreadable_text': '',
+            'unreadable_bboxes': [],
+            'ocr_unreadable_ratio': 0.0,
+            'ocr_identifier_risk': False,
         })
 
     # --- One NL sentence per data row/column (entity/clause-specific queries) ---
@@ -527,6 +554,15 @@ def table_to_row_chunks(
                 'bbox': table_bbox,
                 'source_type': 'table_row',
                 'table_title': table_title,
+                'extraction_method': 'native',
+                'ocr_confidence': None,
+                'ocr_number_risk': False,
+                'ocr_corrections': 0,
+                'has_columns': False,
+                'unreadable_text': '',
+                'unreadable_bboxes': [],
+                'ocr_unreadable_ratio': 0.0,
+                'ocr_identifier_risk': False,
             })
             
     return result
@@ -940,7 +976,87 @@ def _get_repeating_headers_footers(pdf: "fitz.Document", margin_top: float = 0.2
             repeating.add(text)
     return repeating
 
-def chunk_pdf(file_path: str, max_chars: int = 1200, overlap_chars: int = 200) -> List[Dict[str, Any]]:
+def detect_and_mark_boilerplate(ocr_results: Dict[int, Any], doc) -> int:
+    """
+    Section 4: Strip repeated headers and footers on OCR pages.
+    A line is boilerplate if a fuzzy match (difflib ratio 0.8 or higher after removing
+    digits and punctuation) appears on at least 50% of OCR pages (minimum 3 pages)
+    inside the top 15% or bottom 12% of the page height.
+    Marks matching lines with line["is_boilerplate"] = True.
+    Returns total count of boilerplate lines marked.
+    """
+    n_ocr_pages = len(ocr_results)
+    if n_ocr_pages < 3:
+        return 0
+
+    threshold_pages = max(3, math.ceil(0.50 * n_ocr_pages))
+
+    candidates = []
+    for p_num, p_res in ocr_results.items():
+        if doc and p_num - 1 < len(doc):
+            h = doc[p_num - 1].rect.height
+        else:
+            h = 842.0
+
+        top_limit = 0.15 * h
+        bottom_limit = 0.88 * h
+
+        for l_idx, line in enumerate(p_res):
+            bbox = line.get("bbox", [0, 0, 0, 0])
+            is_top = (bbox[1] <= top_limit or bbox[3] <= top_limit)
+            is_bottom = (bbox[1] >= bottom_limit or bbox[3] >= bottom_limit)
+            if is_top or is_bottom:
+                cleaned = re.sub(r'[\d\W_]+', '', line.get("text", "")).lower()
+                if len(cleaned) >= 4:
+                    candidates.append((p_num, l_idx, cleaned, line))
+
+    groups = []
+    for p_num, l_idx, cleaned, line in candidates:
+        matched_group = None
+        for g in groups:
+            if difflib.SequenceMatcher(None, g["rep_clean"], cleaned).ratio() >= 0.80:
+                matched_group = g
+                break
+        if matched_group:
+            matched_group["pages"].add(p_num)
+            matched_group["items"].append(line)
+        else:
+            groups.append({
+                "rep_clean": cleaned,
+                "pages": {p_num},
+                "items": [line]
+            })
+
+    total_marked = 0
+    for g in groups:
+        if len(g["pages"]) >= threshold_pages:
+            for line in g["items"]:
+                line["is_boilerplate"] = True
+                total_marked += 1
+
+    # Explicit watermark check (e.g. "Scanned by CamScanner")
+    for p_num, p_res in ocr_results.items():
+        for line in p_res:
+            txt_lower = line.get("text", "").lower()
+            if "camscanner" in txt_lower or "scanned by camscanner" in txt_lower:
+                if not line.get("is_boilerplate"):
+                    line["is_boilerplate"] = True
+                    total_marked += 1
+
+    logger.info("Boilerplate stripping: detected %d repeating header/footer lines across %d pages", total_marked, n_ocr_pages)
+    return total_marked
+
+
+def chunk_pdf(
+    file_path: str,
+    max_chars: int = 1200,
+    overlap_chars: int = 200,
+    force_ocr: bool = False,
+    psm: Optional[int] = None,
+    apply_preprocessing: bool = True,
+    apply_rerecog: bool = True,
+    ocr_progress_callback: Optional[Any] = None
+) -> List[Dict[str, Any]]:
     """
     Parses a PDF using PyMuPDF (fitz) text block extraction.
     Replaces the legacy pdfplumber layout engine with robust, C++ based parsing.
@@ -953,10 +1069,170 @@ def chunk_pdf(file_path: str, max_chars: int = 1200, overlap_chars: int = 200) -
         return []
         
     try:
+        file_bytes = None
+        try:
+            with open(file_path, "rb") as f:
+                file_bytes = f.read()
+        except Exception:
+            pass
+
         pdf = fitz.open(file_path)
         plumber_pdf = pdfplumber.open(file_path) if pdfplumber else None
         
         repeating_margin_blocks = _get_repeating_headers_footers(pdf)
+        
+        # Step A: Pre-classify all pages using classify_page (pure, deterministic)
+        page_decisions = {}
+        pages_to_ocr = []
+        effective_dpis = {}
+        for page_idx in range(len(pdf)):
+            p = pdf[page_idx]
+            if force_ocr:
+                cov, eff_dpi = get_page_image_stats(p)
+                dec = {
+                    "method": "ocr",
+                    "reason": "force_ocr=True requested",
+                    "chars": len(p.get_text().strip()),
+                    "image_coverage": cov,
+                    "effective_dpi": eff_dpi
+                }
+            else:
+                dec = classify_page(p)
+            page_decisions[page_idx] = dec
+            if dec["method"] == "ocr":
+                pages_to_ocr.append(page_idx)
+                effective_dpis[page_idx] = dec.get("effective_dpi")
+
+        # Step B: Reject documents needing > OCR_MAX_PAGES (default 60)
+        if len(pages_to_ocr) > OCR_MAX_PAGES:
+            raise ValueError(
+                f"Document requires {len(pages_to_ocr)} OCR pages, exceeding the maximum limit of {OCR_MAX_PAGES} pages. "
+                "Please split the file into smaller sections."
+            )
+
+        # Step C: Dispatch parallel OCR via ThreadPoolExecutor
+        ocr_results = {}
+        if pages_to_ocr:
+            try:
+                ocr_results = ocr_document(
+                    doc=pdf,
+                    pages_to_ocr=pages_to_ocr,
+                    file_bytes=file_bytes,
+                    effective_dpis=effective_dpis,
+                    psm=psm,
+                    apply_preprocessing=apply_preprocessing,
+                    apply_rerecog=apply_rerecog,
+                    progress_callback=ocr_progress_callback
+                )
+            except Exception as e:
+                logger.warning("Parallel ocr_document failed: %s", e)
+                ocr_results = {}
+
+        # Step D: Detect and mark boilerplate headers/footers across OCR pages (Section 4)
+        detect_and_mark_boilerplate(ocr_results, pdf)
+
+        # Update per-page quality metrics excluding boilerplate lines
+        for p_num, p_res in ocr_results.items():
+            non_b_lines = [l for l in p_res if not l.get("is_boilerplate")]
+            all_w = [w for l in non_b_lines for w in l.get("words", [])]
+            num_w = [w for w in all_w if re.search(r'\d', w.get("text", ""))]
+            m_conf = round(sum(w["conf"] for w in all_w) / len(all_w), 2) if all_w else 0.0
+            low_num = sum(1 for w in num_w if w.get("conf", 100.0) < 80.0)
+            num_ratio = round(low_num / len(num_w), 4) if num_w else 0.0
+            b_count = sum(1 for l in p_res if l.get("is_boilerplate"))
+
+            p_res.quality["mean_confidence"] = m_conf
+            p_res.quality["numeric_low_confidence_ratio"] = num_ratio
+            p_res.quality["boilerplate_lines_removed"] = b_count
+
+        def _emit_ocr_chunks(lines, p_num, cur_section, max_c, ov_c):
+            emitted = []
+            curr_lines = []
+            curr_chars = 0
+
+            def _build_chunk(line_list):
+                readable_lines = [x for x in line_list if not x.get("is_unreadable")]
+                unreadable_lines = [x for x in line_list if x.get("is_unreadable")]
+                embed_lines = [x for x in readable_lines if not x.get("is_boilerplate")]
+
+                c_display_text = "\n".join(x["text"] for x in readable_lines)
+                c_embed_text = "\n".join(x["text"] for x in embed_lines)
+
+                if readable_lines:
+                    c_bbox = merge_bboxes([x["bbox"] for x in readable_lines])
+                    c_conf = round(sum(x["confidence"] for x in readable_lines) / len(readable_lines), 2)
+                else:
+                    c_bbox = merge_bboxes([x["bbox"] for x in line_list])
+                    c_conf = 0.0
+
+                c_corr = sum(x.get("corrections", 0) for x in line_list)
+                c_cols = any(x.get("has_columns", False) for x in readable_lines)
+                c_row_verified = any(x.get("ocr_row_verified", False) for x in readable_lines)
+                c_num_risk = any(
+                    x.get("ocr_number_risk", False) or any(
+                        w.get("conf", 100.0) < 80.0
+                        for w in x.get("words", [])
+                        if re.search(r'\d', w.get("text", ""))
+                    )
+                    for x in readable_lines
+                )
+                c_id_risk = any(x.get("identifier_risk", False) for x in line_list)
+                c_unreadable_ratio = round(len(unreadable_lines) / max(1, len(line_list)), 4)
+                c_unreadable_text = "\n".join(x.get("text", "") for x in unreadable_lines)
+                c_unreadable_bboxes = [x.get("bbox", []) for x in unreadable_lines]
+
+                gid = str(uuid.uuid4())
+                return {
+                    'chunk_id': str(uuid.uuid4()),
+                    'group_id': gid,
+                    'text': f"[Document: {filename} | Section: {cur_section} | Page: {p_num}]\n\n{c_display_text}",
+                    'embed_text': c_embed_text,
+                    'source_file': filename,
+                    'section': cur_section,
+                    'page': p_num,
+                    'bbox': c_bbox,
+                    'extraction_method': 'ocr',
+                    'ocr_confidence': c_conf,
+                    'ocr_number_risk': c_num_risk,
+                    'ocr_corrections': c_corr,
+                    'ocr_row_verified': c_row_verified,
+                    'has_columns': c_cols,
+                    'unreadable_text': c_unreadable_text,
+                    'unreadable_bboxes': c_unreadable_bboxes,
+                    'ocr_unreadable_ratio': c_unreadable_ratio,
+                    'ocr_identifier_risk': c_id_risk,
+                }
+
+            for l in lines:
+                ltxt = l.get("text", "").strip()
+                if not ltxt:
+                    continue
+                llen = len(ltxt) + 1
+                if curr_lines and (curr_chars + llen > max_c):
+                    emitted.append(_build_chunk(curr_lines))
+                    ov_lines = []
+                    ov_len = 0
+                    for prev in reversed(curr_lines):
+                        plen = len(prev.get("text", "")) + 1
+                        if ov_len + plen <= ov_c:
+                            ov_lines.insert(0, prev)
+                            ov_len += plen
+                        else:
+                            break
+                    curr_lines = ov_lines + [l]
+                    curr_chars = sum(len(x.get("text", "")) + 1 for x in curr_lines)
+                else:
+                    curr_lines.append(l)
+                    curr_chars += llen
+
+            if curr_lines:
+                emitted.append(_build_chunk(curr_lines))
+            return emitted
+
+        scanned_pages_count = 0
+        failed_ocr_pages_count = 0
+        all_ocr_confs = []
+        doc_warnings = []
         
         try:
             current_section = "Document Body"
@@ -974,9 +1250,50 @@ def chunk_pdf(file_path: str, max_chars: int = 1200, overlap_chars: int = 200) -
                 page = pdf[page_idx]
                 page_num = page_idx + 1
                 plumber_page = plumber_pdf.pages[page_idx] if plumber_pdf and page_idx < len(plumber_pdf.pages) else None
-                
-                # 1. Classify Page
-                profile = classify_page(page, plumber_page, page_num)
+                dec = page_decisions[page_idx]
+                method = dec["method"]
+
+                # Blank page check (Section A)
+                if method == "blank":
+                    logger.info("Page %d is blank (chars=%d, coverage=%.3f). Skipping.", page_num, dec["chars"], dec["image_coverage"])
+                    continue
+
+                # OCR page handling (Section A & C)
+                if method == "ocr":
+                    scanned_pages_count += 1
+                    logger.info("Page %d is an OCR page (%s). Skipping table extraction and using line-level OCR chunking.", page_num, dec["reason"])
+                    page_res = ocr_results.get(page_num)
+                    if not page_res:
+                        try:
+                            page_res = ocr_page(page, file_bytes=file_bytes, effective_dpi=dec.get("effective_dpi"))
+                        except Exception as e:
+                            logger.warning("OCR failed on page %d: %s", page_num, e)
+                            page_res = None
+
+                    if not page_res:
+                        failed_ocr_pages_count += 1
+                        continue
+
+                    q = getattr(page_res, "quality", {})
+                    if q:
+                        page_conf = q.get("mean_confidence", 0.0)
+                        num_low_ratio = q.get("numeric_low_confidence_ratio", 0.0)
+                        all_ocr_confs.append(page_conf)
+                        if num_low_ratio > 0.10 or page_conf < 70.0:
+                            doc_warnings.append(
+                                f"Page {page_num}: low OCR quality (mean confidence: {page_conf:.1f}%, "
+                                f"numeric low-confidence ratio: {num_low_ratio*100.0:.1f}%). Numbers should be manually verified."
+                            )
+
+                    ocr_chunks = _emit_ocr_chunks(page_res, page_num, current_section, max_chars, overlap_chars)
+                    chunks.extend(ocr_chunks)
+                    continue
+
+                # Native page handling
+                page_start_chunk_count = len(chunks)
+
+                # 1. Classify Page Layout
+                profile = classify_page_layout(page, plumber_page, page_num)
                 
                 # Route chunk parameters based on profile
                 page_max_chars = max_chars
@@ -1142,7 +1459,16 @@ def chunk_pdf(file_path: str, max_chars: int = 1200, overlap_chars: int = 200) -
                                     'source_file': filename,
                                     'section': current_section,
                                     'page': page_num,
-                                    'bbox': merged_bbox
+                                    'bbox': merged_bbox,
+                                    'extraction_method': 'native',
+                                    'ocr_confidence': None,
+                                    'ocr_number_risk': False,
+                                    'ocr_corrections': 0,
+                                    'has_columns': False,
+                                    'unreadable_text': '',
+                                    'unreadable_bboxes': [],
+                                    'ocr_unreadable_ratio': 0.0,
+                                    'ocr_identifier_risk': False,
                                 })
                             section_accumulator = []
                             section_bboxes = []
@@ -1175,8 +1501,49 @@ def chunk_pdf(file_path: str, max_chars: int = 1200, overlap_chars: int = 200) -
                             'source_file': filename,
                             'section': current_section,
                             'page': page_num,
-                            'bbox': merged_bbox
+                            'bbox': merged_bbox,
+                            'extraction_method': 'native',
+                            'ocr_confidence': None,
+                            'ocr_number_risk': False,
+                            'ocr_corrections': 0,
+                            'has_columns': False,
+                            'unreadable_text': '',
+                            'unreadable_bboxes': [],
+                            'ocr_unreadable_ratio': 0.0,
+                            'ocr_identifier_risk': False,
                         })
+
+                # Fallback check (Section A):
+                # If a native page yields zero chunks and has images, OCR it once.
+                if len(chunks) == page_start_chunk_count and dec.get("image_coverage", 0.0) > 0.01:
+                    logger.info("Page %d yielded zero native chunks and has images. Executing one-way fallback OCR.", page_num)
+                    try:
+                        from core.ocr import ocr_page
+                        fb_res = ocr_page(page, file_bytes=file_bytes, effective_dpi=dec.get("effective_dpi"))
+                        fb_chars = sum(len(l.get("text", "")) for l in fb_res)
+                        if fb_chars < 20:
+                            logger.info("Page %d fallback OCR yielded %d chars (< 20). Marked empty.", page_num, fb_chars)
+                        else:
+                            fb_chunks = _emit_ocr_chunks(fb_res, page_num, current_section, max_chars, overlap_chars)
+                            chunks.extend(fb_chunks)
+                    except Exception as fb_err:
+                        logger.warning("Page %d fallback OCR failed: %s", page_num, fb_err)
+
+            # Document-level OCR warnings (Task 5 / Section F)
+            if scanned_pages_count > 0:
+                fail_pct = (failed_ocr_pages_count / scanned_pages_count) * 100.0
+                if fail_pct > 60.0:
+                    doc_warnings.append(
+                        f"More than 60% of scanned pages ({failed_ocr_pages_count}/{scanned_pages_count}, {fail_pct:.1f}%) failed OCR extraction."
+                    )
+                mean_doc_conf = (sum(all_ocr_confs) / len(all_ocr_confs)) if all_ocr_confs else 0.0
+                if all_ocr_confs and mean_doc_conf < 50.0:
+                    doc_warnings.append(
+                        f"Document mean OCR confidence is low ({mean_doc_conf:.1f}% < 50%). Extracted text may contain recognition errors."
+                    )
+            if doc_warnings:
+                for c in chunks:
+                    c['doc_warnings'] = doc_warnings
         finally:
             if plumber_pdf:
                 plumber_pdf.close()
@@ -1230,7 +1597,16 @@ def chunk_plaintext(file_path: str, max_chars: int = 1200, overlap_chars: int = 
                         'source_file': filename,
                         'section': current_section,
                         'page': section_start_block,
-                        'bbox': []
+                        'bbox': [],
+                        'extraction_method': 'native',
+                        'ocr_confidence': None,
+                        'ocr_number_risk': False,
+                        'ocr_corrections': 0,
+                        'has_columns': False,
+                        'unreadable_text': '',
+                        'unreadable_bboxes': [],
+                        'ocr_unreadable_ratio': 0.0,
+                        'ocr_identifier_risk': False,
                     })
                 section_accumulator = []
             current_section = para
@@ -1251,12 +1627,21 @@ def chunk_plaintext(file_path: str, max_chars: int = 1200, overlap_chars: int = 
                 'source_file': filename,
                 'section': current_section,
                 'page': section_start_block,
-                'bbox': []
+                'bbox': [],
+                'extraction_method': 'native',
+                'ocr_confidence': None,
+                'ocr_number_risk': False,
+                'ocr_corrections': 0,
+                'has_columns': False,
+                'unreadable_text': '',
+                'unreadable_bboxes': [],
+                'ocr_unreadable_ratio': 0.0,
+                'ocr_identifier_risk': False,
             })
             
     return chunks
 
-def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 200) -> List[Dict[str, Any]]:
+def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 200, force_ocr: bool = False, ocr_progress_callback: Optional[Any] = None) -> List[Dict[str, Any]]:
     """
     Routing chunker that automatically picks PDF layout chunking or plaintext chunking based on extension.
     Attaches document-level metadata (doc_id, doc_name, entity_name, fiscal_year, report_type, page_count, upload_timestamp)
@@ -1265,9 +1650,7 @@ def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 2
     meta = extract_document_metadata(file_path)
     
     if file_path.lower().endswith('.pdf'):
-        if pdf_has_scanned_pages(file_path):
-            raise ValueError("This document contains scanned/image pages that cannot be processed yet — OCR support is planned for a future phase.")
-        raw_chunks = chunk_pdf(file_path, max_chars, overlap_chars)
+        raw_chunks = chunk_pdf(file_path, max_chars, overlap_chars, force_ocr=force_ocr, ocr_progress_callback=ocr_progress_callback)
     else:
         raw_chunks = chunk_plaintext(file_path, max_chars, overlap_chars)
         
@@ -1328,24 +1711,6 @@ def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 2
         # Request firm-to-partner mapping in JSON with specific field instructions
         prompt_text = first_pages_text # Removed length cap completely
         
-        # 1. Print detailed debug info before Gemini call
-        print(f"\n--- DEBUG INFO ---")
-        print(f"Total actual pages: {len(all_pages)}")
-        print(f"Exact page numbers selected: {selected_pages}")
-        print(f"Characters per selected page: {chars_per_page}")
-        
-        has_naveen = "Naveen Jain" in prompt_text
-        has_udin = "UDIN" in prompt_text
-        has_105049 = "105049W" in prompt_text
-        has_date = "30th April 2025" in prompt_text
-        print(f"Contains 'Naveen Jain': {has_naveen}")
-        print(f"Contains 'UDIN': {has_udin}")
-        print(f"Contains '105049W': {has_105049}")
-        print(f"Contains '30th April 2025': {has_date}")
-        
-        print(f"\nLAST 500 CHARACTERS OF PAYLOAD:\n{prompt_text[-500:]}")
-        print(f"------------------\n")
-        
         print(f"Sending {len(prompt_text)} characters to Gemini for document card generation.")
         prompt = f"""Extract the following details from this audit report and return ONLY a valid JSON object.
 Do not wrap in markdown blocks, just raw JSON.
@@ -1353,28 +1718,33 @@ Include: company_name, report_date, place, and a list "auditors" where each obje
 report_date is the date the auditors signed the report (not the financial year end). place is the city where it was signed. Fill signing_partner and firm_registration_number for each firm from the signature block.
 Text: {prompt_text}"""
         
-        from google import genai
-        client = genai.Client()
+        client = None
+        try:
+            from google import genai
+            client = genai.Client()
+        except Exception as e:
+            print(f"Gemini client initialization failed: {e}")
         
         doc_card_text = "{}"
-        # Wrap API calls in try/except with retries and backoff for free-tier rate limits
-        for attempt in range(5):
-            try:
-                response = client.models.generate_content(
-                    model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
-                    contents=prompt,
-                    config=genai.types.GenerateContentConfig(temperature=0.0)
-                )
-                doc_card_text = response.text.strip()
-                # Remove markdown formatting if the model still includes it
-                if doc_card_text.startswith("```json"):
-                    doc_card_text = doc_card_text[7:-3].strip()
-                break
-            except Exception as e:
-                if attempt < 4:
-                    time.sleep(2 ** attempt)
-                else:
-                    print(f"Document card generation failed: {e}")
+        if client:
+            # Wrap API calls in try/except with retries and backoff for free-tier rate limits
+            for attempt in range(5):
+                try:
+                    response = client.models.generate_content(
+                        model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+                        contents=prompt,
+                        config=genai.types.GenerateContentConfig(temperature=0.0)
+                    )
+                    doc_card_text = response.text.strip()
+                    # Remove markdown formatting if the model still includes it
+                    if doc_card_text.startswith("```json"):
+                        doc_card_text = doc_card_text[7:-3].strip()
+                    break
+                except Exception as e:
+                    if attempt < 4:
+                        time.sleep(2 ** attempt)
+                    else:
+                        print(f"Document card generation failed: {e}")
         
         # Save to cache
         cache_data[text_hash] = doc_card_text
@@ -1475,10 +1845,29 @@ Text: {prompt_text}"""
         'upload_timestamp': meta['upload_timestamp'],
         'page': 1,
         'source_type': 'document_card',
-        'chunk_id': 'doc-card-' + meta['doc_id']
+        'chunk_id': 'doc-card-' + meta['doc_id'],
+        'extraction_method': 'native',
+        'ocr_confidence': None,
+        'ocr_number_risk': False,
+        'ocr_corrections': 0,
+        'has_columns': False,
+        'unreadable_text': '',
+        'unreadable_bboxes': [],
+        'ocr_unreadable_ratio': 0.0,
+        'ocr_identifier_risk': False,
     }
+    if raw_chunks and 'doc_warnings' in raw_chunks[0]:
+        card_chunk['doc_warnings'] = raw_chunks[0]['doc_warnings']
     raw_chunks.insert(0, card_chunk)
     # ------------------------------
+
+    # --- Vision Fallback Hook ---
+    try:
+        from core.vision_fallback import process_vision_fallback_for_document
+        raw_chunks = process_vision_fallback_for_document(file_path, raw_chunks, meta)
+    except Exception as e:
+        logger.warning(f"Vision fallback hook failed during ingestion: {e}")
+    # ----------------------------
 
     return raw_chunks
 

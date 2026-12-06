@@ -6,7 +6,8 @@ from dotenv import load_dotenv
 from sentence_transformers import CrossEncoder
 from core.search import hybrid_search
 
-RERANK_TOP_N = 5
+RERANK_TOP_N = int(os.getenv("RERANK_TOP_N", "5"))
+RERANK_TOP_N_WIDE = int(os.getenv("RERANK_TOP_N_WIDE", "10"))
 RERANK_MARGIN = 8.0
 RERANK_FLOOR = -15.0
 
@@ -17,6 +18,17 @@ load_dotenv()
 
 _reranker_instance = None
 _reranker_lock = threading.Lock()
+
+class RerankResult(list):
+    """
+    List of (point, score) tuples returned by rerank_candidates.
+    Includes metadata flag rerank_fallback=True if scoring failed and
+    fallback to fused (RRF) order occurred.
+    """
+    def __init__(self, items=(), rerank_fallback: bool = False):
+        super().__init__(items)
+        self.rerank_fallback = rerank_fallback
+
 
 class ONNXCrossEncoder:
     """
@@ -32,6 +44,8 @@ class ONNXCrossEncoder:
         session_options = onnxruntime.SessionOptions()
         session_options.intra_op_num_threads = 4
         session_options.inter_op_num_threads = 2
+        session_options.enable_cpu_mem_arena = False
+        session_options.enable_mem_pattern = False
         
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
         self.model = ORTModelForSequenceClassification.from_pretrained(
@@ -63,6 +77,7 @@ def get_reranker_model():
     if _reranker_instance is None:
         with _reranker_lock:
             if _reranker_instance is None:
+                t0 = time.time()
                 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
                 onnx_dir = os.path.join(base_dir, "models", "bge-reranker-base-onnx-int8")
                 
@@ -76,6 +91,8 @@ def get_reranker_model():
                 else:
                     print("Loading local PyTorch reranker model (BAAI/bge-reranker-base)...")
                     _reranker_instance = CrossEncoder("BAAI/bge-reranker-base", max_length=512, device="cpu")
+                t_load = time.time() - t0
+                logger.info("Reranker model loaded in %.2fs", t_load)
     return _reranker_instance
 
 def __getattr__(name):
@@ -83,13 +100,35 @@ def __getattr__(name):
         return get_reranker_model()
     raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
 
-def rerank_candidates(query, candidates, top_n=8):
+def _score_pairs_in_batches(model, flat_pairs, batch_size):
+    """
+    Scores flat_pairs with the model in mini-batches.
+    Returns a list of float scores matching single-batch output.
+    """
+    import numpy as np
+    scores = []
+    for i in range(0, len(flat_pairs), batch_size):
+        batch = flat_pairs[i : i + batch_size]
+        batch_scores = model.predict(batch)
+        if hasattr(batch_scores, "tolist"):
+            scores.extend(batch_scores.tolist())
+        elif isinstance(batch_scores, (list, tuple)):
+            scores.extend(batch_scores)
+        else:
+            scores.extend(np.atleast_1d(batch_scores).tolist())
+    return scores
+
+
+def rerank_candidates(query, candidates, top_n=None):
     """
     Takes a query and a list of Qdrant point objects,
     pairs them, scores them with the Cross-Encoder, and returns the sorted top_n.
     """
+    if top_n is None:
+        top_n = RERANK_TOP_N
+
     if not candidates:
-        return []
+        return RerankResult([], rerank_fallback=False)
 
     # 1. Prepare input pairs. Split long chunks using a sliding window.
     flat_pairs = []
@@ -123,11 +162,35 @@ def rerank_candidates(query, candidates, top_n=8):
             print(f"  [TOKEN DIAG] Segment {i+1} for Candidate {pair_to_point_idx[i]+1}: {char_len} chars, ~{est_tokens} tokens{flag}")
             
     model = get_reranker_model()
+    try:
+        batch_size = int(os.getenv("RERANK_BATCH_SIZE", "8"))
+    except (ValueError, TypeError):
+        batch_size = 8
+
     t_rerank_start = time.time()
-    with _reranker_lock:
-        scores = model.predict(flat_pairs)
+    scores = None
+    try:
+        with _reranker_lock:
+            scores = _score_pairs_in_batches(model, flat_pairs, batch_size=batch_size)
+    except Exception as exc:
+        logger.warning(
+            "Reranker scoring failed with %s: %s. Retrying once with batch size 2...",
+            type(exc).__name__,
+            exc,
+        )
+        try:
+            with _reranker_lock:
+                scores = _score_pairs_in_batches(model, flat_pairs, batch_size=2)
+        except Exception as retry_exc:
+            logger.warning(
+                "Reranker retry failed with %s: %s. Returning candidates in fused (RRF) order.",
+                type(retry_exc).__name__,
+                retry_exc,
+            )
+            return RerankResult(candidates[:top_n], rerank_fallback=True)
+
     t_rerank = time.time() - t_rerank_start
-    print(f"  [STAGE 4] Cross-Encoder Reranking ({len(candidates)} candidates, {len(flat_pairs)} segments): {t_rerank:.3f} s")
+    print(f"  [STAGE 4] Cross-Encoder Reranking ({len(candidates)} candidates, {len(flat_pairs)} segments, batch_size={batch_size}): {t_rerank:.3f} s")
     
     # 3. Aggregate max score per point (MaxP)
     max_scores = {}
@@ -144,7 +207,7 @@ def rerank_candidates(query, candidates, top_n=8):
         scored_results.append((point_obj, float(score)))
         
     if not scored_results:
-        return []
+        return RerankResult([], rerank_fallback=False)
         
     scored_results.sort(key=lambda x: (x[1], str(x[0].id)), reverse=True)
     
@@ -157,7 +220,7 @@ def rerank_candidates(query, candidates, top_n=8):
         if len(reranked_results) == 0 or (score >= (best_score - RERANK_MARGIN) and score >= RERANK_FLOOR):
             reranked_results.append(item)
             
-    return reranked_results[:RERANK_TOP_N]
+    return RerankResult(reranked_results[:top_n], rerank_fallback=False)
 
 if __name__ == "__main__":
     test_query = "What is the penalty risk under Section 194C?"

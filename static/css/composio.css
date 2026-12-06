@@ -1,0 +1,1490 @@
+/* ==========================================================================
+   AuditMind — Composio Design System (Scoped to /login and /app only)
+   composio.css
+   ========================================================================== */
+
+:root {
+  --c-primary: #0F0F0F;
+  --c-secondary: #51A2FF;
+  --c-tertiary: #FFFFFF;
+  --c-neutral: #F6F6F6;
+  --c-surface: #FFFFFF;
+  --c-on-surface: #0F0F0F;
+  --c-accent: #0000FF;
+  --c-border: rgba(20, 20, 20, 0.10);
+  --c-border-strong: rgba(20, 20, 20, 0.22);
+  --c-muted: rgba(255, 255, 255, 0.30);
+  --c-error: #D92D20;
+
+  --c-font-sans: 'Geist', 'Geist Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --c-font-mono: 'JetBrains Mono', 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+  --c-font-code: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --c-radius-none: 0px;
+  --c-radius-sm: 4px;
+  --c-radius-md: 8px;
+  --c-radius-lg: 12px;
+  --c-radius-xl: 28px;
+  --c-radius-full: 9999px;
+}
+
+/* ==========================================================================
+   1. LOGIN PAGE (body.composio-login)
+   ========================================================================== */
+
+body.composio-login {
+  background: var(--c-primary);
+  color: var(--c-tertiary);
+  font-family: var(--c-font-sans);
+  min-height: 100vh;
+  padding: 28px 16px;
+}
+
+body.composio-login .login-card {
+  background: var(--c-surface);
+  color: var(--c-on-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius-xl);
+  padding: 40px;
+  max-width: 420px;
+  width: 100%;
+  box-shadow: none;
+}
+
+body.composio-login .login-logo {
+  gap: 10px;
+  margin-bottom: 28px;
+}
+
+body.composio-login .login-logo svg {
+  color: var(--c-primary);
+}
+
+body.composio-login .login-logo svg circle {
+  fill: var(--c-secondary);
+}
+
+body.composio-login .login-logo-text {
+  font-family: var(--c-font-sans);
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--c-on-surface);
+  letter-spacing: -0.02em;
+}
+
+body.composio-login .login-title {
+  font-family: var(--c-font-sans);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.65px;
+  color: var(--c-on-surface);
+  margin-bottom: 8px;
+}
+
+body.composio-login .login-subtitle {
+  font-family: var(--c-font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  color: rgba(15, 15, 15, 0.62);
+  margin-bottom: 28px;
+}
+
+body.composio-login .form-group {
+  margin-bottom: 16px;
+}
+
+body.composio-login label {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-on-surface);
+  margin-bottom: 6px;
+}
+
+body.composio-login input[type="text"],
+body.composio-login input[type="password"] {
+  background: var(--c-surface);
+  color: var(--c-on-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-radius-none);
+  padding: 12px 16px;
+  font-family: var(--c-font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  transition: border-color 150ms ease;
+}
+
+body.composio-login input[type="text"]::placeholder,
+body.composio-login input[type="password"]::placeholder {
+  color: rgba(15, 15, 15, 0.38);
+}
+
+body.composio-login input:focus {
+  border-color: var(--c-accent);
+  box-shadow: none;
+}
+
+body.composio-login .btn-login {
+  width: 100%;
+  height: 47px;
+  padding: 12px 24px;
+  margin-top: 12px;
+  background: var(--c-primary);
+  color: var(--c-tertiary);
+  border: 1px solid var(--c-primary);
+  border-radius: var(--c-radius-none);
+  font-family: var(--c-font-mono);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0.02em;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+body.composio-login .btn-login:hover:not(:disabled) {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-tertiary);
+}
+
+body.composio-login .btn-login:disabled {
+  opacity: 0.5;
+}
+
+body.composio-login #error-msg {
+  background: rgba(217, 45, 32, 0.06);
+  border: 1px solid var(--c-error);
+  border-radius: var(--c-radius-none);
+  color: var(--c-error);
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  padding: 10px 14px;
+}
+
+body.composio-login #throttle-msg {
+  background: var(--c-neutral);
+  border: 1px solid var(--c-primary);
+  border-radius: var(--c-radius-none);
+  color: var(--c-on-surface);
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  padding: 10px 14px;
+}
+
+/* ==========================================================================
+   2. CHAT WORKSPACE (body.composio-app)
+   ========================================================================== */
+
+body.composio-app {
+  background: var(--c-neutral);
+  color: var(--c-on-surface);
+  font-family: var(--c-font-sans);
+  --font-sans: var(--c-font-sans);
+  --font-mono: var(--c-font-mono);
+  --shadow-card: none;
+  --shadow-elevated: none;
+  --shadow-glow-indigo: none;
+}
+
+/* --- Sidebar: High-Contrast Dark Rail --- */
+body.composio-app .sidebar {
+  background: var(--c-primary);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  --text-primary: #FFFFFF;
+  --text-secondary: rgba(255, 255, 255, 0.76);
+  --text-muted: rgba(255, 255, 255, 0.48);
+  --bg-elevated: rgba(255, 255, 255, 0.07);
+  --border-subtle: rgba(255, 255, 255, 0.12);
+}
+
+body.composio-app .sidebar-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 18px 16px;
+}
+
+body.composio-app .logo-group {
+  color: var(--c-tertiary);
+}
+
+body.composio-app .logo-text {
+  font-family: var(--c-font-sans);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--c-tertiary);
+}
+
+body.composio-app .sketch-logo-icon {
+  color: var(--c-tertiary);
+}
+
+body.composio-app .sketch-logo-icon circle {
+  fill: var(--c-secondary);
+}
+
+body.composio-app .sidebar-toggle-btn {
+  color: rgba(255, 255, 255, 0.72);
+  border-radius: var(--c-radius-none);
+}
+
+body.composio-app .sidebar-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.10);
+  color: var(--c-tertiary);
+}
+
+body.composio-app .sidebar-section-label {
+  font-family: var(--c-font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.50);
+}
+
+body.composio-app .sidebar .add-doc-link {
+  font-family: var(--c-font-mono);
+  font-size: 11px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.02em;
+  color: var(--c-secondary) !important;
+}
+
+body.composio-app .sidebar .add-doc-link:hover {
+  color: var(--c-tertiary) !important;
+}
+
+body.composio-app #sources-list input[type="checkbox"] {
+  accent-color: var(--c-secondary);
+}
+
+body.composio-app .btn-del-doc {
+  color: var(--c-error) !important;
+  border-radius: var(--c-radius-none) !important;
+}
+
+body.composio-app .history-item {
+  border-radius: var(--c-radius-none);
+  border-left: 2px solid transparent;
+  font-family: var(--c-font-sans);
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+body.composio-app .history-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-left-color: var(--c-muted);
+  color: var(--c-tertiary);
+}
+
+body.composio-app .history-item.active {
+  background: rgba(81, 162, 255, 0.12);
+  border-left-color: var(--c-secondary);
+  color: var(--c-tertiary);
+  font-weight: 500;
+}
+
+body.composio-app .history-empty {
+  font-family: var(--c-font-mono);
+  font-style: normal;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+/* --- Main Workspace Scope --- */
+body.composio-app .main-workspace {
+  background: var(--c-neutral);
+  color: var(--c-on-surface);
+  --bg-deep: #F6F6F6;
+  --bg-base: #F6F6F6;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-glass: #FFFFFF;
+  --text-primary: #0F0F0F;
+  --text-secondary: rgba(15, 15, 15, 0.72);
+  --text-muted: rgba(15, 15, 15, 0.52);
+  --landing-accent: #0000FF;
+  --landing-accent-soft: rgba(0, 0, 255, 0.06);
+  --accent-indigo: #0000FF;
+  --accent-violet: #51A2FF;
+  --accent-rose: #D92D20;
+  --border-subtle: rgba(20, 20, 20, 0.10);
+  --border-focus: #0000FF;
+}
+
+/* --- Workspace Top Header Utility Cluster --- */
+body.composio-app .workspace-top-bar {
+  background: var(--c-primary) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  padding: 10px 24px !important;
+  min-height: 54px;
+}
+
+body.composio-app #header-admin-link {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-secondary) !important;
+}
+
+body.composio-app #header-admin-link:hover {
+  color: var(--c-tertiary) !important;
+}
+
+body.composio-app #header-user-info {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.78) !important;
+}
+
+body.composio-app #header-logout-btn {
+  border-radius: var(--c-radius-none) !important;
+  border: 1px solid var(--c-muted) !important;
+  background: transparent !important;
+  color: var(--c-tertiary) !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 6px 14px !important;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease !important;
+}
+
+body.composio-app #header-logout-btn:hover {
+  background: var(--c-tertiary) !important;
+  color: var(--c-primary) !important;
+  border-color: var(--c-tertiary) !important;
+}
+
+/* --- Welcome State --- */
+body.composio-app .welcome-state {
+  padding: 40px 28px 14vh;
+}
+
+body.composio-app .welcome-title {
+  font-family: var(--c-font-sans);
+  font-size: clamp(36px, 4.2vw, 51px);
+  font-weight: 400;
+  line-height: 1.16;
+  letter-spacing: -1.1px;
+  color: var(--c-on-surface);
+  margin-bottom: 12px;
+}
+
+body.composio-app .welcome-subtitle {
+  font-family: var(--c-font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  color: rgba(15, 15, 15, 0.68);
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+body.composio-app #active-doc-status-card > div {
+  background: var(--c-surface) !important;
+  border: 1px solid var(--c-border-strong) !important;
+  border-radius: var(--c-radius-none) !important;
+  color: var(--c-on-surface) !important;
+}
+
+body.composio-app #doc-status-text code {
+  color: var(--c-accent) !important;
+  font-family: var(--c-font-code) !important;
+  font-weight: 500 !important;
+}
+
+body.composio-app #doc-status-actions .add-doc-link {
+  background: var(--c-primary) !important;
+  color: var(--c-tertiary) !important;
+  border-radius: var(--c-radius-none) !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.02em;
+  padding: 6px 12px !important;
+}
+
+body.composio-app #doc-status-actions .add-doc-link:hover {
+  background: var(--c-accent) !important;
+}
+
+body.composio-app .welcome-input-wrapper {
+  max-width: 640px;
+}
+
+body.composio-app .quick-starts {
+  gap: 8px;
+  margin-top: 16px;
+}
+
+body.composio-app .quick-start-chip {
+  background: var(--c-primary);
+  color: var(--c-tertiary);
+  border: 1px solid var(--c-primary);
+  border-radius: var(--c-radius-full);
+  padding: 6px 14px;
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  letter-spacing: 0.02em;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+body.composio-app .quick-start-chip:hover {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-tertiary);
+}
+
+/* --- Input Card & Buttons (Flat, Square, Mono Controls) --- */
+body.composio-app .input-card {
+  background: var(--c-surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-radius-none);
+  padding: 12px 16px;
+  box-shadow: none;
+  transition: border-color 150ms ease;
+}
+
+body.composio-app .input-card:focus-within {
+  border-color: var(--c-accent);
+  box-shadow: none;
+}
+
+body.composio-app .input-textarea {
+  font-family: var(--c-font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  color: var(--c-on-surface);
+  padding: 2px 0;
+}
+
+body.composio-app .input-textarea::placeholder {
+  color: rgba(15, 15, 15, 0.40);
+}
+
+body.composio-app .btn-send {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--c-radius-none);
+  background: var(--c-primary);
+  border: 1px solid var(--c-primary);
+  color: var(--c-tertiary);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+body.composio-app .btn-send:hover:not(:disabled) {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-tertiary);
+  transform: none;
+}
+
+body.composio-app .btn-send:disabled {
+  background: var(--c-neutral);
+  border-color: var(--c-border);
+  color: rgba(15, 15, 15, 0.30);
+  opacity: 1;
+}
+
+body.composio-app .btn-stop {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--c-radius-none);
+  background: rgba(217, 45, 32, 0.08);
+  border: 1px solid var(--c-error);
+  color: var(--c-error);
+  animation: none;
+}
+
+body.composio-app .btn-stop:hover {
+  background: var(--c-error);
+  border-color: var(--c-error);
+  color: var(--c-tertiary);
+  transform: none;
+}
+
+/* --- Messages & Cards --- */
+body.composio-app .message-user .message-content {
+  background: var(--c-primary);
+  color: var(--c-tertiary);
+  border: 1px solid var(--c-primary);
+  border-radius: var(--c-radius-none);
+  padding: 14px 20px;
+  font-family: var(--c-font-sans);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+body.composio-app .message-ai .message-content {
+  background: var(--c-surface);
+  color: var(--c-on-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius-xl);
+  padding: 28px;
+  font-family: var(--c-font-sans);
+  font-size: 15px;
+  line-height: 1.7;
+  box-shadow: none;
+}
+
+body.composio-app .cache-badge {
+  background: var(--c-primary) !important;
+  color: var(--c-tertiary) !important;
+  border: 1px solid var(--c-primary) !important;
+  border-radius: var(--c-radius-full) !important;
+  padding: 4px 10px !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 11px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.02em;
+  margin-bottom: 14px !important;
+}
+
+body.composio-app .cache-badge::before {
+  background: var(--c-secondary);
+}
+
+/* --- Markdown Inside AI Responses --- */
+body.composio-app .response-text h1.md-heading,
+body.composio-app .response-text h2.md-heading,
+body.composio-app .response-text h3.md-heading {
+  font-family: var(--c-font-sans);
+  font-weight: 500;
+  color: var(--c-on-surface);
+  letter-spacing: -0.02em;
+}
+
+body.composio-app .response-text h1.md-heading {
+  border-bottom: 1px solid var(--c-border);
+}
+
+body.composio-app .response-text code.md-code {
+  font-family: var(--c-font-code);
+  font-size: 13px;
+  background: var(--c-neutral);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius-sm);
+  color: var(--c-on-surface);
+  padding: 1px 6px;
+}
+
+body.composio-app .response-text blockquote.md-blockquote {
+  border-left: 2px solid var(--c-accent);
+  background: var(--c-neutral);
+  border-radius: var(--c-radius-none);
+  color: rgba(15, 15, 15, 0.78);
+  font-style: normal;
+}
+
+body.composio-app .response-text .md-table-wrapper {
+  border-radius: var(--c-radius-none);
+  border: 1px solid var(--c-border);
+}
+
+body.composio-app .response-text table.md-table thead tr {
+  background: var(--c-primary);
+  border-bottom: 1px solid var(--c-primary);
+}
+
+body.composio-app .response-text table.md-table th {
+  font-family: var(--c-font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--c-tertiary);
+}
+
+body.composio-app .response-text table.md-table tbody tr {
+  border-bottom: 1px solid var(--c-border);
+}
+
+body.composio-app .response-text table.md-table tbody tr:nth-child(even) {
+  background: var(--c-neutral);
+}
+
+body.composio-app .response-text table.md-table tbody tr:hover {
+  background: rgba(81, 162, 255, 0.10);
+}
+
+/* --- Citation Pills --- */
+body.composio-app .citation.badge {
+  background: rgba(81, 162, 255, 0.14);
+  border: 1px solid rgba(81, 162, 255, 0.45);
+  border-radius: var(--c-radius-full);
+  color: var(--c-accent);
+  font-family: var(--c-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  box-shadow: none;
+  padding: 2px 8px;
+}
+
+body.composio-app .citation.badge:hover {
+  background: var(--c-primary);
+  border-color: var(--c-primary);
+  color: var(--c-tertiary);
+  box-shadow: none;
+  transform: none;
+}
+
+/* --- Agent Log Dropdown --- */
+body.composio-app .agent-log-wrapper {
+  margin-top: 16px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius-none);
+  background: var(--c-neutral);
+}
+
+body.composio-app .agent-log-wrapper summary {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: rgba(15, 15, 15, 0.65);
+  padding: 10px 14px;
+}
+
+body.composio-app .agent-log-wrapper summary:hover {
+  color: var(--c-on-surface);
+}
+
+body.composio-app .log-step {
+  font-family: var(--c-font-code);
+  font-size: 12px;
+  color: rgba(15, 15, 15, 0.78);
+}
+
+/* --- Confidence Chip & Panel --- */
+body.composio-app .confidence-container {
+  margin: 14px 0 4px;
+}
+
+body.composio-app .confidence-chip {
+  border-radius: var(--c-radius-full);
+  font-family: var(--c-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  padding: 4px 10px;
+  box-shadow: none;
+}
+
+body.composio-app .confidence-chip:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+body.composio-app .confidence-chip-low,
+body.composio-app .confidence-chip-no_evidence {
+  background: rgba(217, 45, 32, 0.08);
+  border-color: rgba(217, 45, 32, 0.35);
+  color: var(--c-error);
+}
+
+body.composio-app .confidence-chip-low .confidence-chip-icon,
+body.composio-app .confidence-chip-no_evidence .confidence-chip-icon {
+  background: var(--c-error);
+}
+
+body.composio-app .confidence-panel {
+  border-radius: var(--c-radius-none);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-neutral);
+  box-shadow: none;
+  padding: 14px 16px;
+}
+
+body.composio-app .confidence-section-title {
+  font-family: var(--c-font-mono);
+}
+
+body.composio-app .confidence-reason-bad {
+  color: var(--c-error);
+}
+
+body.composio-app .confidence-signals-table .signal-value {
+  font-family: var(--c-font-code);
+}
+
+/* --- Response Action Buttons & Confirm Form --- */
+body.composio-app .message-actions {
+  margin-top: 14px !important;
+  gap: 8px !important;
+}
+
+body.composio-app .btn-copy-response,
+body.composio-app .btn-regenerate {
+  background: var(--c-surface) !important;
+  border: 1px solid var(--c-border-strong) !important;
+  color: var(--c-on-surface) !important;
+  border-radius: var(--c-radius-none) !important;
+  padding: 7px 14px !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.02em;
+}
+
+body.composio-app .btn-copy-response:hover,
+body.composio-app .btn-regenerate:hover {
+  background: var(--c-primary) !important;
+  color: var(--c-tertiary) !important;
+  border-color: var(--c-primary) !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+body.composio-app .btn-copy-response.is-copied {
+  background: rgba(81, 162, 255, 0.14) !important;
+  color: var(--c-accent) !important;
+  border-color: var(--c-secondary) !important;
+}
+
+body.composio-app .btn-confirm-cache {
+  background: var(--c-primary) !important;
+  border: 1px solid var(--c-primary) !important;
+  color: var(--c-tertiary) !important;
+  border-radius: var(--c-radius-none) !important;
+  padding: 7px 14px !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.02em;
+}
+
+body.composio-app .btn-confirm-cache:hover:not(:disabled) {
+  background: var(--c-accent) !important;
+  border-color: var(--c-accent) !important;
+  color: var(--c-tertiary) !important;
+}
+
+body.composio-app .btn-confirm-cache:disabled {
+  background: rgba(81, 162, 255, 0.14) !important;
+  border-color: var(--c-secondary) !important;
+  color: var(--c-accent) !important;
+  opacity: 1 !important;
+}
+
+body.composio-app .confirm-note-form {
+  border-radius: var(--c-radius-none) !important;
+  background: var(--c-neutral) !important;
+  border: 1px solid var(--c-border-strong) !important;
+  padding: 14px !important;
+}
+
+body.composio-app .confirm-note-input {
+  border-radius: var(--c-radius-none) !important;
+  background: var(--c-surface) !important;
+  border: 1px solid var(--c-border-strong) !important;
+  font-family: var(--c-font-sans) !important;
+  color: var(--c-on-surface) !important;
+}
+
+body.composio-app .confirm-note-input:focus {
+  outline: none;
+  border-color: var(--c-accent) !important;
+}
+
+body.composio-app .confirm-note-error {
+  color: var(--c-error) !important;
+  font-family: var(--c-font-mono);
+}
+
+body.composio-app .btn-confirm-submit,
+body.composio-app .btn-confirm-cancel {
+  border-radius: var(--c-radius-none) !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  padding: 7px 14px !important;
+}
+
+body.composio-app .btn-confirm-submit {
+  background: var(--c-primary) !important;
+  color: var(--c-tertiary) !important;
+}
+
+body.composio-app .btn-confirm-submit:hover {
+  background: var(--c-accent) !important;
+}
+
+body.composio-app .btn-confirm-cancel {
+  border: 1px solid var(--c-border-strong) !important;
+  color: var(--c-on-surface) !important;
+}
+
+body.composio-app .message-timestamp {
+  font-family: var(--c-font-mono);
+  font-size: 11px !important;
+  color: rgba(15, 15, 15, 0.48) !important;
+}
+
+/* --- Spinner & Stepper --- */
+body.composio-app .spinner-ring {
+  border-top-color: var(--c-accent);
+  border-right-color: rgba(81, 162, 255, 0.4);
+}
+
+body.composio-app .audit-stepper-box {
+  background: var(--c-primary) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: var(--c-radius-none) !important;
+  animation: none !important;
+  color: var(--c-tertiary) !important;
+  --text-primary: #FFFFFF;
+}
+
+body.composio-app .audit-stepper-box .ast-row {
+  border-radius: var(--c-radius-none) !important;
+}
+
+body.composio-app .audit-stepper-box .ast-label {
+  font-family: var(--c-font-sans);
+}
+
+body.composio-app .audit-stepper-box .ast-det {
+  font-family: var(--c-font-code);
+}
+
+/* --- Document Pane --- */
+body.composio-app .document-pane {
+  background: var(--c-surface);
+  border-left: 1px solid var(--c-border);
+}
+
+body.composio-app .document-header {
+  background: var(--c-primary);
+  color: var(--c-tertiary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+body.composio-app .document-title {
+  color: var(--c-tertiary);
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+}
+
+body.composio-app #close-document-btn {
+  color: rgba(255, 255, 255, 0.72);
+  border-radius: var(--c-radius-none);
+}
+
+body.composio-app #close-document-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--c-tertiary);
+}
+
+body.composio-app .citation-card-preview {
+  border-radius: var(--c-radius-none);
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-surface);
+}
+
+body.composio-app .citation-card-preview .meta-tag {
+  color: var(--c-accent);
+  font-family: var(--c-font-mono);
+}
+
+body.composio-app .citation-card-preview .excerpt-body {
+  background: var(--c-neutral);
+  border-left: 2px solid var(--c-accent);
+  border-radius: var(--c-radius-none);
+  color: var(--c-on-surface);
+}
+
+body.composio-app .pdf-viewer-wrapper {
+  border-radius: var(--c-radius-none);
+  border: 1px solid var(--c-border-strong);
+}
+
+body.composio-app .pdf-canvas-container {
+  background: var(--c-neutral);
+  border-radius: var(--c-radius-none);
+}
+
+/* --- PDF Fullscreen Lightbox --- */
+body.composio-app .lightbox-backdrop {
+  background: rgba(15, 15, 15, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.composio-app .lightbox-header {
+  background: var(--c-primary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
+}
+
+body.composio-app .lightbox-doc-title {
+  font-family: var(--c-font-sans);
+  font-weight: 500;
+  color: var(--c-tertiary);
+}
+
+body.composio-app .lightbox-citation-pill {
+  font-family: var(--c-font-mono);
+  color: var(--c-secondary);
+  background: rgba(81, 162, 255, 0.14);
+  border: 1px solid rgba(81, 162, 255, 0.40);
+  border-radius: var(--c-radius-full);
+}
+
+body.composio-app .lightbox-header-center {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--c-radius-none);
+}
+
+body.composio-app .lightbox-btn,
+body.composio-app .lightbox-btn-pill,
+body.composio-app .lightbox-btn-action,
+body.composio-app .lightbox-close-btn,
+body.composio-app .lightbox-page-indicator input {
+  border-radius: var(--c-radius-none);
+  font-family: var(--c-font-mono);
+}
+
+body.composio-app .lightbox-page-indicator input:focus {
+  border-color: var(--c-secondary);
+}
+
+body.composio-app .lightbox-btn-pill {
+  background: var(--c-surface);
+  border: 1px solid var(--c-surface);
+  color: var(--c-on-surface);
+}
+
+body.composio-app .lightbox-btn-pill:hover {
+  background: var(--c-secondary);
+  border-color: var(--c-secondary);
+  color: var(--c-on-surface);
+}
+
+body.composio-app .lightbox-close-btn {
+  background: transparent;
+  border: 1px solid rgba(217, 45, 32, 0.6);
+  color: var(--c-error);
+}
+
+body.composio-app .lightbox-close-btn:hover {
+  background: var(--c-error);
+  border-color: var(--c-error);
+  color: var(--c-tertiary);
+}
+
+body.composio-app .lightbox-stage {
+  background: var(--c-primary);
+}
+
+body.composio-app .lightbox-canvas-wrapper {
+  border-radius: var(--c-radius-none);
+  box-shadow: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+body.composio-app .lightbox-canvas-wrapper canvas {
+  border-radius: var(--c-radius-none);
+}
+
+/* --- Toasts --- */
+body.composio-app .toast {
+  background: var(--c-primary);
+  color: var(--c-tertiary);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--c-radius-none);
+  box-shadow: none;
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+}
+
+body.composio-app .toast.success {
+  border-left: 3px solid var(--c-secondary);
+}
+
+body.composio-app .toast.error {
+  border-left: 3px solid var(--c-error);
+}
+
+/* ==========================================================================
+   3. UPLOAD PAGE (body.composio-upload)
+   ========================================================================== */
+
+body.composio-upload {
+  background: var(--c-neutral);
+  color: var(--c-on-surface);
+  font-family: var(--c-font-sans);
+  filter: none;
+  --bg-deep: #F6F6F6;
+  --bg-base: #F6F6F6;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --text-primary: #0F0F0F;
+  --text-secondary: rgba(15, 15, 15, 0.72);
+  --text-muted: rgba(15, 15, 15, 0.52);
+  --landing-bg: #F6F6F6;
+  --landing-ink: #0F0F0F;
+  --landing-accent: #0000FF;
+  --accent-indigo: #0000FF;
+  --accent-rose: #D92D20;
+  --border-subtle: rgba(20, 20, 20, 0.14);
+}
+
+/* --- Top Header Bar --- */
+body.composio-upload .main-header {
+  background: var(--c-primary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 12px 0;
+}
+
+body.composio-upload .logo-group {
+  color: var(--c-tertiary);
+}
+
+body.composio-upload .sketch-logo-icon {
+  color: var(--c-tertiary);
+}
+
+body.composio-upload .sketch-logo-icon circle {
+  fill: var(--c-secondary);
+}
+
+body.composio-upload .logo-text {
+  font-family: var(--c-font-sans);
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--c-tertiary);
+}
+
+body.composio-upload .main-nav .nav-link {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+body.composio-upload .main-nav .nav-link:hover {
+  color: var(--c-tertiary);
+}
+
+body.composio-upload .main-nav .nav-link::after {
+  background-color: var(--c-secondary);
+}
+
+body.composio-upload #header-admin-link {
+  font-family: var(--c-font-mono);
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-secondary) !important;
+}
+
+body.composio-upload #header-admin-link:hover {
+  color: var(--c-tertiary) !important;
+}
+
+body.composio-upload #header-user-info {
+  font-family: var(--c-font-mono);
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  color: rgba(255, 255, 255, 0.76) !important;
+}
+
+body.composio-upload #header-logout-btn {
+  border-radius: var(--c-radius-none) !important;
+  border: 1px solid var(--c-muted) !important;
+  background: transparent !important;
+  color: var(--c-tertiary) !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 8px 14px !important;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+body.composio-upload #header-logout-btn:hover {
+  background: var(--c-tertiary) !important;
+  color: var(--c-primary) !important;
+  border-color: var(--c-tertiary) !important;
+}
+
+body.composio-upload .nav-actions .btn-primary.btn-pill {
+  background: var(--c-surface);
+  color: var(--c-on-surface);
+  border: 1px solid var(--c-surface);
+  border-radius: var(--c-radius-none);
+  font-family: var(--c-font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  padding: 10px 18px;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+body.composio-upload .nav-actions .btn-primary.btn-pill:hover {
+  background: var(--c-secondary);
+  border-color: var(--c-secondary);
+  color: var(--c-on-surface);
+  transform: none;
+}
+
+/* --- Hero Banner --- */
+body.composio-upload .upload-banner {
+  background: var(--c-primary);
+  color: var(--c-tertiary);
+  padding: 56px 0 48px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+body.composio-upload .banner-illustration {
+  display: none;
+}
+
+body.composio-upload .banner-title {
+  font-family: var(--c-font-sans);
+  font-size: clamp(34px, 4.4vw, 51px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -1.1px;
+  color: var(--c-tertiary);
+  margin-bottom: 12px;
+}
+
+body.composio-upload .banner-subtitle {
+  font-family: var(--c-font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  color: rgba(255, 255, 255, 0.68);
+  max-width: 580px;
+  margin: 0 auto;
+}
+
+/* --- Dashboard Container & Card --- */
+body.composio-upload .dashboard-container {
+  padding: 40px 24px 64px;
+  max-width: 840px;
+}
+
+body.composio-upload .dashboard-card {
+  background: var(--c-surface);
+  color: var(--c-on-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--c-radius-xl);
+  padding: 36px;
+  box-shadow: none;
+}
+
+/* --- Indexed Workspace Documents --- */
+body.composio-upload #workspace-docs-section {
+  background: var(--c-neutral) !important;
+  border: 1px solid var(--c-border-strong) !important;
+  border-radius: var(--c-radius-none) !important;
+  padding: 20px !important;
+  margin-bottom: 24px !important;
+}
+
+body.composio-upload #workspace-docs-section h4 {
+  font-family: var(--c-font-mono);
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-on-surface) !important;
+}
+
+body.composio-upload #header-go-to-app {
+  background: var(--c-primary) !important;
+  color: var(--c-tertiary) !important;
+  border: 1px solid var(--c-primary) !important;
+  border-radius: var(--c-radius-none) !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  padding: 6px 14px !important;
+}
+
+body.composio-upload #header-go-to-app:hover {
+  background: var(--c-accent) !important;
+  border-color: var(--c-accent) !important;
+}
+
+body.composio-upload .workspace-doc-item {
+  background: var(--c-surface) !important;
+  border: 1px solid var(--c-border-strong) !important;
+  border-radius: var(--c-radius-none) !important;
+  padding: 12px 14px !important;
+}
+
+body.composio-upload .workspace-doc-icon {
+  background: rgba(81, 162, 255, 0.14) !important;
+  color: var(--c-accent) !important;
+  border-radius: var(--c-radius-none) !important;
+}
+
+body.composio-upload .workspace-doc-ask {
+  background: var(--c-surface) !important;
+  border: 1px solid var(--c-border-strong) !important;
+  color: var(--c-on-surface) !important;
+  border-radius: var(--c-radius-none) !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  padding: 6px 12px !important;
+}
+
+body.composio-upload .workspace-doc-ask:hover {
+  background: var(--c-primary) !important;
+  border-color: var(--c-primary) !important;
+  color: var(--c-tertiary) !important;
+}
+
+body.composio-upload .btn-delete-workspace-doc {
+  background: transparent !important;
+  border: 1px solid rgba(217, 45, 32, 0.45) !important;
+  color: var(--c-error) !important;
+  border-radius: var(--c-radius-none) !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  padding: 6px 12px !important;
+}
+
+body.composio-upload .btn-delete-workspace-doc:hover:not(:disabled) {
+  background: var(--c-error) !important;
+  border-color: var(--c-error) !important;
+  color: var(--c-tertiary) !important;
+}
+
+/* --- Workspace Cleanup --- */
+body.composio-upload .clear-section {
+  background: rgba(217, 45, 32, 0.04);
+  border: 1px solid rgba(217, 45, 32, 0.28);
+  border-radius: var(--c-radius-none);
+  padding: 16px 20px;
+  gap: 16px;
+}
+
+body.composio-upload .clear-label {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-on-surface);
+}
+
+body.composio-upload .clear-desc {
+  font-family: var(--c-font-sans);
+  font-size: 13px;
+  color: rgba(15, 15, 15, 0.65);
+  margin-top: 4px;
+}
+
+body.composio-upload .btn-clear {
+  background: var(--c-error);
+  color: var(--c-tertiary);
+  border: 1px solid var(--c-error);
+  border-radius: var(--c-radius-none);
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  padding: 10px 18px;
+  box-shadow: none;
+}
+
+body.composio-upload .btn-clear:hover:not(:disabled) {
+  background: #B42318;
+  border-color: #B42318;
+  transform: none;
+  box-shadow: none;
+}
+
+body.composio-upload .btn-clear:disabled {
+  background: rgba(15, 15, 15, 0.14);
+  border-color: transparent;
+  color: rgba(15, 15, 15, 0.4);
+}
+
+/* --- Drag & Drop Zone --- */
+body.composio-upload .upload-dropzone {
+  background: var(--c-neutral);
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--c-radius-none);
+  padding: 48px 24px;
+}
+
+body.composio-upload .upload-dropzone:hover,
+body.composio-upload .upload-dropzone.drag-over {
+  border-color: var(--c-accent);
+  background: rgba(81, 162, 255, 0.07);
+}
+
+body.composio-upload .dropzone-icon svg {
+  stroke: var(--c-on-surface);
+}
+
+body.composio-upload .upload-dropzone:hover .dropzone-icon svg,
+body.composio-upload .upload-dropzone.drag-over .dropzone-icon svg {
+  stroke: var(--c-accent);
+}
+
+body.composio-upload .dropzone-title {
+  font-family: var(--c-font-sans);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--c-on-surface);
+}
+
+body.composio-upload .dropzone-desc {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  color: rgba(15, 15, 15, 0.58);
+}
+
+/* --- Selected Files List --- */
+body.composio-upload .list-title {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-on-surface);
+}
+
+body.composio-upload .file-item {
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--c-radius-none);
+  background: var(--c-surface);
+}
+
+body.composio-upload .file-icon svg {
+  stroke: var(--c-on-surface);
+}
+
+body.composio-upload .file-name {
+  font-family: var(--c-font-sans);
+  font-weight: 500;
+  color: var(--c-on-surface);
+}
+
+body.composio-upload .file-size,
+body.composio-upload .file-status {
+  font-family: var(--c-font-mono);
+  font-size: 12px;
+}
+
+body.composio-upload .file-progress-bg {
+  background: rgba(81, 162, 255, 0.14);
+}
+
+body.composio-upload .status-processing {
+  color: var(--c-accent);
+}
+
+body.composio-upload .status-error {
+  color: var(--c-error);
+}
+
+body.composio-upload .btn-remove:hover {
+  color: var(--c-error);
+}
+
+body.composio-upload .file-warnings,
+body.composio-upload .file-error {
+  border-radius: var(--c-radius-none) !important;
+  font-family: var(--c-font-sans);
+}
+
+body.composio-upload .file-error {
+  color: var(--c-error) !important;
+  border-color: rgba(217, 45, 32, 0.4) !important;
+  background: rgba(217, 45, 32, 0.05) !important;
+}
+
+/* --- Action Footer --- */
+body.composio-upload .dashboard-actions {
+  border-top: 1px solid var(--c-border);
+  padding-top: 24px;
+}
+
+body.composio-upload #btn-go-app {
+  background: var(--c-surface) !important;
+  color: var(--c-on-surface) !important;
+  border: 1px solid var(--c-border-strong) !important;
+  border-radius: var(--c-radius-none) !important;
+  font-family: var(--c-font-mono) !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  height: 47px;
+  padding: 12px 20px !important;
+  box-shadow: none !important;
+}
+
+body.composio-upload #btn-go-app:hover {
+  background: var(--c-primary) !important;
+  color: var(--c-tertiary) !important;
+  border-color: var(--c-primary) !important;
+}
+
+body.composio-upload #btn-process,
+body.composio-upload #upload-forbidden-card .btn-primary {
+  height: 47px;
+  padding: 12px 24px;
+  background: var(--c-primary);
+  color: var(--c-tertiary);
+  border: 1px solid var(--c-primary);
+  border-radius: var(--c-radius-none);
+  font-family: var(--c-font-mono);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  box-shadow: none;
+}
+
+body.composio-upload #btn-process:hover:not(:disabled),
+body.composio-upload #upload-forbidden-card .btn-primary:hover {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: var(--c-tertiary);
+  transform: none;
+  box-shadow: none;
+}
+
+body.composio-upload #btn-process:disabled {
+  background: var(--c-neutral);
+  border-color: var(--c-border);
+  color: rgba(15, 15, 15, 0.34);
+}
+
+@media (max-width: 768px) {
+  body.composio-upload .dashboard-card {
+    padding: 24px;
+  }
+
+  body.composio-upload .clear-section {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+

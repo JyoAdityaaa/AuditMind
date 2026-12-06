@@ -1,0 +1,1600 @@
+{
+  "per_page_stats": [
+    {
+      "page": 1,
+      "psm_chosen": 3,
+      "passes": 2,
+      "seconds": 22.13,
+      "mean_conf": 95.27,
+      "bp_removed": 7,
+      "unreadable_ratio": 0.05,
+      "numeric_low_ratio": 0.0
+    },
+    {
+      "page": 2,
+      "psm_chosen": 3,
+      "passes": 2,
+      "seconds": 27.45,
+      "mean_conf": 95.2,
+      "bp_removed": 6,
+      "unreadable_ratio": 0.0238,
+      "numeric_low_ratio": 0.0
+    },
+    {
+      "page": 3,
+      "psm_chosen": 3,
+      "passes": 2,
+      "seconds": 24.48,
+      "mean_conf": 95.49,
+      "bp_removed": 8,
+      "unreadable_ratio": 0.0213,
+      "numeric_low_ratio": 0.0
+    },
+    {
+      "page": 4,
+      "psm_chosen": 3,
+      "passes": 1,
+      "seconds": 17.63,
+      "mean_conf": 94.91,
+      "bp_removed": 7,
+      "unreadable_ratio": 0.1333,
+      "numeric_low_ratio": 0.0
+    },
+    {
+      "page": 5,
+      "psm_chosen": 3,
+      "passes": 2,
+      "seconds": 24.03,
+      "mean_conf": 93.51,
+      "bp_removed": 7,
+      "unreadable_ratio": 0.075,
+      "numeric_low_ratio": 0.1
+    },
+    {
+      "page": 6,
+      "psm_chosen": 3,
+      "passes": 1,
+      "seconds": 14.6,
+      "mean_conf": 95.13,
+      "bp_removed": 6,
+      "unreadable_ratio": 0.0784,
+      "numeric_low_ratio": 0.0
+    },
+    {
+      "page": 7,
+      "psm_chosen": 3,
+      "passes": 2,
+      "seconds": 21.12,
+      "mean_conf": 94.22,
+      "bp_removed": 7,
+      "unreadable_ratio": 0.0455,
+      "numeric_low_ratio": 0.0714
+    },
+    {
+      "page": 8,
+      "psm_chosen": 3,
+      "passes": 1,
+      "seconds": 14.03,
+      "mean_conf": 95.07,
+      "bp_removed": 6,
+      "unreadable_ratio": 0.0244,
+      "numeric_low_ratio": 0.0
+    },
+    {
+      "page": 9,
+      "psm_chosen": 3,
+      "passes": 1,
+      "seconds": 12.56,
+      "mean_conf": 95.3,
+      "bp_removed": 6,
+      "unreadable_ratio": 0.0213,
+      "numeric_low_ratio": 0.0
+    },
+    {
+      "page": 10,
+      "psm_chosen": 6,
+      "passes": 2,
+      "seconds": 16.06,
+      "mean_conf": 91.3,
+      "bp_removed": 5,
+      "unreadable_ratio": 0.1111,
+      "numeric_low_ratio": 0.375
+    }
+  ],
+  "dates": [
+    {
+      "page": 1,
+      "date": "31st March, 2021",
+      "confidence": 95.2,
+      "risk": false
+    },
+    {
+      "page": 5,
+      "date": "31st March, 2021",
+      "confidence": 95.6,
+      "risk": false
+    },
+    {
+      "page": 5,
+      "date": "May, 2021",
+      "confidence": 96.0,
+      "risk": false
+    },
+    {
+      "page": 7,
+      "date": "11 May, 2021",
+      "confidence": 87.8,
+      "risk": false
+    },
+    {
+      "page": 8,
+      "date": "March 31, 2021",
+      "confidence": 95.6,
+      "risk": false
+    },
+    {
+      "page": 10,
+      "date": "11% May, 2021",
+      "confidence": 91.0,
+      "risk": true
+    }
+  ],
+  "names": [
+    {
+      "page": 1,
+      "name": "Nibsh Lbhani & Associates",
+      "confidence": 53.5,
+      "risk": true
+    },
+    {
+      "page": 1,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 79.2,
+      "risk": true
+    },
+    {
+      "page": 1,
+      "name": "Savani Financials Limited",
+      "confidence": 95.0,
+      "risk": false
+    },
+    {
+      "page": 2,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 93.0,
+      "risk": false
+    },
+    {
+      "page": 3,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 92.7,
+      "risk": false
+    },
+    {
+      "page": 4,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 93.0,
+      "risk": false
+    },
+    {
+      "page": 5,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 92.7,
+      "risk": false
+    },
+    {
+      "page": 5,
+      "name": "Nilesh Lakhani & Associates",
+      "confidence": 94.8,
+      "risk": false
+    },
+    {
+      "page": 6,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 90.7,
+      "risk": false
+    },
+    {
+      "page": 6,
+      "name": "SAVANI FINANCIALS LIMITED",
+      "confidence": 94.6,
+      "risk": false
+    },
+    {
+      "page": 7,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 92.3,
+      "risk": false
+    },
+    {
+      "page": 7,
+      "name": "Nilesh Lakhani & Associates",
+      "confidence": 94.8,
+      "risk": false
+    },
+    {
+      "page": 7,
+      "name": "Naesh T. Lakhani",
+      "confidence": 80.7,
+      "risk": true
+    },
+    {
+      "page": 8,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 92.3,
+      "risk": false
+    },
+    {
+      "page": 9,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 93.7,
+      "risk": false
+    },
+    {
+      "page": 10,
+      "name": "Nilesh T. Lakhani",
+      "confidence": 92.7,
+      "risk": false
+    },
+    {
+      "page": 10,
+      "name": "Nilesh Lakhani & Associates",
+      "confidence": 94.6,
+      "risk": false
+    }
+  ],
+  "regs": [
+    {
+      "page": 1,
+      "identifier": "Members of Savani Financials Limited",
+      "confidence": 95.0,
+      "risk": false
+    },
+    {
+      "page": 5,
+      "identifier": "Firm Regn. No. 113817W",
+      "confidence": 93.5,
+      "risk": false
+    },
+    {
+      "page": 5,
+      "identifier": "Mem. N0.047459",
+      "confidence": 91.0,
+      "risk": false
+    },
+    {
+      "page": 7,
+      "identifier": "Firm Regn. No. 11381",
+      "confidence": 95.0,
+      "risk": false
+    },
+    {
+      "page": 7,
+      "identifier": "Mem. N0.047459",
+      "confidence": 92.0,
+      "risk": false
+    },
+    {
+      "page": 10,
+      "identifier": "Firm Regn. No. &4",
+      "confidence": 93.0,
+      "risk": true
+    },
+    {
+      "page": 10,
+      "identifier": "Mem. N0.047459 RY",
+      "confidence": 77.7,
+      "risk": true
+    }
+  ],
+  "udins": [
+    {
+      "page": 1,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 96.0,
+      "risk": true
+    },
+    {
+      "page": 2,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 95.2,
+      "risk": true
+    },
+    {
+      "page": 2,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 96.1,
+      "risk": true
+    },
+    {
+      "page": 4,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 96.0,
+      "risk": true
+    },
+    {
+      "page": 4,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 96.1,
+      "risk": true
+    },
+    {
+      "page": 5,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 93.5,
+      "risk": true
+    },
+    {
+      "page": 5,
+      "udin": "UDIN: 210",
+      "confidence": 85.5,
+      "risk": true
+    },
+    {
+      "page": 6,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 95.9,
+      "risk": true
+    },
+    {
+      "page": 7,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 80.0,
+      "risk": true
+    },
+    {
+      "page": 8,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 95.9,
+      "risk": true
+    },
+    {
+      "page": 9,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 95.1,
+      "risk": true
+    },
+    {
+      "page": 9,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 96.0,
+      "risk": true
+    },
+    {
+      "page": 10,
+      "udin": "UDIN: [Blank/Obscured by seal]",
+      "confidence": 91.0,
+      "risk": true
+    }
+  ],
+  "amounts": [
+    {
+      "page": 4,
+      "amount": "rs,",
+      "confidence": 96.1,
+      "risk": false
+    },
+    {
+      "page": 5,
+      "amount": "rs,",
+      "confidence": 96.1,
+      "risk": false
+    },
+    {
+      "page": 8,
+      "amount": "rs,",
+      "confidence": 95.9,
+      "risk": false
+    }
+  ],
+  "unreadable_regions": [
+    {
+      "page": 1,
+      "bbox": [
+        29.52,
+        43.67,
+        240.96,
+        78.94
+      ],
+      "conf": 53.5,
+      "text": "Nibsh Lbhani & Associates"
+    },
+    {
+      "page": 1,
+      "bbox": [
+        29.28,
+        108.94,
+        84.72,
+        116.38
+      ],
+      "conf": 90.0,
+      "text": "B.Com., F.C.A."
+    },
+    {
+      "page": 2,
+      "bbox": [
+        27.84,
+        112.31,
+        83.04,
+        119.75
+      ],
+      "conf": 86.5,
+      "text": "B.Com., F.C.A."
+    },
+    {
+      "page": 3,
+      "bbox": [
+        25.19,
+        113.97,
+        80.14,
+        121.17
+      ],
+      "conf": 75.0,
+      "text": "B.Com., F.C.A."
+    },
+    {
+      "page": 4,
+      "bbox": [
+        24.47,
+        56.88,
+        71.02,
+        81.84
+      ],
+      "conf": 42.0,
+      "text": "Nibsh"
+    },
+    {
+      "page": 4,
+      "bbox": [
+        24.95,
+        114.23,
+        80.14,
+        121.67
+      ],
+      "conf": 88.0,
+      "text": "B.Com., F.C.A."
+    },
+    {
+      "page": 4,
+      "bbox": [
+        305.45,
+        754.04,
+        334.25,
+        760.52
+      ],
+      "conf": 56.0,
+      "text": "hartered"
+    },
+    {
+      "page": 4,
+      "bbox": [
+        305.69,
+        765.08,
+        315.29,
+        769.64
+      ],
+      "conf": 55.0,
+      "text": "col"
+    },
+    {
+      "page": 4,
+      "bbox": [
+        300.65,
+        755.24,
+        304.49,
+        756.92
+      ],
+      "conf": 56.0,
+      "text": "a"
+    },
+    {
+      "page": 4,
+      "bbox": [
+        299.22,
+        761.96,
+        302.33,
+        764.12
+      ],
+      "conf": 49.0,
+      "text": "Fa}"
+    },
+    {
+      "page": 5,
+      "bbox": [
+        129.6,
+        32.39,
+        147.84,
+        53.27
+      ],
+      "conf": 44.0,
+      "text": "Sa"
+    },
+    {
+      "page": 5,
+      "bbox": [
+        10.32,
+        85.9,
+        233.52,
+        93.58
+      ],
+      "conf": 83.3,
+      "text": "B.Com., F.C.A. -"
+    },
+    {
+      "page": 5,
+      "bbox": [
+        162.24,
+        612.11,
+        223.92,
+        628.18
+      ],
+      "conf": 44.0,
+      "text": "M. No.-A7459 I pe)"
+    },
+    {
+      "page": 6,
+      "bbox": [
+        8.88,
+        87.1,
+        64.07,
+        94.54
+      ],
+      "conf": 81.0,
+      "text": "B.Com.,"
+    },
+    {
+      "page": 6,
+      "bbox": [
+        37.19,
+        168.69,
+        42.95,
+        179.72
+      ],
+      "conf": 96.0,
+      "text": "i)"
+    },
+    {
+      "page": 6,
+      "bbox": [
+        37.43,
+        205.16,
+        46.55,
+        215.96
+      ],
+      "conf": 82.0,
+      "text": "i)"
+    },
+    {
+      "page": 6,
+      "bbox": [
+        503.17,
+        591.0,
+        506.05,
+        592.92
+      ],
+      "conf": 74.0,
+      "text": "."
+    },
+    {
+      "page": 7,
+      "bbox": [
+        14.16,
+        87.1,
+        69.1,
+        94.53
+      ],
+      "conf": 78.0,
+      "text": "B.Com., F.C.A."
+    },
+    {
+      "page": 7,
+      "bbox": [
+        211.14,
+        598.88,
+        236.33,
+        606.79
+      ],
+      "conf": 51.0,
+      "text": "yntants"
+    },
+    {
+      "page": 8,
+      "bbox": [
+        7.92,
+        87.58,
+        62.87,
+        94.78
+      ],
+      "conf": 85.5,
+      "text": "B.Com., F.C.A."
+    },
+    {
+      "page": 9,
+      "bbox": [
+        8.88,
+        113.01,
+        63.58,
+        120.21
+      ],
+      "conf": 87.0,
+      "text": "B.Com., F.C.A."
+    },
+    {
+      "page": 10,
+      "bbox": [
+        9.12,
+        86.84,
+        232.03,
+        94.52
+      ],
+      "conf": 71.0,
+      "text": "B.Com., F.C.A. ."
+    },
+    {
+      "page": 10,
+      "bbox": [
+        37.67,
+        354.56,
+        225.55,
+        375.91
+      ],
+      "conf": 58.7,
+      "text": "Proprietor > \u201c3"
+    },
+    {
+      "page": 10,
+      "bbox": [
+        76.78,
+        384.07,
+        254.35,
+        407.1
+      ],
+      "conf": 46.7,
+      "text": "WMOULLSGARAA BLES C6"
+    }
+  ],
+  "chunks": [
+    {
+      "chunk_id": "48012bc3-7f6d-4821-8ba7-250032903114",
+      "group_id": "a3b662d2-f6b5-4bb5-bc8f-d1173496b140",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 1]\n\nOffice No. 7 & 8, 1s! Floor, Patel Shopping Centre\nSainath Road, Malad (W), Mumbai - 400 064\n0ff.:(91-22) 2888 7479-80 Resi:($1-22) 2864 9863\nE-mail : lakhanint@notmail.com\nNilesh T. Lakhani\nRef.: Date :\nINDEPENDENT AUDITOR\u2019S REPORT\nReport on the Standalone Financial Statements\nTo the Members of Savani Financials Limited\nOpinion\nWe have audited the accompanying standalone financial statements of SAVANI FINANCIALS\nLIMITED (\u201cthe Company\u201d), which comprise the Balance Sheet as at 31st March, 2021, the\nStatement of Profit and Loss, Statement of Changes in Equity, the Cash Flow Statement for the\nyear then ended and notes to the financial statements including summary of the significant\naccounting policies and other explanatory information.\nIn our opinion and to the best of our information and according to the explanations given to us,\nthe aforesaid standalone financial statements give the information required by the Act in the\nmanner so required and give a true and fair view in conformity with the accounting principles\ngenerally accepted in India, of the state of affairs of the Company as at 31st March, 2021, its",
+      "embed_text": "Ref.: Date :\nINDEPENDENT AUDITOR\u2019S REPORT\nReport on the Standalone Financial Statements\nTo the Members of Savani Financials Limited\nOpinion\nWe have audited the accompanying standalone financial statements of SAVANI FINANCIALS\nLIMITED (\u201cthe Company\u201d), which comprise the Balance Sheet as at 31st March, 2021, the\nStatement of Profit and Loss, Statement of Changes in Equity, the Cash Flow Statement for the\nyear then ended and notes to the financial statements including summary of the significant\naccounting policies and other explanatory information.\nIn our opinion and to the best of our information and according to the explanations given to us,\nthe aforesaid standalone financial statements give the information required by the Act in the\nmanner so required and give a true and fair view in conformity with the accounting principles\ngenerally accepted in India, of the state of affairs of the Company as at 31st March, 2021, its",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 1,
+      "bbox": [
+        29.52,
+        48.58,
+        551.16,
+        405.58
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 92.71,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "B.Com., F.C.A.",
+      "unreadable_bboxes": [
+        [
+          29.16,
+          108.68,
+          84.6,
+          116.24
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.05,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "b3ce26b8-a6be-40d6-a1f2-8eca702382bf",
+      "group_id": "50772b2b-63e5-4fdb-877e-4cce685fbbb2",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 1]\n\nmanner so required and give a true and fair view in conformity with the accounting principles\ngenerally accepted in India, of the state of affairs of the Company as at 31st March, 2021, its\nprofit, changes in equity and its cash flows for the year ended on that date.\nBasis for Opinion\nWe conducted our audit in accordance with the Standards on Auditing specified under Section\n143(10) of the Act. Our responsibilities under those Standards are further described in the\nResponsibilities for the Audit of the Standalone Financial Statements\u2019 section of our\nreport. We are independent of the Company in accordance with the Code of Ethics issued by the\nInstitute of Chartered Accountants of India together with the ethical requirements that are\nrelevant to our audit of the standalone financial statements under the provisions of the\nCompanies Act, 2013 and the Rules thereunder, and we have fulfilled our other ethical\nresponsibilities in accordance with these requirements and the Code of Ethics. We believe that\nthe audit evidence we have obtained is sufficient and appropriate to provide a basis for our\nopinion.\nKey Audit Matters",
+      "embed_text": "manner so required and give a true and fair view in conformity with the accounting principles\ngenerally accepted in India, of the state of affairs of the Company as at 31st March, 2021, its\nprofit, changes in equity and its cash flows for the year ended on that date.\nBasis for Opinion\nWe conducted our audit in accordance with the Standards on Auditing specified under Section\n143(10) of the Act. Our responsibilities under those Standards are further described in the\nResponsibilities for the Audit of the Standalone Financial Statements\u2019 section of our\nreport. We are independent of the Company in accordance with the Code of Ethics issued by the\nInstitute of Chartered Accountants of India together with the ethical requirements that are\nrelevant to our audit of the standalone financial statements under the provisions of the\nCompanies Act, 2013 and the Rules thereunder, and we have fulfilled our other ethical\nresponsibilities in accordance with these requirements and the Code of Ethics. We believe that\nthe audit evidence we have obtained is sufficient and appropriate to provide a basis for our\nopinion.\nKey Audit Matters",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 1,
+      "bbox": [
+        51.12,
+        377.15,
+        515.52,
+        618.27
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.71,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "109fb47d-26b2-4e65-8fac-0bf2cce2f482",
+      "group_id": "2db2e91b-b941-471c-9545-4482144156d5",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 1]\n\nthe audit evidence we have obtained is sufficient and appropriate to provide a basis for our\nopinion.\nKey Audit Matters\nKey audit matters are those matters that, in our professional judgment, were of most significance\nin our audit of the standalone financial statements of the current period. These matters were\naddressed in the context of our audit of the standalone financial statements as a whole, and in\nforming our opinion thereon, and we do not provide a separate opinion on these matters.\nWe have determined that there are no key audit matters to communicate in our report.",
+      "embed_text": "the audit evidence we have obtained is sufficient and appropriate to provide a basis for our\nopinion.\nKey Audit Matters\nKey audit matters are those matters that, in our professional judgment, were of most significance\nin our audit of the standalone financial statements of the current period. These matters were\naddressed in the context of our audit of the standalone financial statements as a whole, and in\nforming our opinion thereon, and we do not provide a separate opinion on these matters.\nWe have determined that there are no key audit matters to communicate in our report.",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 1,
+      "bbox": [
+        49.68,
+        566.09,
+        513.0,
+        723.0
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.77,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "ace27fc7-15bf-43df-a17f-c42c697d9a27",
+      "group_id": "598c1e37-f51a-4598-a1b0-ffd1e28d282b",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 2]\n\nOffice No. 7 & 8, ist Floor, Patel Shopping Centre,\nSainath Road, Malad (W), Mumbai - 400 064\n0ff.:(91-22) 2888 7479-80 Resi:(91-22) 2864 9863\nE-mail :\nNibsh cLabhert & Associates\nCHARTERED ACCOUNTANTS\nNilesh T. Lakhani\nRef.: Date :\nInformation Other than the Standalone Financial Statements and Report Thereon\nThe Board of Directors is responsible for the preparation of the other information.\nThe other information comprises the information included in the Report including\nAnnexures thereto, Management Discussion and Analysis, but does not include the standalone\nfinancial statements and our report thereon, which we obtained prior to the date of\nthis auditor\u2019s report and Secretarial audit report, which is expected to be made available to us\nafter that date.\nOur opinion on the standalone financial statements does not cover the other information and\nwe do not express any form of assurance conclusion thereon.\nIn connection with our audit of the standalone financial statements, our responsibility is to read\nthe other information identified above when it becomes available and, in doing so, consider",
+      "embed_text": "E-mail :\nNibsh cLabhert & Associates\nRef.: Date :\nInformation Other than the Standalone Financial Statements and Report Thereon\nThe Board of Directors is responsible for the preparation of the other information.\nThe other information comprises the information included in the Report including\nAnnexures thereto, Management Discussion and Analysis, but does not include the standalone\nfinancial statements and our report thereon, which we obtained prior to the date of\nthis auditor\u2019s report and Secretarial audit report, which is expected to be made available to us\nafter that date.\nOur opinion on the standalone financial statements does not cover the other information and\nwe do not express any form of assurance conclusion thereon.\nIn connection with our audit of the standalone financial statements, our responsibility is to read\nthe other information identified above when it becomes available and, in doing so, consider",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 2,
+      "bbox": [
+        27.72,
+        48.6,
+        549.36,
+        356.0
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 92.42,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "B.Com.. F.C.A.\nA",
+      "unreadable_bboxes": [
+        [
+          27.72,
+          112.31,
+          83.16,
+          119.87
+        ],
+        [
+          300.6,
+          48.6,
+          384.48,
+          102.23
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.0952,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "ec03f0df-efa3-4d85-932e-8157c857962f",
+      "group_id": "e65153b7-c628-4496-87b9-d0b3192bf01b",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 2]\n\nIn connection with our audit of the standalone financial statements, our responsibility is to read\nthe other information identified above when it becomes available and, in doing so, consider\nwhether the other information is materially inconsistent with the standalone financial\nstatements or our knowledge obtained during the course of our audit or otherwise appears to\nbe materially misstated.\nIf, based on the work we have performed, we conclude that there is a material misstatement of\nthis other information, we are required to report that fact. We have nothing to report in this\nregard.\nResponsibilities of Management and Those Charged with Governance for the Standalone\nFinancial Statements\nThe Company\u2019s Board of Directors is responsible for the matters stated in Section 134(5) of the\nCompanies Act, 2013 (\u201cthe Act\u201d) with respect to the preparation of these standalone financial\nstatements that give a true and fair view of the financial position, financial performance, changes\nin equity and cash flows of the Company in accordance with the accounting principles generally\naccepted in India, including the Accounting Standards specified under Section 133 of the Act,",
+      "embed_text": "In connection with our audit of the standalone financial statements, our responsibility is to read\nthe other information identified above when it becomes available and, in doing so, consider\nwhether the other information is materially inconsistent with the standalone financial\nstatements or our knowledge obtained during the course of our audit or otherwise appears to\nbe materially misstated.\nIf, based on the work we have performed, we conclude that there is a material misstatement of\nthis other information, we are required to report that fact. We have nothing to report in this\nregard.\nResponsibilities of Management and Those Charged with Governance for the Standalone\nFinancial Statements\nThe Company\u2019s Board of Directors is responsible for the matters stated in Section 134(5) of the\nCompanies Act, 2013 (\u201cthe Act\u201d) with respect to the preparation of these standalone financial\nstatements that give a true and fair view of the financial position, financial performance, changes\nin equity and cash flows of the Company in accordance with the accounting principles generally\naccepted in India, including the Accounting Standards specified under Section 133 of the Act,",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 2,
+      "bbox": [
+        53.28,
+        328.65,
+        515.16,
+        573.42
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.54,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "d53c73b4-0782-4d3d-a929-9a7dcd3158af",
+      "group_id": "5fd92079-f683-41b1-9129-67f94511509f",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 2]\n\nin equity and cash flows of the Company in accordance with the accounting principles generally\naccepted in India, including the Accounting Standards specified under Section 133 of the Act,\nread with Rule 7 of the Companies (Accounts) Rules, 2014. This responsibility also includes\nmaintenance of adequate accounting records in accordance with the provisions of the Act for\nsafeguarding of the assets of the Company and for preventing and detecting frauds and other\nirregularities; selection and application of appropriate accounting policies; making judgments\nand estimates that are reasonable and prudent; and design, implementation and maintenance of\nadequate internal financial controls, that were operating effectively for ensuring the accuracy\nand completeness of the accounting records, relevant to the preparation and presentation of the\nstandalone financial statements that give a true and fair view and are free from material\nmisstatement, whether due to fraud or error.",
+      "embed_text": "in equity and cash flows of the Company in accordance with the accounting principles generally\naccepted in India, including the Accounting Standards specified under Section 133 of the Act,\nread with Rule 7 of the Companies (Accounts) Rules, 2014. This responsibility also includes\nmaintenance of adequate accounting records in accordance with the provisions of the Act for\nsafeguarding of the assets of the Company and for preventing and detecting frauds and other\nirregularities; selection and application of appropriate accounting policies; making judgments\nand estimates that are reasonable and prudent; and design, implementation and maintenance of\nadequate internal financial controls, that were operating effectively for ensuring the accuracy\nand completeness of the accounting records, relevant to the preparation and presentation of the\nstandalone financial statements that give a true and fair view and are free from material\nmisstatement, whether due to fraud or error.",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 2,
+      "bbox": [
+        52.92,
+        546.06,
+        513.72,
+        692.57
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.85,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "262c50bb-ad3b-41a4-acd6-a4f78d88f234",
+      "group_id": "ecbaaf59-2693-41ca-9efd-dd4762cf2172",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 3]\n\nOffice No. 7 & 8, 1st Floor, Patel Shopping Centr\nSainath Road, Malad (W), Mumbai - 400 06\n0ff.:(91-22) 2888 7479-80 Resi:(91-22) 2864 986\nE-mail : lakhanint@hotmail.com\nCHARTERED ACCOUNTANTS\nNilesh T. Lakhani\nRet.: Date :\nIn preparing the standalone financial statements, management is responsible for assessing the\nCompany\u2019s ability to continue as a going concern, disclosing, as applicable, matters related to\ngoing concern and using the going concern basis of accounting unless management either\nintends to liquidate the Company or to cease operations, or has no realistic alternative but to do\nso. The Board of Directors are also responsible for overseeing the Company\u2019s financial reporting\nprocess.\nAuditor\u2019s Responsibility for the Audit of the Standalone Financial Statements\nOur objectives are to obtain reasonable assurance about whether the standalone financial\nstatements as a whole are free from material misstatement, whether due to fraud or error, and\nto issue an report that includes our opinion. Reasonable assurance is a high level of\nassurance, but is not a guarantee that an audit conducted in accordance with SAs will always",
+      "embed_text": "Ret.: Date :\nIn preparing the standalone financial statements, management is responsible for assessing the\nCompany\u2019s ability to continue as a going concern, disclosing, as applicable, matters related to\ngoing concern and using the going concern basis of accounting unless management either\nintends to liquidate the Company or to cease operations, or has no realistic alternative but to do\nso. The Board of Directors are also responsible for overseeing the Company\u2019s financial reporting\nprocess.\nAuditor\u2019s Responsibility for the Audit of the Standalone Financial Statements\nOur objectives are to obtain reasonable assurance about whether the standalone financial\nstatements as a whole are free from material misstatement, whether due to fraud or error, and\nto issue an report that includes our opinion. Reasonable assurance is a high level of\nassurance, but is not a guarantee that an audit conducted in accordance with SAs will always",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 3,
+      "bbox": [
+        25.19,
+        48.59,
+        541.28,
+        345.88
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 92.55,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "NiLsh Fe \u00bb OX\nB.Com., F.C.A.",
+      "unreadable_bboxes": [
+        [
+          24.47,
+          55.43,
+          373.57,
+          87.46
+        ],
+        [
+          25.19,
+          114.09,
+          79.9,
+          121.29
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.1,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "9143ef85-6d82-45b7-901d-8aef9fabb8c0",
+      "group_id": "fa227ab8-3c34-498d-9a8d-a390b1eb3aef",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 3]\n\nto issue an report that includes our opinion. Reasonable assurance is a high level of\nassurance, but is not a guarantee that an audit conducted in accordance with SAs will always\ndetect a material misstatement when it exists. Misstatements can arise from fraud or error and\nare considered material if, individually or in the aggregate, they could reasonably be expected\nto influence the economic decisions of users taken on the basis of these Standalone financial\nstatements.\nAs part of an audit in accordance with SAs, we exercise professional judgment and maintain\nprofessional scepticism throughout the audit. We also:\ne Identify and assess the risks of material misstatement of the standalone financial\nstatements, whether due to fraud or error, design and perform audit procedures\nresponsive to those risks, and obtain audit evidence that is sufficient and appropriate to\nprovide a basis for our opinion. The risk of not detecting a material misstatement\nresulting from fraud is higher than for one resulting from error, as fraud may involve\ncollusion, forgery, intentional omissions, misrepresentations, or the override of internal\ncontrol.",
+      "embed_text": "to issue an report that includes our opinion. Reasonable assurance is a high level of\nassurance, but is not a guarantee that an audit conducted in accordance with SAs will always\ndetect a material misstatement when it exists. Misstatements can arise from fraud or error and\nare considered material if, individually or in the aggregate, they could reasonably be expected\nto influence the economic decisions of users taken on the basis of these Standalone financial\nstatements.\nAs part of an audit in accordance with SAs, we exercise professional judgment and maintain\nprofessional scepticism throughout the audit. We also:\ne Identify and assess the risks of material misstatement of the standalone financial\nstatements, whether due to fraud or error, design and perform audit procedures\nresponsive to those risks, and obtain audit evidence that is sufficient and appropriate to\nprovide a basis for our opinion. The risk of not detecting a material misstatement\nresulting from fraud is higher than for one resulting from error, as fraud may involve\ncollusion, forgery, intentional omissions, misrepresentations, or the override of internal\ncontrol.",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 3,
+      "bbox": [
+        53.26,
+        319.96,
+        514.29,
+        547.43
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.29,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "a573f2f6-7eb9-44b8-9433-ca16081d2e2a",
+      "group_id": "bc572c79-0adc-4fd2-986c-94ee8621e188",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 3]\n\nresulting from fraud is higher than for one resulting from error, as fraud may involve\ncollusion, forgery, intentional omissions, misrepresentations, or the override of internal\ncontrol.\n\u00a2 Obtain an understanding of internal financial controls relevant to the audit in order to\ndesign audit procedures that are appropriate in the circumstances. Under section 143(3)(i)\nof the Act, we are also responsible for expressing our opinion on whether the Company\nhas adequate internal financial controls system in place and the operating effectiveness\nof such controls.\n\u00a2 Evaluate the appropriateness of accounting policies used and the reasonableness of\naccounting estimates and related disclosures made by management.\n* Conclude on the appropriateness of use of the going concern basis of\naccounting and, based on the audit evidence obtained, whether a material uncertainty\nexists related to events or conditions that may cast significant doubt on the Company\u2019s\nability to continue as a going concern. If we conclude that a material uncertainty exists,\nwe are required to draw attention in our report to the related disclosures in the\nstandalone financial statements or, if s",
+      "embed_text": "resulting from fraud is higher than for one resulting from error, as fraud may involve\ncollusion, forgery, intentional omissions, misrepresentations, or the override of internal\ncontrol.\n\u00a2 Obtain an understanding of internal financial controls relevant to the audit in order to\ndesign audit procedures that are appropriate in the circumstances. Under section 143(3)(i)\nof the Act, we are also responsible for expressing our opinion on whether the Company\nhas adequate internal financial controls system in place and the operating effectiveness\nof such controls.\n\u00a2 Evaluate the appropriateness of accounting policies used and the reasonableness of\naccounting estimates and related disclosures made by management.\n* Conclude on the appropriateness of use of the going concern basis of\naccounting and, based on the audit evidence obtained, whether a material uncertainty\nexists related to events or conditions that may cast significant doubt on the Company\u2019s\nability to continue as a going concern. If we conclude that a material uncertainty exists,\nwe are required to draw attention in our report to the related disclosures in the\nstandalone financial statements or, if s",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 3,
+      "bbox": [
+        67.3,
+        511.8,
+        513.93,
+        758.34
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.13,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "e1dae510-fcdb-49c6-b025-3baab608fb07",
+      "group_id": "3d8e227b-7723-4dc9-bea0-f7c316701b7a",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 4]\n\nc Office No. 7 & 8, 1st Floor, Patel Shopping Centre,\nSainath Road, Malad (W), Mumbai - 400 064\nN.L ae / abl, ans 0ff.(91-22) 2888 7479-80 Resi:(91-22) 2864 9863\nE-mail : lakhanint@hotmail.com\nCHARTERED ACCOUNTANTS\nNilesh T. Lakhani\nRef.: Date :\nopinion. Our conclusions are based on the audit evidence obtained up to the date of our\nauditor\u2019s report. However, future events or conditions may cause the Company to cease to\ncontinue as a going concern.\n\u00a2 Evaluate the overall presentation, structure and content of the standalone financial statements,\nincluding the disclosures, and whether the standalone financial statements represent the\nunderlying transactions and events in a manner that achieves fair presentation.\nWe communicate with those charged with governance regarding, among other matters, the\nplanned scope and timing of the audit and significant audit findings, including any significant\ndeficiencies in internal control that we identify during our audit.\nWe also provide those charged with governance with a statement that we have complied with\nrelevant ethical requirements regarding independence, and to communicate with them all",
+      "embed_text": "N.L ae / abl, ans 0ff.(91-22) 2888 7479-80 Resi:(91-22) 2864 9863\nRef.: Date :\nopinion. Our conclusions are based on the audit evidence obtained up to the date of our\nauditor\u2019s report. However, future events or conditions may cause the Company to cease to\ncontinue as a going concern.\n\u00a2 Evaluate the overall presentation, structure and content of the standalone financial statements,\nincluding the disclosures, and whether the standalone financial statements represent the\nunderlying transactions and events in a manner that achieves fair presentation.\nWe communicate with those charged with governance regarding, among other matters, the\nplanned scope and timing of the audit and significant audit findings, including any significant\ndeficiencies in internal control that we identify during our audit.\nWe also provide those charged with governance with a statement that we have complied with\nrelevant ethical requirements regarding independence, and to communicate with them all",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 4,
+      "bbox": [
+        10.8,
+        48.0,
+        546.36,
+        346.3
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 91.95,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "B.Com., F.C.A.",
+      "unreadable_bboxes": [
+        [
+          24.95,
+          114.23,
+          80.14,
+          121.67
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.0526,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "49d48210-52ed-41c8-bc47-61d020c1e95c",
+      "group_id": "fc89d833-0166-48f1-b220-1439d0f72ff9",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 4]\n\nWe also provide those charged with governance with a statement that we have complied with\nrelevant ethical requirements regarding independence, and to communicate with them all\nrelationships and other matters that may reasonably be thought to bear on our independence,\nand where applicable, related safeguards.\nFrom the matters communicated with those charged with governance, we determine those\nmatters that were of most significance in the audit of the standalone financial statements of the\ncurrent period and are therefore the key audit matters. We describe these matters in our\nauditor\u2019s report unless law or regulation precludes public disclosure about the matter or when,\nin extremely rare circumstances, we determine thata matter should not be communicated in our\nreport because the adverse consequences of doing so would reasonably be expected to outweigh\nthe public interest benefits of such communication.\nReport on Other Legal and Regulatory Requirements\nAs required by the Companies (Auditor\u2019s Report) Order, 2016 (\u201cthe Order\u201d) issued by the\nCentral Government of India in terms of sub-section (11) of section 143 of the Act we give in the",
+      "embed_text": "We also provide those charged with governance with a statement that we have complied with\nrelevant ethical requirements regarding independence, and to communicate with them all\nrelationships and other matters that may reasonably be thought to bear on our independence,\nand where applicable, related safeguards.\nFrom the matters communicated with those charged with governance, we determine those\nmatters that were of most significance in the audit of the standalone financial statements of the\ncurrent period and are therefore the key audit matters. We describe these matters in our\nauditor\u2019s report unless law or regulation precludes public disclosure about the matter or when,\nin extremely rare circumstances, we determine thata matter should not be communicated in our\nreport because the adverse consequences of doing so would reasonably be expected to outweigh\nthe public interest benefits of such communication.\nReport on Other Legal and Regulatory Requirements\nAs required by the Companies (Auditor\u2019s Report) Order, 2016 (\u201cthe Order\u201d) issued by the\nCentral Government of India in terms of sub-section (11) of section 143 of the Act we give in the",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 4,
+      "bbox": [
+        53.03,
+        321.1,
+        513.97,
+        550.53
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.71,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "240a7226-3aa0-4652-98a3-2223af264080",
+      "group_id": "c0d4b71d-f3cb-4b02-8b90-f9731916f611",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 4]\n\nAs required by the Companies (Auditor\u2019s Report) Order, 2016 (\u201cthe Order\u201d) issued by the\nCentral Government of India in terms of sub-section (11) of section 143 of the Act we give in the\n\u201cAnnexure A\u201d - a statement on the matters specified in paragraphs 3 and 4 of the Order.\nAs required by Section 143 (3) of the Act, we report that:\n(a) sought and obtained all the information and explanations which to the best of\nour knowledge and belief were necessary for the purposes of our audit.\n(b) In our opinion, proper books of account as required by law have been kept by the\nCompany so far as it appears from our examination of those books.\n(c) The Balance Sheet, the Statement of Profit and Loss, Statement of Changes in Equity\nand the Cash Flow Statement dealt with by this Report are in agreement with the books\nof account.\ndd 4 | 48",
+      "embed_text": "As required by the Companies (Auditor\u2019s Report) Order, 2016 (\u201cthe Order\u201d) issued by the\nCentral Government of India in terms of sub-section (11) of section 143 of the Act we give in the\n\u201cAnnexure A\u201d - a statement on the matters specified in paragraphs 3 and 4 of the Order.\nAs required by Section 143 (3) of the Act, we report that:\n(a) sought and obtained all the information and explanations which to the best of\nour knowledge and belief were necessary for the purposes of our audit.\n(b) In our opinion, proper books of account as required by law have been kept by the\nCompany so far as it appears from our examination of those books.\n(c) The Balance Sheet, the Statement of Profit and Loss, Statement of Changes in Equity\nand the Cash Flow Statement dealt with by this Report are in agreement with the books\nof account.\ndd 4 | 48",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 4,
+      "bbox": [
+        53.03,
+        524.13,
+        513.73,
+        795.8
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 92.81,
+      "ocr_number_risk": true,
+      "ocr_corrections": 0,
+      "has_columns": true,
+      "unreadable_text": "&\no NS\n~f chartered \\O\nBl g\niq ATAS",
+      "unreadable_bboxes": [
+        [
+          321.53,
+          726.92,
+          326.81,
+          734.6
+        ],
+        [
+          284.1,
+          738.92,
+          353.44,
+          753.32
+        ],
+        [
+          280.74,
+          753.08,
+          356.32,
+          761.48
+        ],
+        [
+          278.82,
+          749.0,
+          357.04,
+          775.4
+        ],
+        [
+          309.05,
+          770.6,
+          337.85,
+          777.8
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.2941,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "e294cc95-e020-4ca4-9a36-c53a17ad29c6",
+      "group_id": "5eb2bacb-90ce-41d6-b39b-b243501cfef7",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 5]\n\nNibsh el &\nCHARTERED ACCOUNTANTS\nOffice No. 7 & 8, 1st Floor, Pate! Shopping Centre,\nSainath Road, Malad (W), Mumbai -\n0ff..(91-22) 2888 7479-80 Resi:(91-22) 2864 9863\nE-mail : lakhanint@hotmail.com\n400 064\nNilesh T. Lakhani\nRef.:\nii,\nDate :\nIn our opinion, the aforesaid standalone financial statements comply with the Accounting\nStandards specified under Section 133 of the Act, read with Rule 7 of the Companies\n(Accounts) Rules, 2014.\nOn the basis of the written representations received from the directors as on 31st March,\n2021 taken on record by the Board of Directors, none of the directors is disqualified as on\n31st March, 2021 from being appointed as a director in terms of Section 164 (2) of the Act.\nwith respect to the adequacy of the internal financial controls over financial reporting of\nthe Company and the operating effectiveness of such controls, refer to our separate\nin \u201cAnnexure B\u201d,\nwith respect to the other matters to be included in the report in accordance with\nthe requirements of Section 197(16) of the Act, as amended.\nCompany has not paid any remuneration to its directors. Accordingly, provisions of",
+      "embed_text": "Nibsh el &\n400 064\nRef.:\nii,\nDate :\nIn our opinion, the aforesaid standalone financial statements comply with the Accounting\nStandards specified under Section 133 of the Act, read with Rule 7 of the Companies\n(Accounts) Rules, 2014.\nOn the basis of the written representations received from the directors as on 31st March,\n2021 taken on record by the Board of Directors, none of the directors is disqualified as on\n31st March, 2021 from being appointed as a director in terms of Section 164 (2) of the Act.\nwith respect to the adequacy of the internal financial controls over financial reporting of\nthe Company and the operating effectiveness of such controls, refer to our separate\nin \u201cAnnexure B\u201d,\nwith respect to the other matters to be included in the report in accordance with\nthe requirements of Section 197(16) of the Act, as amended.\nCompany has not paid any remuneration to its directors. Accordingly, provisions of",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 5,
+      "bbox": [
+        10.44,
+        21.6,
+        531.72,
+        467.61
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 90.18,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "B.Com., F.C.A.",
+      "unreadable_bboxes": [
+        [
+          10.44,
+          85.68,
+          65.52,
+          93.23
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.0417,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "ae9ce825-d950-4b27-888c-73e8d6c03a3d",
+      "group_id": "c2698b4b-4d04-4964-89a0-1b065cd9ca21",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 5]\n\nthe requirements of Section 197(16) of the Act, as amended.\nCompany has not paid any remuneration to its directors. Accordingly, provisions of\nsection 197 regarding remuneration are not applicable to the Company.\nWith respect to the other matters to be included in the Auditor's Report in accordance with\nRule 11 of the Companies (Audit and Auditors) Rules, 2014, in our opinion and to the best\nof our information and according to the explanations given to us:\n. The Company has no pending litigations as at 31st March, 2021;\nThe Company did not have any long-term contracts including derivative contracts for\nwhich there were any material foreseeable losses.\nThere were no amounts which were required to be transferred to the Investor Education\nand Protection Fund by the Company.\nFor Nilesh Lakhani & Associates\nChartered Accountants\n(Firm Regn. No. 113817W,\nMem. N0.047459\nUDIN:\nPlace: Mumbai\nDate: May, 2021",
+      "embed_text": "the requirements of Section 197(16) of the Act, as amended.\nCompany has not paid any remuneration to its directors. Accordingly, provisions of\nsection 197 regarding remuneration are not applicable to the Company.\nWith respect to the other matters to be included in the Auditor's Report in accordance with\nRule 11 of the Companies (Audit and Auditors) Rules, 2014, in our opinion and to the best\nof our information and according to the explanations given to us:\n. The Company has no pending litigations as at 31st March, 2021;\nThe Company did not have any long-term contracts including derivative contracts for\nwhich there were any material foreseeable losses.\nThere were no amounts which were required to be transferred to the Investor Education\nand Protection Fund by the Company.\nFor Nilesh Lakhani & Associates\nChartered Accountants\n(Firm Regn. No. 113817W,\nMem. N0.047459\nUDIN:\nPlace: Mumbai\nDate: May, 2021",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 5,
+      "bbox": [
+        37.44,
+        313.9,
+        498.96,
+        727.16
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 94.68,
+      "ocr_number_risk": false,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "b0f7c562-e804-42d6-8ce1-5087e8fbd296",
+      "group_id": "e2737ef2-f20c-4485-8207-9d3f4db9bf4e",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 6]\n\nNiksh Lakhani\nCHARTERED ACCOUNTANTS\nSainath Road, Malad (W), Mumbai -\nE-mail :\nNilesh T. Lakhani\nDate :\n\u201cANNEXURE A\u201d TO THE INDEPENDENT AUDITOR\u2019S REPORT OF EVEN DATE ON THE\nSTANDALONE FINANCIAL STATEMENTS OF SAVANI FINANCIALS LIMITED\nvi)\nViii)\nix)\nThe company has no Fixed Assets during the year hence the requirements of clause 3(i)(a)\nto (c) are not applicable to the company.\nIn respect of its inventories:\nThe company has not carried any inventory during the year. Accordingly, clauses 3(ii) of\nthe Order are not applicable.\nThe company has not granted any loans, secured or unsecured to companies, firms or\nother parties covered in the register maintained under section 189 of the Act. Accordingly,\nthe clauses 3(iii) (a) to (c) of the Order are not applicable;\nThe Company has not granted any loans, made any investments and provided any\nguarantee or security to the parties covered by the provisions of section 185 and 186 of the\nCompanies Act 2013. Accordingly, the clause 3{iv) is not applicable to the company.\nThe Company has not accepted any deposit from public. We are informed by the\nmanagement and as examined by us no order has been passed by the Company Law Board",
+      "embed_text": "E-mail :\nDate :\n\u201cANNEXURE A\u201d TO THE INDEPENDENT AUDITOR\u2019S REPORT OF EVEN DATE ON THE\nSTANDALONE FINANCIAL STATEMENTS OF SAVANI FINANCIALS LIMITED\nvi)\nViii)\nix)\nThe company has no Fixed Assets during the year hence the requirements of clause 3(i)(a)\nto (c) are not applicable to the company.\nIn respect of its inventories:\nThe company has not carried any inventory during the year. Accordingly, clauses 3(ii) of\nthe Order are not applicable.\nThe company has not granted any loans, secured or unsecured to companies, firms or\nother parties covered in the register maintained under section 189 of the Act. Accordingly,\nthe clauses 3(iii) (a) to (c) of the Order are not applicable;\nThe Company has not granted any loans, made any investments and provided any\nguarantee or security to the parties covered by the provisions of section 185 and 186 of the\nCompanies Act 2013. Accordingly, the clause 3{iv) is not applicable to the company.\nThe Company has not accepted any deposit from public. We are informed by the\nmanagement and as examined by us no order has been passed by the Company Law Board",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 6,
+      "bbox": [
+        8.4,
+        30.95,
+        498.61,
+        697.06
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 93.02,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "B.Com.,\ni)\ni)",
+      "unreadable_bboxes": [
+        [
+          8.88,
+          87.1,
+          64.07,
+          94.54
+        ],
+        [
+          37.19,
+          168.69,
+          42.95,
+          179.72
+        ],
+        [
+          37.43,
+          205.16,
+          46.55,
+          215.96
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.1111,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "e897b704-4e3c-4c50-9388-5a5838801546",
+      "group_id": "98315fbb-c7ac-41f7-b1ec-fb3c416536be",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 6]\n\nThe Company has not accepted any deposit from public. We are informed by the\nmanagement and as examined by us no order has been passed by the Company Law Board\nor National Company Law Tribunal or Reserve Bank of India or any court or any other\nTribunal.\nAs per the information and explanation given to us and as verified by us, the Central\nGovernment has not prescribed the maintenance of Cost records pursuant to the rules\nmade under section 148 (1) of the Act, 2013.\na) is regular in depositing undisputed statutory dues, including Provident\nFund, Employees\u2019 State Insurance, Income Tax, Sales-Tax, Wealth Tax, Service Tax,\nduty of customs, duty of excise, value added tax, cess, goods and service tax and any\nother statutory dues with appropriate authorities, where applicable. According to the\ninformation and explanations given to us, there are no undisputed amounts payable\nin respect of such statutory dues which have remained outstanding as at 31st March,\n2021 for a period of more than six months from the date they became payable.\nb) According to the records of the company, there are no dues outstanding in respect of",
+      "embed_text": "The Company has not accepted any deposit from public. We are informed by the\nmanagement and as examined by us no order has been passed by the Company Law Board\nor National Company Law Tribunal or Reserve Bank of India or any court or any other\nTribunal.\nAs per the information and explanation given to us and as verified by us, the Central\nGovernment has not prescribed the maintenance of Cost records pursuant to the rules\nmade under section 148 (1) of the Act, 2013.\na) is regular in depositing undisputed statutory dues, including Provident\nFund, Employees\u2019 State Insurance, Income Tax, Sales-Tax, Wealth Tax, Service Tax,\nduty of customs, duty of excise, value added tax, cess, goods and service tax and any\nother statutory dues with appropriate authorities, where applicable. According to the\ninformation and explanations given to us, there are no undisputed amounts payable\nin respect of such statutory dues which have remained outstanding as at 31st March,\n2021 for a period of more than six months from the date they became payable.\nb) According to the records of the company, there are no dues outstanding in respect of",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 6,
+      "bbox": [
+        65.75,
+        368.09,
+        499.33,
+        598.2
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.53,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "db3352b6-473b-4e40-8655-d01a98bd9910",
+      "group_id": "50737c8a-eb32-4a1a-a173-81374d067be6",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 6]\n\n2021 for a period of more than six months from the date they became payable.\nb) According to the records of the company, there are no dues outstanding in respect of\nincome-tax, sales-tax, wealth-tax, service tax, duty of customs, duty of excise, value\nadded tax, cess and goods and service tax on account of any dispute.\nThe company does not have any borrowings from Financial Institutions, bank or\ngovernment nor has it raised money by way of debentures. Accordingly, paragraph 3 (viii)\nof the Order is not applicable to the Company.\nThe Company has neither raised money by way of initial public offer nor has the Company\nobtained any term loans. Accordingly, the clauses 3(ix) of the Order are not applicable.\nOffice No, 7 & 8, 1st Floor, Patel Shopping Centre,\n400 064.\n0ff.:(91-22) 2888 7479-80 Resi:(81-22) 2864 9863",
+      "embed_text": "2021 for a period of more than six months from the date they became payable.\nb) According to the records of the company, there are no dues outstanding in respect of\nincome-tax, sales-tax, wealth-tax, service tax, duty of customs, duty of excise, value\nadded tax, cess and goods and service tax on account of any dispute.\nThe company does not have any borrowings from Financial Institutions, bank or\ngovernment nor has it raised money by way of debentures. Accordingly, paragraph 3 (viii)\nof the Order is not applicable to the Company.\nThe Company has neither raised money by way of initial public offer nor has the Company\nobtained any term loans. Accordingly, the clauses 3(ix) of the Order are not applicable.\n400 064.",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 6,
+      "bbox": [
+        65.99,
+        20.64,
+        530.29,
+        712.18
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 93.41,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": ".",
+      "unreadable_bboxes": [
+        [
+          503.17,
+          591.0,
+          506.05,
+          592.92
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.0769,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "451fde52-6296-49b4-81f6-e673332ba8a2",
+      "group_id": "6e748b8a-f08d-4b90-8b7d-e574bc7d79fb",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 7]\n\nOffice No. 7 & 8, 1st Floor, Patel Shopping Centre,\nSainath Road, Malad (W), Mumbai - 400 064.\n0f.:(91-22) 2888 7479-60 Resi:(91-22) 2864 9863\nE-mail : lakhanint@hotmail.com\nLakhani\nCHARTERED ACCOUNTANTS\nNilesh T. Lakhani\nRet.: Date :\nx) On the basis of our examination and according to the information and explanations given\nto us, and based on our examination of the records no fraud by the Company or any fraud\non the company by its officers or employees has been noticed or reported during the year,\nnor have we been informed of anv such case by the management.\nxi) |The company has not paid managerial remuneration, accordingly the provisions of section\n197 read with Schedule V of the Companies Act, 2013 are not applicable.\nxii) In our opinion, the company is not a Nidhi Company. Therefore, the provisions of clause\n3(xii) of the Order are not applicable to the company.\nxiii) According to the information and explanations given to us and based on our examination\nof the records, the Company has not dealt in any transactions with the related parties,\ntherefore provisions of Section 188 and 177 of the Companies Act 2013 are not applicable\nto the Company.",
+      "embed_text": "Lakhani\nRet.: Date :\nx) On the basis of our examination and according to the information and explanations given\nto us, and based on our examination of the records no fraud by the Company or any fraud\non the company by its officers or employees has been noticed or reported during the year,\nnor have we been informed of anv such case by the management.\nxi) |The company has not paid managerial remuneration, accordingly the provisions of section\n197 read with Schedule V of the Companies Act, 2013 are not applicable.\nxii) In our opinion, the company is not a Nidhi Company. Therefore, the provisions of clause\n3(xii) of the Order are not applicable to the company.\nxiii) According to the information and explanations given to us and based on our examination\nof the records, the Company has not dealt in any transactions with the related parties,\ntherefore provisions of Section 188 and 177 of the Companies Act 2013 are not applicable\nto the Company.",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 7,
+      "bbox": [
+        14.16,
+        21.11,
+        535.29,
+        320.31
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 91.45,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "B.Com., F.C.A.",
+      "unreadable_bboxes": [
+        [
+          14.16,
+          87.1,
+          69.1,
+          94.53
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.0476,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "87468e40-4d71-4878-b17b-55b90ef1b693",
+      "group_id": "854de6a3-bf75-4ae3-9409-68ebf88080af",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 7]\n\nof the records, the Company has not dealt in any transactions with the related parties,\ntherefore provisions of Section 188 and 177 of the Companies Act 2013 are not applicable\nto the Company.\nxiv) According to the information and explanations given to us and based on our examination\nof the records, the Company has not made any preferential allotment / private placement\nof shares or fully or partly convertible dentures during the year under review.\nAccordingly, provisions of clause (xiv) of Para 3 of the Order are not applicable to the\nCompany.\nxv) According to the information and explanations given to us, and based on our examination\nof the records the Company has not entered into any non-cash transactions with the\ndirectors or persons connected with him. Accordingly, provisions of clause (xv) of Para 3\nof the Order are not applicable to the Company\nxvi) The Company being a Non-Banking Financial Company (NBFC), is registered with\nReserve Bank of India (RBI), as per the requirements of Section 45-IA of the Reserve Bank\nof India Act, 1934.\nFor Nilesh Lakhani & Associates\nChartered Accountants\n(Firm Regn. No. 11381\nCharteres\n(Naesh T. Lakhani)\nPr@prietor\nMem. N0.047459\nUDIN:",
+      "embed_text": "of the records, the Company has not dealt in any transactions with the related parties,\ntherefore provisions of Section 188 and 177 of the Companies Act 2013 are not applicable\nto the Company.\nxiv) According to the information and explanations given to us and based on our examination\nof the records, the Company has not made any preferential allotment / private placement\nof shares or fully or partly convertible dentures during the year under review.\nAccordingly, provisions of clause (xiv) of Para 3 of the Order are not applicable to the\nCompany.\nxv) According to the information and explanations given to us, and based on our examination\nof the records the Company has not entered into any non-cash transactions with the\ndirectors or persons connected with him. Accordingly, provisions of clause (xv) of Para 3\nof the Order are not applicable to the Company\nxvi) The Company being a Non-Banking Financial Company (NBFC), is registered with\nReserve Bank of India (RBI), as per the requirements of Section 45-IA of the Reserve Bank\nof India Act, 1934.\nFor Nilesh Lakhani & Associates\nChartered Accountants\n(Firm Regn. No. 11381\nCharteres\n(Naesh T. Lakhani)\nPr@prietor\nMem. N0.047459\nUDIN:",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 7,
+      "bbox": [
+        43.19,
+        281.2,
+        503.85,
+        680.93
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 92.86,
+      "ocr_number_risk": false,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "yntants",
+      "unreadable_bboxes": [
+        [
+          211.14,
+          598.88,
+          236.33,
+          606.79
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.0417,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "6e48966c-aa79-4a78-808a-a30d5a574c54",
+      "group_id": "3bac9229-a019-4781-ac63-522d5cbef17e",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 7]\n\nof India Act, 1934.\nFor Nilesh Lakhani & Associates\nChartered Accountants\n(Firm Regn. No. 11381\nCharteres\n(Naesh T. Lakhani)\nPr@prietor\nMem. N0.047459\nUDIN:\nPlace: Mumbai\nDate: 11 May, 2021",
+      "embed_text": "of India Act, 1934.\nFor Nilesh Lakhani & Associates\nChartered Accountants\n(Firm Regn. No. 11381\nCharteres\n(Naesh T. Lakhani)\nPr@prietor\nMem. N0.047459\nUDIN:\nPlace: Mumbai\nDate: 11 May, 2021",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 7,
+      "bbox": [
+        71.5,
+        499.3,
+        235.13,
+        724.6
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 89.66,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "yntants",
+      "unreadable_bboxes": [
+        [
+          211.14,
+          598.88,
+          236.33,
+          606.79
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.0833,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "5d0a63bc-7dd4-4b38-b0b9-2f655521aa19",
+      "group_id": "9a2bc187-9b24-4e97-ba62-124e93b7a87d",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 8]\n\nOffice No. 7 & 8, 1st Floor, Patel Shopping Centre,\nSainath Road, Malad (W), Mumbai - 400 064.\n0ff.:(91-22) 2888 7479-80 Resi:(91-22) 2864 9863\nE-mail :\nNilesh Lakhani &. Associates\nCHARTERED ACCOUNTANTS\nNilesh T. Lakhani\nDate :\n\u201cANNEXURE B\u201d TO THE INDEPENDENT AUDITOR\u2019S REPORT OF EVEN DATE ON\nTHE STANDALONE FINANCIAL STATEMENTS OF SAVANI FINANCIALS\nLIMITED\nReport on the Internal Financial Controls under Clause {i) of Sub-section 3 of Section 143\nof the Companies Act, 2013 (\u201cthe Act\u201d)\nWe have audited the internal financial controls over financial reporting of SAVANI\nFINANCIALS LIMITED (\u201cthe Company\u201d) as of March 31, 2021 in conjunction with our\naudit of the standalone financial statements of the Company for the year ended on that date,\nManagement\u2019s Responsibility for Internal Financial Controls\nThe Company\u2019s management is responsible for establishing and maintaining internal\nfinancial controls based on the internal control over financial reporting criteria established by\nthe Company considering the essential components of internal control stated in the Guidance\nNote on Audit of Internal Financial Controls Over Financial Reporting issued by the Institute",
+      "embed_text": "E-mail :\nNilesh Lakhani &. Associates\nDate :\n\u201cANNEXURE B\u201d TO THE INDEPENDENT AUDITOR\u2019S REPORT OF EVEN DATE ON\nTHE STANDALONE FINANCIAL STATEMENTS OF SAVANI FINANCIALS\nLIMITED\nReport on the Internal Financial Controls under Clause {i) of Sub-section 3 of Section 143\nof the Companies Act, 2013 (\u201cthe Act\u201d)\nWe have audited the internal financial controls over financial reporting of SAVANI\nFINANCIALS LIMITED (\u201cthe Company\u201d) as of March 31, 2021 in conjunction with our\naudit of the standalone financial statements of the Company for the year ended on that date,\nManagement\u2019s Responsibility for Internal Financial Controls\nThe Company\u2019s management is responsible for establishing and maintaining internal\nfinancial controls based on the internal control over financial reporting criteria established by\nthe Company considering the essential components of internal control stated in the Guidance\nNote on Audit of Internal Financial Controls Over Financial Reporting issued by the Institute",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 8,
+      "bbox": [
+        6.96,
+        20.39,
+        529.09,
+        361.83
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 92.89,
+      "ocr_number_risk": false,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "B.Com., F.C.A.",
+      "unreadable_bboxes": [
+        [
+          7.92,
+          87.58,
+          62.87,
+          94.78
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.0455,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "e17663a7-589c-4670-a100-43ea587d0312",
+      "group_id": "0bb41e97-db16-4455-8abd-1ee3d00c6a1a",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 8]\n\nthe Company considering the essential components of internal control stated in the Guidance\nNote on Audit of Internal Financial Controls Over Financial Reporting issued by the Institute\nof Chartered Accountants of India. These responsibilities include the design, implementation\nand maintenance of adequate internal financial controls that were operating effectively for\nensuring the orderly and efficient conduct of its business, including adherence to company\u2019s\npolicies, the safeguarding of its assets, the prevention and detection of frauds and errors, the\naccuracy and completeness of the accounting records, and the timely preparation of reliable\nfinancial information, as required under the Companies Act, 2013.\nAuditors\u2019 Responsibility\nOur responsibility is to express an opinion on the Company's internal financial controls over\nfinancial reporting with reference to standalone financial statements based on our audit. We\nconducted our audit in accordance with the Guidance Note on Audit of Internal Financial\nControls Over Financial Reporting (the \u201cGuidance Note\u201d) and the Standards on Auditing,\nissued by Institute of Chartered accountants of India and deemed to be prescribed under",
+      "embed_text": "the Company considering the essential components of internal control stated in the Guidance\nNote on Audit of Internal Financial Controls Over Financial Reporting issued by the Institute\nof Chartered Accountants of India. These responsibilities include the design, implementation\nand maintenance of adequate internal financial controls that were operating effectively for\nensuring the orderly and efficient conduct of its business, including adherence to company\u2019s\npolicies, the safeguarding of its assets, the prevention and detection of frauds and errors, the\naccuracy and completeness of the accounting records, and the timely preparation of reliable\nfinancial information, as required under the Companies Act, 2013.\nAuditors\u2019 Responsibility\nOur responsibility is to express an opinion on the Company's internal financial controls over\nfinancial reporting with reference to standalone financial statements based on our audit. We\nconducted our audit in accordance with the Guidance Note on Audit of Internal Financial\nControls Over Financial Reporting (the \u201cGuidance Note\u201d) and the Standards on Auditing,\nissued by Institute of Chartered accountants of India and deemed to be prescribed under",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 8,
+      "bbox": [
+        50.15,
+        336.15,
+        497.65,
+        548.98
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.85,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "13caaff0-0cf8-45f6-b7c3-5b7dcfa44a61",
+      "group_id": "4bedac63-0797-459c-a2f1-149d20aeb9f1",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 8]\n\nControls Over Financial Reporting (the \u201cGuidance Note\u201d) and the Standards on Auditing,\nissued by Institute of Chartered accountants of India and deemed to be prescribed under\nsection 143(10) of the Companies Act, 2013, to the extent applicable to an audit of internal\nfinancial controls, both applicable to an audit of Internal Financial Controls and, both issued\nby the Institute of Chartered Accountants of India. Those Standards and the Guidance Note -\nrequire that we comply with ethical requirements and plan and perform the audit to obtain \u00a9\nreasonable assurance about whether adequate internal financial controls over financial\nreporting with reference to standalone financial statements was established and maintained\nand if such controis operated effectively in all material respects.",
+      "embed_text": "Controls Over Financial Reporting (the \u201cGuidance Note\u201d) and the Standards on Auditing,\nissued by Institute of Chartered accountants of India and deemed to be prescribed under\nsection 143(10) of the Companies Act, 2013, to the extent applicable to an audit of internal\nfinancial controls, both applicable to an audit of Internal Financial Controls and, both issued\nby the Institute of Chartered Accountants of India. Those Standards and the Guidance Note -\nrequire that we comply with ethical requirements and plan and perform the audit to obtain \u00a9\nreasonable assurance about whether adequate internal financial controls over financial\nreporting with reference to standalone financial statements was established and maintained\nand if such controis operated effectively in all material respects.",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 8,
+      "bbox": [
+        50.63,
+        523.78,
+        505.57,
+        644.71
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.21,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "9e45851d-d4cc-4020-aebf-d1d41faa3730",
+      "group_id": "e21cd169-8196-481d-bb76-fae018bf1dc0",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 9]\n\nLakhani\nCHARTERED ACCOUNTANTS\nNilesh T. Lakhani\nE-mail :\nRef.:\nDate :\nOur audit involves performing procedures to obtain audit evidence about the adequacy of\nthe internal financial controls system over financial reporting with reference to standalone\nfinancial statements and their operating effectiveness. Our audit of internal financial controls\nover financial reporting included obtaining an understanding of internal financial controls\nover financial reporting, assessing the risk that a material weakness exists, and testing and\nevaluating the design and operating effectiveness of internal control based on the assessed\nrisk. The procedures selected depend on the auditor\u2019s judgement, including the assessment\nof the risks of material misstatement of the financial statements, whether due to fraud or\nerror,\nWe believe that the audit evidence we have obtained is sufficient and appropriate to provide\na basis for our audit opinion on the Company\u2019s internal financial controls system over\nfinancial reporting with reference to standalone financial statements.\nMeaning of Internal Financial Controls Over Financial Reporting",
+      "embed_text": "Lakhani\nE-mail :\nRef.:\nDate :\nOur audit involves performing procedures to obtain audit evidence about the adequacy of\nthe internal financial controls system over financial reporting with reference to standalone\nfinancial statements and their operating effectiveness. Our audit of internal financial controls\nover financial reporting included obtaining an understanding of internal financial controls\nover financial reporting, assessing the risk that a material weakness exists, and testing and\nevaluating the design and operating effectiveness of internal control based on the assessed\nrisk. The procedures selected depend on the auditor\u2019s judgement, including the assessment\nof the risks of material misstatement of the financial statements, whether due to fraud or\nerror,\nWe believe that the audit evidence we have obtained is sufficient and appropriate to provide\na basis for our audit opinion on the Company\u2019s internal financial controls system over\nfinancial reporting with reference to standalone financial statements.\nMeaning of Internal Financial Controls Over Financial Reporting",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 9,
+      "bbox": [
+        8.88,
+        58.07,
+        497.38,
+        372.87
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 92.07,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "B.Com., F.C.A.",
+      "unreadable_bboxes": [
+        [
+          8.88,
+          113.01,
+          63.58,
+          120.21
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.05,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "d92b05b0-2a19-4018-b61a-7222632f6693",
+      "group_id": "1e706623-9d97-4c48-b841-b49b3f14e5b3",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 9]\n\nfinancial reporting with reference to standalone financial statements.\nMeaning of Internal Financial Controls Over Financial Reporting\nA company's internal financial control over financial reporting with reference to standalone\nfinancial statements is a process designed to provide reasonable assurance regarding the\nreliability of financial reporting and the preparation of financial statements for external\npurposes in accordance with generally accepted accounting principles. A company\u2019s internal\nfinancial control over financial reporting with reference to standalone financial statements\nincludes those policies and procedures that (1) pertain to the maintenance of records that, in\nreasonable detail, accurately and fairly reflect the transactions and dispositions of the assets\nof the company; (2) provide reasonable assurance that transactions are recorded as necessary\nto permit preparation of financial statements in accordance with generally accepted\naccounting principles, and that receipts and expenditures of the company are being made\nonly in accordance with authorisations of management and directors of the company; and (3)",
+      "embed_text": "financial reporting with reference to standalone financial statements.\nMeaning of Internal Financial Controls Over Financial Reporting\nA company's internal financial control over financial reporting with reference to standalone\nfinancial statements is a process designed to provide reasonable assurance regarding the\nreliability of financial reporting and the preparation of financial statements for external\npurposes in accordance with generally accepted accounting principles. A company\u2019s internal\nfinancial control over financial reporting with reference to standalone financial statements\nincludes those policies and procedures that (1) pertain to the maintenance of records that, in\nreasonable detail, accurately and fairly reflect the transactions and dispositions of the assets\nof the company; (2) provide reasonable assurance that transactions are recorded as necessary\nto permit preparation of financial statements in accordance with generally accepted\naccounting principles, and that receipts and expenditures of the company are being made\nonly in accordance with authorisations of management and directors of the company; and (3)",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 9,
+      "bbox": [
+        51.11,
+        336.4,
+        497.86,
+        535.31
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.22,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "12ba98c7-ef70-4035-9232-df44c05fa3ce",
+      "group_id": "823559c5-e144-4de1-8368-dae9a2d71632",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 9]\n\naccounting principles, and that receipts and expenditures of the company are being made\nonly in accordance with authorisations of management and directors of the company; and (3)\nprovide reasonable assurance regarding prevention or timely detection of unauthorised\nacquisition, use, or disposition of the company's assets that could have a material effect on\nthe financial statements.\nInherent Limitations of Internal Financial Controls Over Financial Reporting\nBecause of the inherent limitations of internal financial controls over financial reporting with\nreference to standalone financial statements, including the possibility of collusion or\nimproper management override of controls, material misstatements due to error or fraud\nmay occur and nct be detected. Also, projections of any evaluation of the internal financial\ncontrols over financial reporting to future periods are subject to the risk that the internal\nfinancial control over financial reporting with reference to standalone financial statements\nmay become inadequate because of changes in conditions, or that the degree of compliance\nwith the policies or procedures may deteriorate.",
+      "embed_text": "accounting principles, and that receipts and expenditures of the company are being made\nonly in accordance with authorisations of management and directors of the company; and (3)\nprovide reasonable assurance regarding prevention or timely detection of unauthorised\nacquisition, use, or disposition of the company's assets that could have a material effect on\nthe financial statements.\nInherent Limitations of Internal Financial Controls Over Financial Reporting\nBecause of the inherent limitations of internal financial controls over financial reporting with\nreference to standalone financial statements, including the possibility of collusion or\nimproper management override of controls, material misstatements due to error or fraud\nmay occur and nct be detected. Also, projections of any evaluation of the internal financial\ncontrols over financial reporting to future periods are subject to the risk that the internal\nfinancial control over financial reporting with reference to standalone financial statements\nmay become inadequate because of changes in conditions, or that the degree of compliance\nwith the policies or procedures may deteriorate.",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 9,
+      "bbox": [
+        51.35,
+        509.88,
+        498.34,
+        722.46
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 95.57,
+      "ocr_number_risk": false,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "c176e4d3-5ff1-41cf-9f2d-24fa1688d1b8",
+      "group_id": "371b2532-52f8-4dd0-a5ca-7fb90f2cccb5",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 9]\n\nmay become inadequate because of changes in conditions, or that the degree of compliance\nwith the policies or procedures may deteriorate.\nOffice No. 7 & 8, ist Floor, Patel Shopping Cente\nSainath Road, Malad (W}, -\n2888 7479-80 Resi:(91-22) 2864 9862\n400 064",
+      "embed_text": "may become inadequate because of changes in conditions, or that the degree of compliance\nwith the policies or procedures may deteriorate.\n400 064",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 9,
+      "bbox": [
+        51.59,
+        47.51,
+        528.33,
+        722.46
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 92.44,
+      "ocr_number_risk": true,
+      "ocr_corrections": 0,
+      "has_columns": false,
+      "unreadable_text": "",
+      "unreadable_bboxes": [],
+      "ocr_unreadable_ratio": 0.0,
+      "ocr_identifier_risk": false,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    },
+    {
+      "chunk_id": "b135b345-3a3b-43e4-8ef8-335d5415e24c",
+      "group_id": "da07092a-e026-448c-9b2e-24aa40e0fcb4",
+      "text": "[Document: Savani Financial  Documents.pdf | Section: Document Body | Page: 10]\n\nOffice No. 7 & 8, 1st Floor, Pate! Shopping Centre,\nSainath Road, Malad (W), Mumbai - 400 064.\nN Off.(91-22] 2888 7479-80 Resi:(91-22) 2864 9863\nE-mail : lakhanint@hotmail.com\nCHARTERED ACCOUNTANTS\nNilesh T. Lakhani\nRef.: Date :\nOpinion\nIn our opinion, the Company has, in all material respects, an adequate internal financial controls\nsystem over financial reporting with reference to standalone financial statements and such\ninternal financial controls over financial reporting were operating effectively as at March 31,\n2021, based on the internal control over financial reporting criteria established by the Company\nconsidering the essential components of internal control stated in the Guidance Note on Audit\nof Internal Financial Controls Over Financial Reporting issued by the Institute of Chartered\nAccountants of India.\nFor Nilesh Lakhani & Associates\nChartered Accountants\n(Firm Regn. No. &4\nxan\nT. Lakhani) (ail\nMem. N0.047459 RY\nUDIN :\nPlace: Mumbai\nDate: 11% May, 2021",
+      "embed_text": "Nilesh T. Lakhani\nRef.: Date :\nOpinion\nIn our opinion, the Company has, in all material respects, an adequate internal financial controls\nsystem over financial reporting with reference to standalone financial statements and such\ninternal financial controls over financial reporting were operating effectively as at March 31,\n2021, based on the internal control over financial reporting criteria established by the Company\nconsidering the essential components of internal control stated in the Guidance Note on Audit\nof Internal Financial Controls Over Financial Reporting issued by the Institute of Chartered\nAccountants of India.\nFor Nilesh Lakhani & Associates\nChartered Accountants\n(Firm Regn. No. &4\nxan\nT. Lakhani) (ail\nMem. N0.047459 RY\nUDIN :\nPlace: Mumbai\nDate: 11% May, 2021",
+      "source_file": "Savani Financial  Documents.pdf",
+      "section": "Document Body",
+      "page": 10,
+      "bbox": [
+        8.64,
+        20.87,
+        530.29,
+        438.52
+      ],
+      "extraction_method": "ocr",
+      "ocr_confidence": 90.34,
+      "ocr_number_risk": true,
+      "ocr_corrections": 1,
+      "has_columns": false,
+      "unreadable_text": "B.Com., F.C.A. .\nProprietor > \u201c3\nWMOULLSGARAA BLES C6",
+      "unreadable_bboxes": [
+        [
+          9.12,
+          86.84,
+          232.03,
+          94.52
+        ],
+        [
+          37.67,
+          354.56,
+          225.55,
+          375.91
+        ],
+        [
+          76.78,
+          384.07,
+          254.35,
+          407.1
+        ]
+      ],
+      "ocr_unreadable_ratio": 0.1111,
+      "ocr_identifier_risk": true,
+      "doc_warnings": [
+        "Page 4: low OCR quality (mean confidence: 93.7%, numeric low-confidence ratio: 13.3%). Numbers should be manually verified.",
+        "Page 10: low OCR quality (mean confidence: 91.3%, numeric low-confidence ratio: 37.5%). Numbers should be manually verified."
+      ]
+    }
+  ]
+}

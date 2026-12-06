@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy requirements first (Docker caches this layer if requirements don't change)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+RUN python -c "from rapidocr import LangRec, ModelType, OCRVersion, RapidOCR; e = RapidOCR(params={'Det.ocr_version': OCRVersion.PPOCRV5, 'Det.model_type': ModelType.MOBILE, 'Cls.ocr_version': OCRVersion.PPOCRV5, 'Cls.model_type': ModelType.MOBILE, 'Rec.ocr_version': OCRVersion.PPOCRV5, 'Rec.model_type': ModelType.MOBILE, 'Rec.lang_type': LangRec.EN}); e._load_det_model(); e._load_cls_model(); e._load_rec_model()"
 
 # Copy the entire application
 COPY . .

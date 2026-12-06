@@ -13,7 +13,8 @@ logger = logging.getLogger("AuditMind")
 load_dotenv()
 qdrant_url = os.getenv("QDRANT_URL")
 qdrant_api_key = os.getenv("QDRANT_API_KEY")
-collection_name = "audit_documents"
+QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "audit_documents")
+collection_name = QDRANT_COLLECTION
 
 import time as _time
 client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
@@ -23,8 +24,10 @@ client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
 # ---------------------------------------------------------------------------
 _TRANSIENT_TOKENS = (
     "getaddrinfo", "connection error", "connecterror", "connection reset",
-    "responsehandlingexception", "socket", "11001", "11002", "errno",
-    "timeout", "timed out", "remoteprotocolerror", "remotepathreset",
+    "connection aborted", "forcibly closed", "broken pipe",
+    "responsehandlingexception", "socket", "10053", "10054", "10060",
+    "11001", "11002", "errno", "timeout", "timed out",
+    "remoteprotocolerror", "remotepathreset",
 )
 
 def _qdrant_call(fn, *args, max_retries: int = 3, base_delay: float = 1.0, **kwargs):
@@ -59,30 +62,58 @@ def _qdrant_call(fn, *args, max_retries: int = 3, base_delay: float = 1.0, **kwa
     raise last_exc
 # ---------------------------------------------------------------------------
 
-def ensure_payload_indexes():
-    """Ensure payload indexes exist for filtering fields in Qdrant.
-    Always attempts to create indexes — Qdrant no-ops if they already exist.
+_indexes_ensured = False
+
+def ensure_payload_indexes(client=None):
     """
+    Ensure payload indexes exist for filtering fields in Qdrant.
+    Creates keyword indexes on doc_id, doc_name, source_file, source_type, report_type,
+    and an integer index on page. Skips any that already exist.
+    """
+    global _indexes_ensured
     try:
-        if not qdrant_url or not qdrant_api_key:
+        target_client = client if client is not None else globals().get("client")
+        if not target_client or not qdrant_url or not qdrant_api_key:
             return
-        existing_cols = [c.name for c in client.get_collections().collections]
-        if collection_name not in existing_cols:
-            return
-        for f in ["doc_id", "source_file", "entity_name", "fiscal_year", "group_id", "source_type"]:
+
+        keyword_fields = ["doc_id", "doc_name", "source_file", "source_type", "report_type", "group_id"]
+        for field in keyword_fields:
             try:
-                client.create_payload_index(
+                target_client.create_payload_index(
                     collection_name=collection_name,
-                    field_name=f,
+                    field_name=field,
                     field_schema="keyword"
                 )
             except Exception as idx_err:
-                # Log only unexpected errors (not "already exists")
                 err_str = str(idx_err).lower()
-                if "already exists" not in err_str and "conflict" not in err_str:
-                    print(f"[WARN] Payload index creation for '{f}' failed: {idx_err}")
+                if "already exists" in err_str or "conflict" in err_str:
+                    continue
+                logger.warning(f"Payload index creation for '{field}' failed: {idx_err}")
+
+        # Integer index on page
+        try:
+            target_client.create_payload_index(
+                collection_name=collection_name,
+                field_name="page",
+                field_schema="integer"
+            )
+        except Exception as idx_err:
+            err_str = str(idx_err).lower()
+            if "already exists" not in err_str and "conflict" not in err_str:
+                pass
+            else:
+                logger.warning(f"Payload index creation for 'page' failed: {idx_err}")
+
+        _indexes_ensured = True
     except Exception as e:
-        print(f"[WARN] ensure_payload_indexes failed: {e}")
+        logger.warning(f"ensure_payload_indexes failed: {e}")
+
+# Call once on collection setup
+try:
+    if qdrant_url and qdrant_api_key:
+        ensure_payload_indexes(client)
+except Exception as _init_idx_err:
+    logger.debug("Initial ensure_payload_indexes deferred: %s", _init_idx_err)
 
 import threading
 
@@ -97,12 +128,15 @@ def get_embedding_model():
     if _embeddings_instance is None:
         with _embeddings_lock:
             if _embeddings_instance is None:
-                print("Loading local embedding model (BAAI/bge-small-en-v1.5)...")
+                t0 = time.time()
+                logger.info("Loading local embedding model (BAAI/bge-small-en-v1.5)...")
                 _embeddings_instance = HuggingFaceEmbeddings(
                     model_name="BAAI/bge-small-en-v1.5",
                     model_kwargs={'device': 'cpu'},
                     encode_kwargs={'normalize_embeddings': True}
                 )
+                t_load = time.time() - t0
+                logger.info("Embedding model loaded in %.2fs", t_load)
     return _embeddings_instance
 
 def __getattr__(name):

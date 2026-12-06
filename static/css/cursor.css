@@ -1,0 +1,37 @@
+/* ============================================
+   AuditMind — Global Custom Cursor
+   cursor.css
+   ============================================ */
+
+@media (pointer: fine) {
+  html,
+  body,
+  *,
+  *::before,
+  *::after {
+    cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='26'%20height='26'%20viewBox='0%200%2028%2028'%3E%3Cpath%20d='M%202.53%203.82%20Q%201.73%201.73%203.82%202.53%20L%2023.14%209.96%20Q%2025.61%2010.91%2023.20%2012.02%20L%2017.20%2014.77%20Q%2015.54%2015.54%2014.77%2017.20%20L%2012.02%2023.20%20Q%2010.91%2025.61%209.96%2023.14%20Z'%20fill='%23ffffff'%20stroke='%23ffffff'%20stroke-width='2.4'%20stroke-linejoin='round'/%3E%3Cpath%20d='M%202.53%203.82%20Q%201.73%201.73%203.82%202.53%20L%2023.14%209.96%20Q%2025.61%2010.91%2023.20%2012.02%20L%2017.20%2014.77%20Q%2015.54%2015.54%2014.77%2017.20%20L%2012.02%2023.20%20Q%2010.91%2025.61%209.96%2023.14%20Z'%20fill='%23000000'/%3E%3C/svg%3E") 2 2, auto !important;
+  }
+
+  /* Keep text-caret cursor inside editable inputs */
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="url"],
+  input[type="number"],
+  input[type="tel"],
+  input:not([type]),
+  textarea,
+  [contenteditable="true"] {
+    cursor: text !important;
+  }
+
+  /* Preserve disabled cursor feedback */
+  :disabled,
+  [disabled],
+  [aria-disabled="true"],
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed !important;
+  }
+}

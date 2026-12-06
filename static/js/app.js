@@ -855,62 +855,61 @@
     const stepsHTML = steps.map((s, idx) => `
       <div id="ast-step-${s.id}" class="ast-row"
            style="position:relative; overflow:hidden; display:flex; align-items:flex-start;
-                  gap:10px; padding:7px 10px; border-radius:7px;
+                  gap:10px; padding:7px 10px; border-radius:0px;
                   transition:background 0.3s ease, opacity 0.3s ease;
                   opacity:${idx === 0 ? '1' : '0.45'};">
         <!-- scan beam (hidden by default, shown on active) -->
         <div class="ast-beam" style="
           display:none; position:absolute; inset:0; pointer-events:none;
-          background:linear-gradient(90deg,transparent 0%,rgba(99,102,241,0.12) 50%,transparent 100%);
+          background:linear-gradient(90deg,transparent 0%,rgba(81,162,255,0.16) 50%,transparent 100%);
           animation:scan-beam 1.8s ease-in-out infinite; will-change:transform;">
         </div>
         <!-- step icon badge -->
         <div class="ast-icon-wrap" style="
           flex-shrink:0; width:20px; height:20px; border-radius:50%;
           display:flex; align-items:center; justify-content:center;
-          border:1.5px solid ${idx === 0 ? '#6366f1' : '#334155'};
-          background:${idx === 0 ? 'rgba(99,102,241,0.15)' : 'transparent'};
+          border:1.5px solid ${idx === 0 ? '#51A2FF' : 'rgba(255,255,255,0.22)'};
+          background:${idx === 0 ? 'rgba(81,162,255,0.15)' : 'transparent'};
           transition:all 0.3s ease; margin-top:1px;">
-          <span class="ast-icon" style="font-size:10px; line-height:1; color:${idx === 0 ? '#6366f1' : '#475569'};">
+          <span class="ast-icon" style="font-size:10px; line-height:1; color:${idx === 0 ? '#51A2FF' : 'rgba(255,255,255,0.4)'};">
             ${idx === 0 ? '●' : '○'}
           </span>
         </div>
         <div style="flex:1; min-width:0;">
           <div class="ast-label" style="font-weight:${idx === 0 ? '600' : '500'}; font-size:12px;
-               color:${idx === 0 ? 'var(--text-primary,#f8fafc)' : '#64748b'};
+               color:${idx === 0 ? '#FFFFFF' : 'rgba(255,255,255,0.5)'};
                transition:color 0.3s ease;">${s.label}</div>
           <div class="ast-det" style="font-size:11px; margin-top:1px;
-               color:${idx === 0 ? '#94a3b8' : '#475569'};
+               color:${idx === 0 ? 'rgba(255,255,255,0.72)' : 'rgba(255,255,255,0.4)'};
                transition:color 0.3s ease;">${idx === 0 ? s.detail : 'Pending...'}</div>
         </div>
       </div>`).join('');
 
     container.innerHTML = `
       <div class="audit-stepper-box" style="
-        background:var(--bg-base,#0f172a);
-        border:1px solid rgba(255,255,255,0.08);
-        border-radius:12px; padding:14px 12px;
-        margin-bottom:12px; font-size:13px; min-width:320px;
-        animation:card-processing 2.4s ease-in-out infinite;">
+        background:#0F0F0F;
+        border:1px solid rgba(255,255,255,0.16);
+        border-radius:0px; padding:14px 12px;
+        margin-bottom:12px; font-size:13px; min-width:320px;">
         <!-- Header with document icon + scanning beam -->
-        <div style="font-weight:600; color:var(--text-primary,#f8fafc); margin-bottom:12px;
+        <div style="font-weight:500; color:#FFFFFF; margin-bottom:12px;
                     display:flex; align-items:center; gap:10px; padding-bottom:10px;
-                    border-bottom:1px solid rgba(255,255,255,0.06);">
+                    border-bottom:1px solid rgba(255,255,255,0.12);">
           <!-- Animated document icon -->
           <div style="position:relative; width:22px; height:26px; flex-shrink:0;">
             <svg width="22" height="26" viewBox="0 0 22 26" fill="none"
                  xmlns="http://www.w3.org/2000/svg">
-              <rect x="1" y="1" width="20" height="24" rx="3" ry="3"
-                    fill="rgba(99,102,241,0.12)" stroke="rgba(99,102,241,0.6)" stroke-width="1.5"/>
-              <line x1="5" y1="8"  x2="17" y2="8"  stroke="rgba(99,102,241,0.5)" stroke-width="1.2" stroke-linecap="round"/>
-              <line x1="5" y1="12" x2="17" y2="12" stroke="rgba(99,102,241,0.35)" stroke-width="1.2" stroke-linecap="round"/>
-              <line x1="5" y1="16" x2="13" y2="16" stroke="rgba(99,102,241,0.25)" stroke-width="1.2" stroke-linecap="round"/>
+              <rect x="1" y="1" width="20" height="24" rx="0" ry="0"
+                    fill="rgba(81,162,255,0.12)" stroke="rgba(81,162,255,0.75)" stroke-width="1.5"/>
+              <line x1="5" y1="8"  x2="17" y2="8"  stroke="rgba(81,162,255,0.6)" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="5" y1="12" x2="17" y2="12" stroke="rgba(81,162,255,0.4)" stroke-width="1.2" stroke-linecap="round"/>
+              <line x1="5" y1="16" x2="13" y2="16" stroke="rgba(81,162,255,0.28)" stroke-width="1.2" stroke-linecap="round"/>
             </svg>
             <!-- Scanning beam line inside the doc icon -->
             <div style="
               position:absolute; left:3px; right:3px; height:1.5px;
-              background:linear-gradient(90deg,transparent,#818cf8,transparent);
-              border-radius:1px; animation:doc-scan 1.6s ease-in-out infinite;
+              background:linear-gradient(90deg,transparent,#51A2FF,transparent);
+              border-radius:0px; animation:doc-scan 1.6s ease-in-out infinite;
               top:40%;">
             </div>
           </div>
@@ -946,53 +945,53 @@
       if (i < currentStepNum) {
         // ── Completed ──────────────────────────────────────────────────────
         row.style.opacity  = '1';
-        row.style.background = 'rgba(16,185,129,0.04)';
+        row.style.background = 'rgba(81,162,255,0.06)';
         row.style.animation  = '';
         if (beam)     beam.style.display = 'none';
         if (iconWrap) {
-          iconWrap.style.border     = '1.5px solid #10b981';
-          iconWrap.style.background = 'rgba(16,185,129,0.2)';
+          iconWrap.style.border     = '1.5px solid #51A2FF';
+          iconWrap.style.background = 'rgba(81,162,255,0.18)';
         }
         if (icon) {
-          icon.style.color = '#10b981';
+          icon.style.color = '#51A2FF';
           icon.innerHTML   = checkSVG;
         }
-        if (label) { label.style.color = '#10b981'; label.style.fontWeight = '600'; }
-        if (det)   { det.style.color   = 'rgba(16,185,129,0.7)'; }
+        if (label) { label.style.color = '#51A2FF'; label.style.fontWeight = '600'; }
+        if (det)   { det.style.color   = 'rgba(255,255,255,0.68)'; }
 
       } else if (i === currentStepNum) {
         // ── Active ─────────────────────────────────────────────────────────
         row.style.opacity   = '1';
-        row.style.background = 'rgba(99,102,241,0.05)';
-        row.style.animation  = 'step-glow 2s ease-in-out infinite';
+        row.style.background = 'rgba(255,255,255,0.06)';
+        row.style.animation  = '';
         if (beam)     beam.style.display = 'block';
         if (iconWrap) {
-          iconWrap.style.border     = '1.5px solid #6366f1';
-          iconWrap.style.background = 'rgba(99,102,241,0.2)';
+          iconWrap.style.border     = '1.5px solid #FFFFFF';
+          iconWrap.style.background = 'rgba(255,255,255,0.14)';
         }
         if (icon)  {
-          icon.style.color = '#6366f1';
+          icon.style.color = '#FFFFFF';
           icon.innerHTML   = '●';
         }
-        if (label) { label.style.color = 'var(--text-primary,#f8fafc)'; label.style.fontWeight = '600'; }
+        if (label) { label.style.color = '#FFFFFF'; label.style.fontWeight = '600'; }
         if (det)   {
-          det.style.color = '#94a3b8';
+          det.style.color = 'rgba(255,255,255,0.75)';
           if (details) det.textContent = details;
         }
 
       } else {
         // ── Pending ────────────────────────────────────────────────────────
-        row.style.opacity   = '0.4';
+        row.style.opacity   = '0.42';
         row.style.background = 'transparent';
         row.style.animation  = '';
         if (beam)     beam.style.display = 'none';
         if (iconWrap) {
-          iconWrap.style.border     = '1.5px solid #334155';
+          iconWrap.style.border     = '1.5px solid rgba(255,255,255,0.22)';
           iconWrap.style.background = 'transparent';
         }
-        if (icon)  { icon.style.color = '#475569'; icon.innerHTML = '○'; }
-        if (label) { label.style.color = '#64748b'; label.style.fontWeight = '500'; }
-        if (det)   { det.style.color   = '#475569'; }
+        if (icon)  { icon.style.color = 'rgba(255,255,255,0.4)'; icon.innerHTML = '○'; }
+        if (label) { label.style.color = 'rgba(255,255,255,0.5)'; label.style.fontWeight = '500'; }
+        if (det)   { det.style.color   = 'rgba(255,255,255,0.4)'; }
       }
     }
   }
@@ -1266,17 +1265,13 @@
 
           const copySpan = copyBtn.querySelector('.copy-text');
           if (copySpan) copySpan.textContent = 'Copied!';
-          copyBtn.style.background = '#EEF2FF';
-          copyBtn.style.color = '#4338CA';
-          copyBtn.style.borderColor = '#C7D2FE';
+          copyBtn.classList.add('is-copied');
 
           showToast('Answer copied to clipboard!', 'success');
 
           setTimeout(() => {
             if (copySpan) copySpan.textContent = 'Copy Answer';
-            copyBtn.style.background = '';
-            copyBtn.style.color = '';
-            copyBtn.style.borderColor = '';
+            copyBtn.classList.remove('is-copied');
           }, 2000);
         } catch (err) {
           showToast('Could not copy text: ' + err.message, 'error');

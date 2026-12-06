@@ -1,0 +1,177 @@
+{
+  "total_time": 120.81,
+  "total_chunks": 61,
+  "camscanner_in_embed": 0,
+  "low_conf_pages": [
+    [
+      21,
+      67.96
+    ],
+    [
+      22,
+      54.43
+    ],
+    [
+      23,
+      60.94
+    ],
+    [
+      24,
+      60.75
+    ],
+    [
+      25,
+      66.4
+    ],
+    [
+      27,
+      68.42
+    ],
+    [
+      28,
+      65.26
+    ],
+    [
+      29,
+      61.39
+    ],
+    [
+      31,
+      58.31
+    ],
+    [
+      32,
+      62.31
+    ],
+    [
+      33,
+      0.0
+    ],
+    [
+      35,
+      58.92
+    ],
+    [
+      37,
+      67.84
+    ],
+    [
+      38,
+      60.16
+    ],
+    [
+      40,
+      58.37
+    ]
+  ],
+  "arithmetic_corrections": [
+    "Page 14: arithmetic correction: before='JAGRUTI | 662044 | 62179617 | _ 9126000 | 71987661' after='JAGRUTI | 682044 | 62179617 | _ 9126000 | 71987661'"
+  ],
+  "results": {
+    "audit period": {
+      "status": "FOUND",
+      "page": 1,
+      "line": "1 Apr,2017 to 30 june,2017"
+    },
+    "issue date": {
+      "status": "FOUND",
+      "page": 1,
+      "line": "02.08.2017"
+    },
+    "partner CA Sanjeet Patra": {
+      "status": "FOUND",
+      "page": 1,
+      "line": "1. CA. Sanjeet Patra (Partner)"
+    },
+    "138 bank accounts, 24 statements, Rs.64.66 crore": {
+      "status": "FOUND",
+      "page": 5,
+      "line": "As on 30.06.2017, 138 Bank accounts were in"
+    },
+    "statements not produced": {
+      "status": "FOUND",
+      "page": 5,
+      "line": "[Document: Publicdisclosure_24082018040049PM.pdf | Section: Document Body | Page: 5]"
+    },
+    "64.66 crore": {
+      "status": "FOUND",
+      "page": 9,
+      "line": "of 24 banks representing a balance of Rs.64.66 crore as per details given in"
+    },
+    "advances Rs. 460.34 lakhs": {
+      "status": "FOUND",
+      "page": 5,
+      "line": "Outstanding advances amounting to Rs. 460.34"
+    },
+    "liability Rs. 862.49 lakhs": {
+      "status": "FOUND",
+      "page": 5,
+      "line": "Outstanding liability amounting to Rs. 862.49"
+    },
+    "TDS Rs. 202.06 lakhs": {
+      "status": "FOUND",
+      "page": 6,
+      "line": "source amounting to Rs. 202.06 lakhs."
+    },
+    "TDS receivable Rs.7.11 lakhs": {
+      "status": "FOUND",
+      "page": 6,
+      "line": "against TDS receivable amounting to Rs.7.11"
+    },
+    "works contract Rs.64.51 lakh, 6 works": {
+      "status": "FOUND",
+      "page": 5,
+      "line": "amounting to Rs.64.51 lakh relating to 6 works"
+    },
+    "JAGRUTI row 682044 / 62179617 / 9126000 / 71987661": {
+      "status": "FOUND",
+      "page": 14,
+      "line": "JAGRUTI | 682044 | 62179617 | _ 9126000 | 71987661"
+    },
+    "PMR 21312711": {
+      "status": "FOUND",
+      "page": 14,
+      "line": "PMR | 293373 | 21019338 | 21312711"
+    },
+    "RAMKY 26314958": {
+      "status": "FOUND",
+      "page": 37,
+      "line": "TOTAL 26314958"
+    },
+    "pension 16241800": {
+      "status": "MISSING",
+      "page": null,
+      "line": null
+    },
+    "pension sub-items 5419500 / 5400900 / 5421400": {
+      "status": "MISSING",
+      "page": null,
+      "line": null
+    },
+    "provident fund rows 1057659": {
+      "status": "MISSING",
+      "page": null,
+      "line": null
+    },
+    "provident fund rows 1042169": {
+      "status": "FOUND",
+      "page": 41,
+      "line": "| 1042169 20/06/2017"
+    },
+    "provident fund rows 1034325": {
+      "status": "MISSING",
+      "page": null,
+      "line": null
+    },
+    "provident fund total 3134153": {
+      "status": "MISSING",
+      "page": null,
+      "line": null
+    },
+    "Annexure G(ii) total 3,777,500.00": {
+      "status": "FOUND",
+      "page": 39,
+      "line": "I Total | 3,777,500.00 |"
+    }
+  }
+}

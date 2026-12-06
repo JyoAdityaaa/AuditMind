@@ -166,3 +166,4 @@ Reconstructed confidence levels across candidate settings without new LLM querie
 
 ## 6. False Alarms Review
 No false alarms were encountered. All verified correct fact answers attained medium or high confidence.
+

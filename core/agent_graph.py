@@ -10,8 +10,8 @@ from langgraph.graph import StateGraph, END
 from qdrant_client import QdrantClient
 
 # Import our retrieval and reranking logic
-from core.search import hybrid_search, extract_entity_phrases, resolve_auto_scope
-from core.rerank import rerank_candidates
+from core.search import hybrid_search, extract_entity_phrases, resolve_auto_scope, QDRANT_COLLECTION
+from core.rerank import rerank_candidates, RERANK_TOP_N, RERANK_TOP_N_WIDE
 
 # Import our synthesizer logic
 from core.synthesizer import synthesize_answer, client as gemini_client
@@ -82,7 +82,7 @@ def fetch_workspace_catalog() -> List[Dict[str, Any]]:
         if not qdrant_url or not qdrant_api_key:
             return []
         qc = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-        col_name = "audit_documents"
+        col_name = QDRANT_COLLECTION
         existing = [c.name for c in qc.get_collections().collections]
         if col_name not in existing:
             return []
@@ -439,7 +439,8 @@ def fetch_subtask_candidates(task: Dict[str, Any], resolved_query: str) -> Dict[
         return {"candidates": [], "reranked_top": [], "protected": []}
 
     # Isolated sub-task reranking: score candidates directly against the specific sub-query
-    top_per_task = rerank_candidates(sub_q, candidates[:search_limit], top_n=rerank_limit)
+    target_top_n = RERANK_TOP_N_WIDE if search_limit == 50 else RERANK_TOP_N
+    top_per_task = rerank_candidates(sub_q, candidates[:search_limit], top_n=target_top_n)
 
     # 0. Sibling Expansion (Group ID)
     group_ids = list(set(

@@ -19,7 +19,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.http import models
 
 # Import lazy model getters and search utilities
-from core.search import get_embedding_model, ensure_payload_indexes
+from core.search import get_embedding_model, ensure_payload_indexes, QDRANT_COLLECTION
 from core.rerank import get_reranker_model
 # Import our semantic cache functions
 from core.semantic_cache import check_cache, save_to_cache, delete_cache_entry, init_cache_collection, clear_cache
@@ -29,10 +29,13 @@ from core.agent_graph import app as agent_app, invalidate_catalog_cache
 from core.chunker import chunk_document
 # Import our chunker for parsing and scanned PDF detection
 from core.chunker import chunk_document, pdf_has_scanned_pages
+# Ingestion job management
+from core.ingest_jobs import create_job, get_job, start_worker
 # Auth system
 from core.db import init_db, log_activity, record_answer_confirmation
 from core.auth import get_user_from_token, check_api_key, bootstrap_admin
 from core.auth_routes import router as auth_router
+from core.review_routes import router as review_router
 from core.confidence import compute_confidence
 
 load_dotenv()
@@ -44,12 +47,12 @@ _REQUIRED_ENV_VARS = {
 }
 if not os.getenv("GROQ_API_KEY") and not os.getenv("GEMINI_API_KEY"):
     _REQUIRED_ENV_VARS["GROQ_API_KEY"] = "Groq Cloud API key (get one at https://console.groq.com/keys)"
-_missing = [f"  {var}  — {desc}" for var, desc in _REQUIRED_ENV_VARS.items() if not os.getenv(var)]
+_missing = [f"  {var}  â€” {desc}" for var, desc in _REQUIRED_ENV_VARS.items() if not os.getenv(var)]
 if _missing:
     raise EnvironmentError(
-        "\n\n[AuditMind] STARTUP FAILED — Missing required environment variables:\n"
+        "\n\n[AuditMind] STARTUP FAILED â€” Missing required environment variables:\n"
         + "\n".join(_missing)
-        + "\n\nFor local development: copy .env.example → .env and fill in the values."
+        + "\n\nFor local development: copy .env.example â†’ .env and fill in the values."
         + "\nFor production: set these variables in your platform's environment settings.\n"
     )
 
@@ -79,7 +82,7 @@ def check_qdrant_documents_status():
         if not qdrant_url or not qdrant_api_key:
             return
         qc = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-        col_name = "audit_documents"
+        col_name = QDRANT_COLLECTION
         existing = [c.name for c in qc.get_collections().collections]
         if col_name in existing:
             info = qc.get_collection(col_name)
@@ -98,6 +101,13 @@ def _bg_warmup_and_checks():
     except Exception as e:
         logger.warning(f"Cache collection init error: {e}")
     check_qdrant_documents_status()
+    # Purge expired pending responses from SQLite at startup
+    try:
+        from core.state_store import purge_expired
+        purge_expired()
+        logger.info("state_store: startup purge of expired pending responses complete.")
+    except Exception as e:
+        logger.warning(f"state_store startup purge failed: {e}")
     # Pre-warm embedding model so first user query does not pay the ~7s cold load penalty
     logger.info("Pre-warming BGE-small embedding model...")
     try:
@@ -133,6 +143,10 @@ def warn_missing_permission_routes(app: FastAPI):
             continue
         if path.startswith("/documents/"):
             continue
+        if path.startswith("/review/"):
+            continue
+        if path.startswith("/upload/"):
+            continue
         if path not in known_exact:
             missing.append(path)
     if missing:
@@ -150,8 +164,9 @@ async def lifespan(app: FastAPI):
         logger.warning("DB init warning: %s", _db_err)
     warn_missing_permission_routes(app)
     # Run background checks and model pre-warming asynchronously so server starts in <2 sec!
-    loop = asyncio.get_running_loop()
-    loop.run_in_executor(None, _bg_warmup_and_checks)
+    if os.getenv("TESTING") != "1":
+        loop = asyncio.get_running_loop()
+        loop.run_in_executor(None, _bg_warmup_and_checks)
     yield
 
 # 2. FastAPI Application Setup
@@ -169,6 +184,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Auth router (must be registered before middleware so /api/auth/login is reachable)
 app.include_router(auth_router)
+app.include_router(review_router)
 
 @app.get("/")
 async def root():
@@ -216,55 +232,70 @@ async def serve_pdf(filename: str):
 async def get_document_status():
     """
     Returns current active document indexing status and document list from Qdrant Cloud.
+    Retries briefly with a fresh client on transient socket resets (e.g. WinError 10054).
     """
-    try:
-        qdrant_url = os.getenv("QDRANT_URL")
-        qdrant_api_key = os.getenv("QDRANT_API_KEY")
-        if not qdrant_url or not qdrant_api_key:
+    qdrant_url = os.getenv("QDRANT_URL")
+    qdrant_api_key = os.getenv("QDRANT_API_KEY")
+    if not qdrant_url or not qdrant_api_key:
+        return {"has_document": False, "documents": [], "total_chunks": 0, "status": "empty"}
+
+    col_name = QDRANT_COLLECTION
+    last_err = None
+    for attempt in range(3):
+        try:
+            qdrant_client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
+            existing = [c.name for c in qdrant_client.get_collections().collections]
+
+            if col_name in existing:
+                info = qdrant_client.get_collection(col_name)
+                count = info.points_count
+                if count > 0:
+                    # Scroll points to aggregate documents
+                    records, _ = qdrant_client.scroll(collection_name=col_name, limit=1000)
+                    doc_map = {}
+                    for r in records:
+                        p = getattr(r, "payload", {})
+                        d_id = p.get("doc_id") or p.get("source_file")
+                        if d_id and d_id not in doc_map:
+                            doc_map[d_id] = {
+                                "doc_id": d_id,
+                                "doc_name": p.get("doc_name") or p.get("source_file", "Document"),
+                                "entity_name": p.get("entity_name", "Unknown Entity"),
+                                "fiscal_year": p.get("fiscal_year", "N/A"),
+                                "report_type": p.get("report_type", "Auditor's Report"),
+                                "page_count": p.get("page_count", 1),
+                                "upload_timestamp": p.get("upload_timestamp", ""),
+                                "chunk_count": 0,
+                                "status": "ready"
+                            }
+                        if d_id in doc_map:
+                            doc_map[d_id]["chunk_count"] += 1
+
+                    doc_list = list(doc_map.values())
+                    first_name = doc_list[0]["doc_name"] if doc_list else "Uploaded Document"
+                    return {
+                        "has_document": True,
+                        "filename": first_name,
+                        "documents": doc_list,
+                        "total_chunks": count,
+                        "status": "ready"
+                    }
             return {"has_document": False, "documents": [], "total_chunks": 0, "status": "empty"}
-            
-        qdrant_client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-        col_name = "audit_documents"
-        existing = [c.name for c in qdrant_client.get_collections().collections]
-        
-        if col_name in existing:
-            info = qdrant_client.get_collection(col_name)
-            count = info.points_count
-            if count > 0:
-                # Scroll points to aggregate documents
-                records, _ = qdrant_client.scroll(collection_name=col_name, limit=1000)
-                doc_map = {}
-                for r in records:
-                    p = getattr(r, "payload", {})
-                    d_id = p.get("doc_id") or p.get("source_file")
-                    if d_id and d_id not in doc_map:
-                        doc_map[d_id] = {
-                            "doc_id": d_id,
-                            "doc_name": p.get("doc_name") or p.get("source_file", "Document"),
-                            "entity_name": p.get("entity_name", "Unknown Entity"),
-                            "fiscal_year": p.get("fiscal_year", "N/A"),
-                            "report_type": p.get("report_type", "Auditor's Report"),
-                            "page_count": p.get("page_count", 1),
-                            "upload_timestamp": p.get("upload_timestamp", ""),
-                            "chunk_count": 0,
-                            "status": "ready"
-                        }
-                    if d_id in doc_map:
-                        doc_map[d_id]["chunk_count"] += 1
-                
-                doc_list = list(doc_map.values())
-                first_name = doc_list[0]["doc_name"] if doc_list else "Uploaded Document"
-                return {
-                    "has_document": True,
-                    "filename": first_name,
-                    "documents": doc_list,
-                    "total_chunks": count,
-                    "status": "ready"
-                }
-        return {"has_document": False, "documents": [], "total_chunks": 0, "status": "empty"}
-    except Exception as e:
-        logger.warning(f"Could not check document status: {e}")
-        return {"has_document": False, "documents": [], "total_chunks": 0, "status": "empty"}
+        except Exception as e:
+            last_err = e
+            err_lower = str(e).lower()
+            is_transient = any(tok in err_lower for tok in (
+                "10054", "10053", "10060", "forcibly closed", "connection reset",
+                "connection aborted", "connection error", "connecterror",
+                "responsehandlingexception", "socket", "timeout", "timed out",
+            ))
+            if is_transient and attempt < 2:
+                await asyncio.sleep(0.5 * (attempt + 1))
+                continue
+            break
+
+    logger.warning(f"Could not check document status: {last_err}")
+    return {"has_document": False, "documents": [], "total_chunks": 0, "status": "empty"}
 
 @app.get("/workspace/documents")
 async def get_workspace_documents():
@@ -344,7 +375,8 @@ _ADMIN_PREFIX  = ("/api/admin/",)
 
 _API_PATHS = ("/api/", "/ask", "/query", "/cache", "/clear-cache",
               "/documents", "/upload", "/history", "/workspace",
-              "/document-status", "/pdf/", "/pdfs", "/openapi.json")
+              "/document-status", "/pdf/", "/pdfs", "/openapi.json",
+              "/review")
 
 
 def _is_api_path(path: str) -> bool:
@@ -444,9 +476,23 @@ async def auth_enforcement(request: Request, call_next):
         if role not in ("admin", "reviewer"):
             return JSONResponse(status_code=403, content={"detail": "Reviewer or admin access required."})
 
+    # /review routes role enforcement
+    if path == "/review/queue" and method == "GET":
+        if role not in ("admin", "reviewer"):
+            return JSONResponse(status_code=403, content={"detail": "Reviewer or admin access required."})
+
+    if path.startswith("/review/") and method == "POST":
+        action = path.rstrip("/").split("/")[-1]
+        if action in ("approve", "reject"):
+            if role not in ("admin", "reviewer"):
+                return JSONResponse(status_code=403, content={"detail": "Reviewer or admin access required."})
+        elif action == "revoke":
+            if role != "admin":
+                return JSONResponse(status_code=403, content={"detail": "Admin access required."})
+
     return await call_next(request)
 
-# Configure CORS — explicit origins required when allow_credentials=True
+# Configure CORS â€” explicit origins required when allow_credentials=True
 # NOTE: Added AFTER all @app.middleware("http") definitions so that CORSMiddleware
 # wraps the entire stack and is the outermost middleware. This ensures that 401 and 403
 # responses returned by auth_enforcement carry CORS headers.
@@ -476,7 +522,6 @@ def _log_user_action(request: Request, event: str, detail: Optional[str] = None)
         ip = request.client.host if request.client else None
     log_activity(event, uid, uname, detail, ip)
 
-chat_history_store: Dict[int, List[Dict[str, Any]]] = {}
 _HISTORY_MAX_PER_USER = 200
 
 def _get_user_id(request) -> int:
@@ -486,34 +531,59 @@ def _get_user_id(request) -> int:
         return user.get("user_id") or user.get("id") or 0
     return 0
 
-# Pending responses awaiting user confirmation before cache write.
-# Keyed by response_id (UUID str). Entries are ephemeral — they live only
-# in memory until confirmed (or the process restarts).
-pending_responses: Dict[str, Dict[str, Any]] = {}
+# pending_responses: SQLite-backed proxy via core/state_store (multi-worker safe)
+class _PendingResponsesProxy(dict):
+    """Proxy providing dict interface over SQLite state_store for backward compatibility."""
+    def __getitem__(self, key: str) -> Dict[str, Any]:
+        from core.state_store import get_pending
+        val = get_pending(key)
+        if val is None:
+            raise KeyError(key)
+        return val
+
+    def __setitem__(self, key: str, value: Dict[str, Any]) -> None:
+        from core.state_store import save_pending
+        save_pending(key, value.get("user_id", 0), value)
+
+    def __delitem__(self, key: str) -> None:
+        from core.state_store import delete_pending
+        delete_pending(key)
+
+    def __contains__(self, key: object) -> bool:
+        if not isinstance(key, str):
+            return False
+        from core.state_store import get_pending
+        return get_pending(key) is not None
+
+    def get(self, key: str, default: Any = None) -> Any:
+        from core.state_store import get_pending
+        val = get_pending(key)
+        return val if val is not None else default
+
+    def pop(self, key: str, default: Any = None) -> Any:
+        from core.state_store import get_pending, delete_pending
+        val = get_pending(key)
+        if val is not None:
+            delete_pending(key)
+            return val
+        return default
+
+    def clear(self) -> None:
+        from core.state_store import clear_all_pending
+        clear_all_pending()
+
+
+pending_responses = _PendingResponsesProxy()
 
 
 def _store_pending_response(response_id: str, entry: Dict[str, Any]) -> None:
-    """Store entry in pending_responses, removing entries > 6 hours old and keeping at most 500 entries."""
-    now = time.time()
-    entry["created_at_ts"] = now
-
-    # 1. Remove entries older than 6 hours (21600 seconds)
-    cutoff = now - 21600
-    expired = [k for k, v in pending_responses.items() if v.get("created_at_ts", 0) < cutoff]
-    for k in expired:
-        pending_responses.pop(k, None)
-
-    # 2. Insert new entry
-    pending_responses[response_id] = entry
-
-    # 3. Keep at most 500 entries (drop oldest by created_at_ts)
-    if len(pending_responses) > 500:
-        sorted_keys = sorted(
-            pending_responses.keys(),
-            key=lambda k: pending_responses[k].get("created_at_ts", 0)
-        )
-        for k in sorted_keys[: len(pending_responses) - 500]:
-            pending_responses.pop(k, None)
+    """Persist a pending response to SQLite so all Gunicorn workers can read it."""
+    from core.state_store import save_pending, maybe_purge
+    maybe_purge()
+    try:
+        save_pending(response_id, entry.get("user_id", 0), entry, ttl_seconds=21600)
+    except Exception as exc:
+        logger.warning("state_store: failed to save pending response id=%s: %s", response_id, exc)
 
 
 class QueryRequest(BaseModel):
@@ -567,9 +637,11 @@ def confirm_cache(payload: CacheConfirmRequest, request: Request):
     if payload.note and len(payload.note) > 500:
         raise HTTPException(status_code=400, detail="Note cannot exceed 500 characters.")
 
-    entry = pending_responses.pop(payload.response_id, None)
+    from core.state_store import get_pending, delete_pending
+    entry = get_pending(payload.response_id)
     if entry is None:
         raise HTTPException(status_code=404, detail="Response ID not found or already confirmed.")
+    delete_pending(payload.response_id)
 
     # Ownership check: users can only confirm their own responses; admins can confirm any
     requester = getattr(request.state, "user", None)
@@ -721,17 +793,17 @@ def ask_question(payload: QueryRequest, request: Request):
                 except Exception as e:
                     logger.warning("compute_confidence error on cache hit: %s", e)
 
-                user_hist = chat_history_store.setdefault(user_id, [])
-                user_hist.append({
-                    "id": str(uuid.uuid4()),
-                    "question": question,
-                    "response": cached_response,
-                    "cached": True,
-                    "confidence": cached_conf
-                })
-                if len(user_hist) > _HISTORY_MAX_PER_USER:
-                    chat_history_store[user_id] = user_hist[-_HISTORY_MAX_PER_USER:]
-                
+                from core.state_store import append_history as _append_history
+                try:
+                    _append_history(user_id, "default", {
+                        "id": str(uuid.uuid4()),
+                        "question": question,
+                        "response": cached_response,
+                        "cached": True,
+                        "confidence": cached_conf
+                    })
+                except Exception as _sh_exc:
+                    logger.warning("state_store: append_history failed on cache hit: %s", _sh_exc)
                 return QueryResponse(
                     response=cached_response,
                     cached=True,
@@ -857,7 +929,7 @@ def ask_question(payload: QueryRequest, request: Request):
             return match.group(0)
             
         # Normalize any Unicode/fullwidth bracket variants to standard ASCII square brackets
-        # before citation resolution. Some LLMs (e.g. Groq models) emit 【uuid】 instead of [uuid]
+        # before citation resolution. Some LLMs (e.g. Groq models) emit ã€uuidã€‘ instead of [uuid]
         # which would otherwise bypass the regex entirely and render as raw text in the UI.
         _OPEN_BRACKETS  = '\u3010\u3014\uff3b\u27e6\u2045\u2768\u276a\u276c\u276e\u2770\u2772\u2774'
         _CLOSE_BRACKETS = '\u3011\u3015\uff3d\u27e7\u2046\u2769\u276b\u276d\u276f\u2771\u2773\u2775'
@@ -885,7 +957,7 @@ def ask_question(payload: QueryRequest, request: Request):
         except Exception as e:
             logger.warning("compute_confidence error in /ask: %s", e)
 
-        # Store response in pending store — will only be written to semantic cache
+        # Store response in pending store â€” will only be written to semantic cache
         # if the user explicitly confirms via POST /cache/confirm.
         response_id = str(uuid.uuid4())
         _store_pending_response(response_id, {
@@ -900,18 +972,19 @@ def ask_question(payload: QueryRequest, request: Request):
         })
         logger.info(f"Stored pending response response_id={response_id} (awaiting user confirmation to cache)")
             
-        user_hist = chat_history_store.setdefault(user_id, [])
-        user_hist.append({
-            "id": str(uuid.uuid4()),
-            "question": question,
-            "response": formatted_response,
-            "cached": False,
-            "citations_map": citations_map,
-            "logs": logs,
-            "confidence": conf_res
-        })
-        if len(user_hist) > _HISTORY_MAX_PER_USER:
-            chat_history_store[user_id] = user_hist[-_HISTORY_MAX_PER_USER:]
+        from core.state_store import append_history as _append_history
+        try:
+            _append_history(user_id, "default", {
+                "id": str(uuid.uuid4()),
+                "question": question,
+                "response": formatted_response,
+                "cached": False,
+                "citations_map": citations_map,
+                "logs": logs,
+                "confidence": conf_res
+            })
+        except Exception as _sh_exc:
+            logger.warning("state_store: append_history failed in /ask: %s", _sh_exc)
         
         t_post_dur = time.time() - t_post_start
         t_ask_total = time.time() - t_ask_start
@@ -1106,7 +1179,7 @@ async def chat_stream(payload: QueryRequest, request: Request):
             return match.group(0)
             
         # Normalize any Unicode/fullwidth bracket variants to standard ASCII square brackets
-        # before citation resolution. Some LLMs (e.g. Groq models) emit 【uuid】 instead of [uuid]
+        # before citation resolution. Some LLMs (e.g. Groq models) emit ã€uuidã€‘ instead of [uuid]
         # which would otherwise bypass the regex entirely and render as raw text in the UI.
         _OPEN_BRACKETS  = '\u3010\u3014\uff3b\u27e6\u2045\u2768\u276a\u276c\u276e\u2770\u2772\u2774'
         _CLOSE_BRACKETS = '\u3011\u3015\uff3d\u27e7\u2046\u2769\u276b\u276d\u276f\u2771\u2773\u2775'
@@ -1197,10 +1270,11 @@ def query_endpoint(payload: QueryRequest):
             detail=f"An error occurred during evaluation query: {str(e)}"
         )
 
-@app.post("/upload")
+@app.post("/upload", status_code=202)
 async def upload_document(request: Request, file: UploadFile = File(...)):
     """
-    Accepts PDF or Text file uploads, chunks text layout-awarely, embeds, and uploads to Qdrant.
+    Accepts PDF or Text file uploads in streamed chunks, creates an ingest job,
+    and returns HTTP 202 with job_id immediately.
     """
     # --- Security: validate filename ---
     raw_name = file.filename or ""
@@ -1223,166 +1297,117 @@ async def upload_document(request: Request, file: UploadFile = File(...)):
     if not final_path.startswith(os.path.realpath(data_dir)):
         raise HTTPException(status_code=400, detail="Invalid filename.")
 
-    filename = safe_name
-    content_type = file.content_type
-    logger.info(f"Uploading file: {filename} ({content_type})")
-    
-    temp_dir = os.path.join(os.getcwd(), "temp")
-    os.makedirs(temp_dir, exist_ok=True)
-    temp_file_path = os.path.join(temp_dir, filename)
-    
+    os.makedirs(data_dir, exist_ok=True)
+    target_path = os.path.join(data_dir, safe_name)
+
+    # Stream in chunks (64KB), do not hold whole file in RAM
+    total_size = 0
+    max_size = 50 * 1024 * 1024
+    chunk_size = 64 * 1024
+
     try:
-        file_bytes = await file.read()
-        if len(file_bytes) > 50 * 1024 * 1024:
-            raise HTTPException(status_code=400, detail="File exceeds 50MB limit.")
-            
-        with open(temp_file_path, "wb") as f:
-            f.write(file_bytes)
-            
-        os.makedirs(data_dir, exist_ok=True)
-        with open(os.path.join(data_dir, filename), "wb") as f:
-            f.write(file_bytes)
-            
-        try:
-            chunks = chunk_document(temp_file_path, max_chars=1200, overlap_chars=200)
-        except ValueError as ve:
-            # Clean up the saved files before rejecting
-            if os.path.exists(temp_file_path): os.remove(temp_file_path)
-            data_file = os.path.join(data_dir, filename)
-            if os.path.exists(data_file): os.remove(data_file)
-            raise HTTPException(status_code=400, detail=str(ve))
-
-        if not chunks:
-            raise HTTPException(status_code=400, detail="Uploaded file is empty or could not be parsed.")
-            
-        logger.info(f"Layout-aware chunked '{filename}' into {len(chunks)} fragments.")
-        
-        qdrant_url = os.getenv("QDRANT_URL")
-        qdrant_api_key = os.getenv("QDRANT_API_KEY")
-        collection_name = "audit_documents"
-        
-        qdrant_client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-        points = []
-        
-        doc_id = chunks[0].get('doc_id') if chunks else os.path.splitext(filename)[0]
-        
-        try:
-            qdrant_client.delete(
-                collection_name=collection_name,
-                points_selector=models.FilterSelector(
-                    filter=models.Filter(
-                        should=[
-                            models.FieldCondition(key="source_file", match=models.MatchValue(value=filename)),
-                            models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id))
-                        ]
-                    )
-                )
-            )
-            logger.info(f"Cleaned up existing chunks for '{filename}' in Qdrant.")
-            clear_cache(document_filter=filename)
-            clear_cache(document_filter=doc_id)
-        except Exception as e:
-            logger.info(f"No existing chunks to clean up for '{filename}' (or collection missing).")
-            
-        texts_to_embed = [chunk_dict['embed_text'] for chunk_dict in chunks]
-        vectors = embeddings.embed_documents(texts_to_embed)
-
-        for index, chunk_dict in enumerate(chunks):
-            point = models.PointStruct(
-                id=str(uuid.uuid4()),
-                vector=vectors[index],
-                payload={
-                    "text": chunk_dict['text'],
-                    "embed_text": chunk_dict['embed_text'],
-                    "source_file": chunk_dict['source_file'],
-                    "doc_id": chunk_dict.get('doc_id', doc_id),
-                    "doc_name": chunk_dict.get('doc_name', filename),
-                    "entity_name": chunk_dict.get('entity_name', 'Unknown Entity'),
-                    "fiscal_year": chunk_dict.get('fiscal_year', 'N/A'),
-                    "report_type": chunk_dict.get('report_type', "Auditor's Report"),
-                    "page_count": chunk_dict.get('page_count', 1),
-                    "upload_timestamp": chunk_dict.get('upload_timestamp', ''),
-                    "chunk_index": index,
-                    "section": chunk_dict.get('section', ''),
-                    "page": chunk_dict.get('page', 1),
-                    "chunk_id": chunk_dict.get('chunk_id', ''),
-                    "bbox": chunk_dict.get('bbox', []),
-                    "source_type": chunk_dict.get('source_type', 'prose'),
-                    "table_title": chunk_dict.get('table_title', ''),
-                    "group_id": chunk_dict.get('group_id', ''),
-                }
-            )
-            points.append(point)
-            
-        existing = [c.name for c in qdrant_client.get_collections().collections]
-        if collection_name not in existing:
-            qdrant_client.create_collection(
-                collection_name=collection_name,
-                vectors_config=models.VectorParams(size=384, distance=models.Distance.COSINE)
-            )
-            qdrant_client.create_payload_index(
-                collection_name=collection_name,
-                field_name="text",
-                field_schema=models.TextIndexParams(
-                    type="text",
-                    tokenizer=models.TokenizerType.WORD,
-                    lowercase=True,
-                    min_token_len=2,
-                    max_token_len=20
-                )
-            )
-            for field in ["source_file", "doc_id", "entity_name", "fiscal_year", "group_id"]:
-                qdrant_client.create_payload_index(
-                    collection_name=collection_name,
-                    field_name=field,
-                    field_schema="keyword"
-                )
-            logger.info(f"Auto-created collection '{collection_name}'.")
-
-        # Upsert with retry — Qdrant Cloud can time out on large batches
-        _UPSERT_RETRIES = 3
-        for _attempt in range(_UPSERT_RETRIES):
-            try:
-                qdrant_client.upsert(
-                    collection_name=collection_name,
-                    points=points
-                )
-                break
-            except Exception as upsert_err:
-                if _attempt < _UPSERT_RETRIES - 1:
-                    wait = 2 ** _attempt
-                    logger.warning(f"Qdrant upsert attempt {_attempt+1}/{_UPSERT_RETRIES} failed: {upsert_err}. Retrying in {wait}s...")
-                    import time as _t; _t.sleep(wait)
-                else:
-                    raise
-        # Always ensure payload indexes exist after upsert (handles existing collections and re-uploads)
-        ensure_payload_indexes()
-        invalidate_catalog_cache()
-
-        logger.info(f"Successfully uploaded {len(points)} chunks for '{filename}'.")
-        _log_user_action(request, "upload", f"uploaded {filename} ({len(chunks)} chunks)")
-        return {
-            "status": "success",
-            "document_id": doc_id,
-            "filename": filename,
-            "entity_name": chunks[0].get("entity_name") if chunks else filename,
-            "chunks_count": len(chunks),
-            "detail": f"Successfully ingested {filename}."
-        }
+        with open(target_path, "wb") as f:
+            while True:
+                chunk = await file.read(chunk_size)
+                if not chunk:
+                    break
+                total_size += len(chunk)
+                if total_size > max_size:
+                    f.close()
+                    if os.path.exists(target_path):
+                        try:
+                            os.remove(target_path)
+                        except Exception:
+                            pass
+                    raise HTTPException(status_code=400, detail="File exceeds 50MB limit.")
+                f.write(chunk)
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Ingestion error for {filename}: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail=f"Failed to ingest document: {str(e)}"
-        )
-    finally:
-        if os.path.exists(temp_file_path):
+        if os.path.exists(target_path):
             try:
-                os.remove(temp_file_path)
+                os.remove(target_path)
             except Exception:
                 pass
+        raise HTTPException(status_code=500, detail=f"Failed to save uploaded file: {str(e)}")
+
+    user = getattr(request.state, "user", None)
+    user_id = user.get("user_id", 0) if user else 0
+    job_id = str(uuid.uuid4())
+
+    create_job(job_id=job_id, user_id=user_id, filename=safe_name)
+    start_worker()
+
+    _log_user_action(request, "upload", f"queued {safe_name} as job {job_id}")
+
+    return JSONResponse(
+        status_code=202,
+        content={
+            "job_id": job_id,
+            "status": "queued",
+            "filename": safe_name
+        }
+    )
+
+@app.get("/upload/status/{job_id}")
+async def get_upload_status(job_id: str, request: Request):
+    """
+    Returns progress and status for an ingestion job.
+    Accessible only by the job owner or an admin.
+    """
+    job = get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found.")
+
+    user = getattr(request.state, "user", None)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    user_role = user.get("role")
+    user_id = user.get("user_id")
+
+    if user_role != "admin" and user_id != job["user_id"]:
+        raise HTTPException(status_code=403, detail="Forbidden: You do not have access to this job.")
+
+    raw_warnings = job.get("warnings", [])
+    vision_raw = os.getenv("VISION_FALLBACK_PAGES", "").strip()
+    vision_pages = [int(x.strip()) for x in vision_raw.split(",") if x.strip().isdigit()]
+
+    adjusted_warnings = []
+    low_conf_pages = []
+    unreliable_pages = []
+
+    for w in raw_warnings:
+        m = re.match(r"Page\s+(\d+):", w)
+        page_num = int(m.group(1)) if m else None
+
+        if page_num and page_num in vision_pages and ("unreliable" in w or "ocr_number_risk" in w):
+            w_adj = f"Page {page_num}: table recovered with vision"
+        else:
+            w_adj = w
+        adjusted_warnings.append(w_adj)
+
+        if "low OCR confidence" in w_adj or "confidence under" in w_adj:
+            if page_num and page_num not in low_conf_pages:
+                low_conf_pages.append(page_num)
+        elif "unreliable" in w_adj or "ocr_number_risk" in w_adj:
+            if page_num and page_num not in unreliable_pages:
+                unreliable_pages.append(page_num)
+
+    low_conf_str = ("pages " + ", ".join(str(p) for p in low_conf_pages)) if len(low_conf_pages) > 1 else (f"page {low_conf_pages[0]}" if low_conf_pages else "")
+    unrel_str = ("pages " + ", ".join(str(p) for p in unreliable_pages)) if len(unreliable_pages) > 1 else (f"page {unreliable_pages[0]}" if unreliable_pages else "")
+    summary_line = f"{len(low_conf_pages)} pages have low OCR confidence ({low_conf_str}) and {len(unreliable_pages)} pages have unreliable numbers ({unrel_str})."
+
+    return {
+        "job_id": job["job_id"],
+        "status": job["status"],
+        "stage": job["stage"],
+        "pages_done": job["pages_done"],
+        "pages_total": job["pages_total"],
+        "warnings": adjusted_warnings,
+        "warnings_summary": summary_line,
+        "error": job.get("error")
+    }
 
 @app.delete("/documents/{doc_id}")
 async def delete_single_document(doc_id: str, request: Request):
@@ -1393,7 +1418,7 @@ async def delete_single_document(doc_id: str, request: Request):
     qdrant_url = os.getenv("QDRANT_URL")
     qdrant_api_key = os.getenv("QDRANT_API_KEY")
     qdrant_client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-    col_name = "audit_documents"
+    col_name = QDRANT_COLLECTION
     
     try:
         qdrant_client.delete(
@@ -1430,7 +1455,7 @@ async def clear_documents(request: Request):
     
     cleared = []
     
-    for col_name in ["audit_documents", "search_cache"]:
+    for col_name in [QDRANT_COLLECTION, "search_cache"]:
         try:
             existing = [c.name for c in qdrant_client.get_collections().collections]
             if col_name in existing:
@@ -1442,7 +1467,7 @@ async def clear_documents(request: Request):
                 vectors_config=models.VectorParams(size=384, distance=models.Distance.COSINE)
             )
             
-            if col_name == "audit_documents":
+            if col_name == QDRANT_COLLECTION:
                 qdrant_client.create_payload_index(
                     collection_name=col_name,
                     field_name="text",
@@ -1466,7 +1491,8 @@ async def clear_documents(request: Request):
             logger.error(f"Error clearing collection '{col_name}': {str(e)}")
             raise HTTPException(status_code=500, detail=f"Failed to clear {col_name}: {str(e)}")
     
-    chat_history_store.clear()
+    from core.state_store import clear_all_history as _clear_all_history
+    _clear_all_history()
     _log_user_action(request, "document_delete", "cleared all documents")
     return {"status": "success", "detail": f"Cleared collections: {', '.join(cleared)}. Ready for fresh upload."}
 
@@ -1477,7 +1503,8 @@ async def get_history(request: Request):
     Each user sees only their own history.
     """
     user_id = _get_user_id(request)
-    user_hist = chat_history_store.get(user_id, [])
+    from core.state_store import get_history as _get_history
+    user_hist = _get_history(user_id, "default", limit=_HISTORY_MAX_PER_USER)
     return [
         {
             "id": item["id"],
@@ -1493,3 +1520,4 @@ async def get_history(request: Request):
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8000)
+

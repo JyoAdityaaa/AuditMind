@@ -14,6 +14,15 @@
 
   let selectedFiles = [];
 
+  function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
   async function init() {
     if (window.AuditAuth && window.AuditAuth.me) {
       const u = await window.AuditAuth.me();
@@ -29,6 +38,29 @@
     setupProcessButton();
     setupClearButton();
     loadWorkspaceDocs();
+
+    // Check for active job on page refresh
+    const savedJobStr = localStorage.getItem('auditmind_active_upload_job');
+    if (savedJobStr) {
+      try {
+        const savedJob = JSON.parse(savedJobStr);
+        if (savedJob && savedJob.job_id) {
+          const restoredItem = {
+            file: { name: savedJob.filename || 'Document', size: 0 },
+            status: 'processing',
+            progress: 15,
+            subtitle: 'Resuming status check...',
+            job_id: savedJob.job_id,
+            is_restored: true
+          };
+          selectedFiles.push(restoredItem);
+          renderFileList();
+          pollJobStatus(restoredItem, savedJob.job_id);
+        }
+      } catch (e) {
+        localStorage.removeItem('auditmind_active_upload_job');
+      }
+    }
   }
 
   function showAccessDenied() {
@@ -71,15 +103,22 @@
 
     try {
       const response = await fetch('/workspace/documents');
-      if (!response.ok) return;
+      if (!response.ok) {
+        container.innerHTML = `<div style="font-size:12px; color:#D92D20;">Could not load workspace documents (HTTP ${response.status}).</div>`;
+        return;
+      }
 
       const docs = await response.json();
       container.innerHTML = '';
 
+      const hasDoneUpload = selectedFiles.some(f => f.status === 'done');
+
       if (docs.length === 0) {
-        container.innerHTML = `<div style="font-size:12px; color:#888;">No documents currently in workspace. Upload one below.</div>`;
-        if (headerGoApp) headerGoApp.style.display = 'none';
-        if (btnGoApp) btnGoApp.style.display = 'none';
+        container.innerHTML = hasDoneUpload
+          ? `<div style="font-size:12px; color:#888;">No indexed documents returned by vector database yet. Refresh or check Qdrant connection.</div>`
+          : `<div style="font-size:12px; color:#888;">No documents currently in workspace. Upload one below.</div>`;
+        if (headerGoApp) headerGoApp.style.display = hasDoneUpload ? 'inline-block' : 'none';
+        if (btnGoApp) btnGoApp.style.display = hasDoneUpload ? 'inline-flex' : 'none';
         return;
       }
 
@@ -88,20 +127,21 @@
 
       docs.forEach(doc => {
         const item = document.createElement('div');
+        item.className = 'workspace-doc-item';
         item.style.cssText = 'padding: 12px 14px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between; gap: 12px;';
 
         item.innerHTML = `
           <div style="display:flex; align-items:center; gap:12px; flex:1; overflow:hidden;">
-            <div style="width:34px; height:34px; border-radius:6px; background:rgba(99,102,241,0.15); color:var(--landing-accent,#6366f1); display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:16px;">📄</div>
+            <div class="workspace-doc-icon" style="width:34px; height:34px; border-radius:6px; background:rgba(99,102,241,0.15); color:var(--landing-accent,#6366f1); display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:16px;">📄</div>
             <div style="overflow:hidden;">
-              <div style="font-size:13px; font-weight:600; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${doc.doc_name}</div>
-              <div style="font-size:11px; color:#888;">${doc.entity_name} • ${doc.fiscal_year} • ${doc.chunk_count} Chunks (${doc.page_count} Pages)</div>
+              <div style="font-size:13px; font-weight:600; color:var(--text-primary); text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${escapeHtml(doc.doc_name)}</div>
+              <div style="font-size:11px; color:#888;">${escapeHtml(doc.entity_name)} • ${escapeHtml(doc.fiscal_year)} • ${doc.chunk_count} Chunks (${doc.page_count} Pages)</div>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-            <a href="/app" style="background:#EEF2FF; border:1px solid #C7D2FE; color:#4338CA; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap; transition:all 0.2s;">Ask Questions →</a>
+            <a href="/app" class="workspace-doc-ask" style="background:#EEF2FF; border:1px solid #C7D2FE; color:#4338CA; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; white-space:nowrap; transition:all 0.2s;">Ask Questions →</a>
             ${(window.AuditAuth && window.AuditAuth.isAdmin && window.AuditAuth.isAdmin()) ? `
-            <button class="btn-delete-workspace-doc" data-id="${doc.doc_id}" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">Delete</button>
+            <button class="btn-delete-workspace-doc" data-id="${escapeHtml(doc.doc_id)}" style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.3); color:#ef4444; padding:5px 10px; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;">Delete</button>
             ` : ''}
           </div>
         `;
@@ -133,6 +173,7 @@
 
     } catch (err) {
       console.log('Error loading workspace docs:', err.message);
+      container.innerHTML = `<div style="font-size:12px; color:#D92D20;">Could not reach server to load workspace documents.</div>`;
     }
   }
 
@@ -155,6 +196,7 @@
         if (response.ok) {
           btnClear.textContent = '✓ Cleared!';
           btnClear.style.background = '#059669';
+          loadWorkspaceDocs();
           setTimeout(() => {
             btnClear.textContent = 'Clear All Documents';
             btnClear.style.background = '';
@@ -175,15 +217,12 @@
   }
 
   function setupDragAndDrop() {
-    // Click to open file dialog
     dropzone.addEventListener('click', () => fileInput.click());
 
-    // File input change
     fileInput.addEventListener('change', (e) => {
       handleFiles(e.target.files);
     });
 
-    // Drag events
     dropzone.addEventListener('dragover', (e) => {
       e.preventDefault();
       dropzone.classList.add('drag-over');
@@ -208,8 +247,7 @@
     Array.from(files).forEach(file => {
       const ext = '.' + file.name.split('.').pop().toLowerCase();
       if (allowedExts.includes(ext)) {
-        // Prevent duplicates
-        if (!selectedFiles.some(f => f.name === file.name)) {
+        if (!selectedFiles.some(f => f.file && f.file.name === file.name)) {
           selectedFiles.push({ file, status: 'queued', progress: 0 });
         }
       } else {
@@ -221,7 +259,7 @@
   }
 
   function formatBytes(bytes, decimals = 2) {
-    if (bytes === 0) return '0 Bytes';
+    if (!bytes || bytes === 0) return '0 Bytes';
     const k = 1024;
     const dm = decimals < 0 ? 0 : decimals;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
@@ -232,7 +270,8 @@
   function renderFileList() {
     if (selectedFiles.length > 0) {
       fileListContainer.style.display = 'block';
-      btnProcess.disabled = false;
+      const anyActive = selectedFiles.some(f => f.status === 'processing');
+      btnProcess.disabled = anyActive;
     } else {
       fileListContainer.style.display = 'none';
       btnProcess.disabled = true;
@@ -243,34 +282,84 @@
     selectedFiles.forEach((item, index) => {
       const li = document.createElement('li');
       li.className = 'file-item';
+      li.style.position = 'relative';
+      li.style.flexDirection = 'column';
+      li.style.alignItems = 'stretch';
 
       const statusClass = `status-${item.status}`;
-      const statusText = item.status.charAt(0).toUpperCase() + item.status.slice(1);
+      const statusText = item.status === 'error' ? 'Failed' : (item.status.charAt(0).toUpperCase() + item.status.slice(1));
+
+      let warningsHtml = '';
+      if (item.warnings && item.warnings.length > 0) {
+        const lowPages = [];
+        const unrelPages = [];
+        item.warnings.forEach(w => {
+          const m = w.match(/Page\s+(\d+):/i);
+          const p = m ? m[1] : null;
+          if (/confidence under|low OCR confidence/i.test(w)) {
+            if (p && !lowPages.includes(p)) lowPages.push(p);
+          } else if (/unreliable|ocr_number_risk/i.test(w)) {
+            if (p && !unrelPages.includes(p)) unrelPages.push(p);
+          }
+        });
+
+        const lowStr = lowPages.length > 1 ? `pages ${lowPages.join(', ')}` : (lowPages.length === 1 ? `page ${lowPages[0]}` : '');
+        const unrelStr = unrelPages.length > 1 ? `pages ${unrelPages.join(', ')}` : (unrelPages.length === 1 ? `page ${unrelPages[0]}` : '');
+        const summaryText = item.warnings_summary || `${lowPages.length} pages have low OCR confidence (${lowStr}) and ${unrelPages.length} pages have unreliable numbers (${unrelStr}).`;
+
+        warningsHtml = `
+          <div class="file-warnings" style="margin-top: 8px; font-size: 12px; color: #b45309; background: #fffbeb; padding: 8px 12px; border-radius: 6px; border: 1px solid #fde68a; z-index: 1;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+              <span><strong>⚠️ Warning:</strong> ${escapeHtml(summaryText)}</span>
+              <button type="button" class="btn-toggle-warnings" onclick="const d = this.parentElement.nextElementSibling; const h = d.style.display==='none'; d.style.display=h?'block':'none'; this.textContent=h?'Hide details':'Show details';" style="background: none; border: none; color: #b45309; font-size: 11px; text-decoration: underline; cursor: pointer; padding: 0;">Show details</button>
+            </div>
+            <div class="warnings-details-list" style="display: none; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #fde68a;">
+              <ul style="margin: 4px 0 0 16px; padding: 0;">
+                ${item.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}
+              </ul>
+            </div>
+          </div>
+        `;
+      }
+
+      let errorHtml = '';
+      if (item.error) {
+        errorHtml = `
+          <div class="file-error" style="margin-top: 8px; font-size: 12px; color: #b91c1c; background: #fef2f2; padding: 8px 12px; border-radius: 6px; border: 1px solid #fecaca; z-index: 1;">
+            <strong>❌ Error:</strong> ${escapeHtml(item.error)}
+          </div>
+        `;
+      }
 
       li.innerHTML = `
         <div class="file-progress-bg" style="width: ${item.progress}%"></div>
-        <div class="file-item-info">
-          <div class="file-icon">
-            <svg viewBox="0 0 24 24">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-              <polyline points="10 9 9 9 8 9"></polyline>
-            </svg>
+        <div style="display:flex; align-items:center; justify-content:space-between; width:100%; z-index:1;">
+          <div class="file-item-info">
+            <div class="file-icon">
+              <svg viewBox="0 0 24 24">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <polyline points="10 9 9 9 8 9"></polyline>
+              </svg>
+            </div>
+            <div>
+              <div class="file-name">${escapeHtml(item.file.name)}</div>
+              <div class="file-size">${item.subtitle || formatBytes(item.file.size)}</div>
+            </div>
           </div>
-          <div>
-            <div class="file-name">${item.file.name}</div>
-            <div class="file-size">${formatBytes(item.file.size)}</div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="file-status ${statusClass}">${statusText}</div>
+            ${item.status === 'queued' ? `<button class="btn-remove" data-index="${index}" aria-label="Remove file">✕</button>` : ''}
           </div>
         </div>
-        <div class="file-status ${statusClass}">${statusText}</div>
-        ${item.status === 'queued' ? `<button class="btn-remove" data-index="${index}" aria-label="Remove file">✕</button>` : ''}
+        ${warningsHtml}
+        ${errorHtml}
       `;
       fileList.appendChild(li);
     });
 
-    // Attach remove handlers
     document.querySelectorAll('.btn-remove').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -278,6 +367,78 @@
         selectedFiles.splice(idx, 1);
         renderFileList();
       });
+    });
+  }
+
+  function pollJobStatus(item, jobId) {
+    return new Promise((resolve) => {
+      const pollInterval = 2000;
+      const intervalId = setInterval(async () => {
+        try {
+          const res = await fetch(`/upload/status/${encodeURIComponent(jobId)}`);
+          if (!res.ok) {
+            if (res.status === 404) {
+              clearInterval(intervalId);
+              localStorage.removeItem('auditmind_active_upload_job');
+              item.status = 'error';
+              item.error = 'Job not found.';
+              item.progress = 0;
+              renderFileList();
+              resolve(false);
+              return;
+            }
+            const errJson = await res.json().catch(() => ({}));
+            clearInterval(intervalId);
+            localStorage.removeItem('auditmind_active_upload_job');
+            item.status = 'error';
+            item.error = errJson.detail || `Server error (${res.status})`;
+            item.progress = 0;
+            renderFileList();
+            resolve(false);
+            return;
+          }
+
+          const job = await res.json();
+          const pagesTotal = job.pages_total || 1;
+          const pagesDone = job.pages_done || 0;
+          const stage = job.stage || 'processing';
+
+          if (job.status === 'done') {
+            clearInterval(intervalId);
+            localStorage.removeItem('auditmind_active_upload_job');
+            item.status = 'done';
+            item.progress = 100;
+            item.subtitle = `Completed (${pagesTotal} pages) • Stage: done`;
+            item.warnings = job.warnings || [];
+            item.warnings_summary = job.warnings_summary || null;
+            renderFileList();
+            await loadWorkspaceDocs();
+            resolve(true);
+            return;
+          }
+
+          if (job.status === 'failed') {
+            clearInterval(intervalId);
+            localStorage.removeItem('auditmind_active_upload_job');
+            item.status = 'error';
+            item.error = job.error || 'Ingestion failed.';
+            item.subtitle = `Failed at stage: ${stage}`;
+            item.progress = 0;
+            renderFileList();
+            resolve(false);
+            return;
+          }
+
+          // Status running or queued
+          item.status = 'processing';
+          item.subtitle = `Page ${pagesDone} of ${pagesTotal} • Stage: ${stage}`;
+          const pct = Math.max(10, Math.min(95, Math.round((pagesDone / Math.max(1, pagesTotal)) * 100)));
+          item.progress = pct;
+          renderFileList();
+        } catch (err) {
+          console.error('Polling error:', err);
+        }
+      }, pollInterval);
     });
   }
 
@@ -295,7 +456,8 @@
       if (item.status === 'done') continue;
 
       item.status = 'processing';
-      item.progress = 25; // Indicate started
+      item.progress = 10;
+      item.subtitle = 'Uploading file...';
       renderFileList();
 
       const formData = new FormData();
@@ -306,42 +468,37 @@
           method: 'POST',
           body: formData
         });
-        
-        item.progress = 75; // Indicate uploaded, waiting for processing
-        renderFileList();
 
-        if (response.ok) {
+        if (response.status === 202) {
           const result = await response.json();
-          console.log('Success:', result);
-          item.status = 'done';
-          item.progress = 100;
+          const jobId = result.job_id;
+          localStorage.setItem('auditmind_active_upload_job', JSON.stringify({
+            job_id: jobId,
+            filename: item.file.name
+          }));
+          item.subtitle = 'Queued for processing...';
+          item.progress = 20;
+          renderFileList();
+
+          await pollJobStatus(item, jobId);
         } else {
-          const err = await response.json();
-          console.error('Error:', err);
+          const err = await response.json().catch(() => ({}));
           item.status = 'error';
           item.progress = 0;
-          alert('Failed to upload ' + item.file.name + ': ' + (err.detail || 'Unknown error'));
+          item.error = err.detail || 'Upload failed.';
+          renderFileList();
         }
       } catch (error) {
         console.error('Network error:', error);
         item.status = 'error';
         item.progress = 0;
-        alert('Network error uploading ' + item.file.name);
+        item.error = 'Network error during upload.';
+        renderFileList();
       }
-      
-      renderFileList();
     }
 
     loadWorkspaceDocs();
-
-    // Check if all queued/processing are done (ignoring errors)
-    if (selectedFiles.some(f => f.status === 'done') && !selectedFiles.some(f => f.status === 'queued' || f.status === 'processing')) {
-      setTimeout(() => {
-        window.location.href = '/app';
-      }, 1000);
-    } else {
-      btnProcess.disabled = false; // allow retry
-    }
+    btnProcess.disabled = false;
   }
 
   document.addEventListener('DOMContentLoaded', init);
