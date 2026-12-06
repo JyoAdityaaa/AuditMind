@@ -834,7 +834,7 @@ def _ocr_page_rapid(
             page,
             dpi=float(rapid_dpi),
             rot_angle=0,
-            vertical_osd_fn=lambda pg, pn: _detect_page_rotation_osd(pg, pn, dpi=100),
+            vertical_osd_fn=lambda pg, pn: _detect_page_rotation_osd(pg, pn, dpi=150),
             meta=rapid_meta,
         )
         if rapid_out is None:
@@ -849,30 +849,36 @@ def _ocr_page_rapid(
         applied_rotation = rapid_meta.get("rotation", 0)
         passes = rapid_meta.get("passes", 1)
 
-        # Upside-down 180-deg fallback check if vertical tall-box detector did not fire
+        # Fall back to Tesseract when OSD at 150 DPI detects a 90/180/270-deg rotated page
         if (
-            applied_rotation == 0
-            and (pass1_mean_conf < 60.0 or box_count < 20)
+            (
+                applied_rotation in (90, 180, 270)
+                or rapid_meta.get("tall_share", 0.0) > 0.50
+                or pass1_mean_conf < 60.0
+                or box_count < 20
+            )
             and is_tesseract_available()
             and (time.time() - t0 < time_budget or len(lines1) == 0)
         ):
             try:
-                rot_angle, osd_conf = _detect_page_rotation_osd(page, page_num, dpi=100)
-                if rot_angle == 180 and osd_conf >= 2.0:
-                    logger.info("RapidOCR Page %d: OSD detected 180 deg (conf=%.1f)", page_num, osd_conf)
-                    rot_out = run_rapid_ocr_page(page, dpi=float(rapid_dpi), rot_angle=180)
-                    passes = 2
-                    if rot_out is not None:
-                        lines_rot, _ = rot_out
-                        words_rot = [w for l in lines_rot for w in l["words"]]
-                        rot_mean_conf = round(sum(w["conf"] for w in words_rot) / len(words_rot), 2) if words_rot else 0.0
-                        if (len(words_rot) > len(words1)) or (len(words_rot) == len(words1) and rot_mean_conf > pass1_mean_conf):
-                            lines1 = lines_rot
-                            words1 = words_rot
-                            applied_rotation = 180
-                            logger.info("RapidOCR Page %d: adopted rotated pass (180 deg, mean_conf=%.1f, %d words)", page_num, rot_mean_conf, len(words_rot))
+                rot_angle, osd_conf = _detect_page_rotation_osd(page, page_num, dpi=150)
+                if rot_angle in (90, 180, 270) and osd_conf >= 2.0:
+                    logger.info(
+                        "RapidOCR Page %d: OSD detected %d deg (conf=%.1f); falling back to Tesseract",
+                        page_num,
+                        rot_angle,
+                        osd_conf,
+                    )
+                    return _ocr_page_tesseract(
+                        page,
+                        file_bytes,
+                        effective_dpi,
+                        psm,
+                        apply_rerecog,
+                        apply_preprocessing,
+                    )
             except Exception as e:
-                logger.debug("RapidOCR Page %d: 180-deg OSD check failed: %s", page_num, e)
+                logger.debug("RapidOCR Page %d: OSD rotation check failed: %s", page_num, e)
 
         if not lines1 or not words1:
             logger.warning("RapidOCR: Page %d yielded 0 lines; falling back to Tesseract", page_num)

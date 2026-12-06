@@ -6,7 +6,7 @@ Covers:
 2. Lines with confidence below 50 are flagged (not dropped).
 3. Vertical-overlap row grouping and proportional word splitting.
 4. Forced error, empty output, and budget timeout fall back to Tesseract cleanly.
-5. Rotated pages trigger OSD check and rotated RapidOCR re-run.
+5. Rotated pages trigger 150-DPI OSD check and fall back to Tesseract.
 6. Explicit OCR_ENGINE=tesseract preserves identical output on the 10-page synthetic corpus.
 """
 
@@ -276,7 +276,7 @@ def test_rapid_engine_never_raises_on_internal_error(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(not is_tesseract_available(), reason="Tesseract OCR binary not found")
 def test_rapid_rotated_page_triggers_osd(tmp_path, monkeypatch):
-    """Low box count / confidence triggers OSD rotation and re-runs RapidOCR once."""
+    """Rotated page triggers 150-DPI OSD detection and falls back to Tesseract."""
     monkeypatch.setenv("OCR_ENGINE", "rapid")
     monkeypatch.setenv("OCR_CACHE_DISABLED", "1")
 
@@ -304,13 +304,17 @@ def test_rapid_rotated_page_triggers_osd(tmp_path, monkeypatch):
     p_rot = doc_rot.new_page(width=800, height=600)
     p_rot.insert_image(p_rot.rect, stream=buf.getvalue())
 
-    with patch.object(ocr_mod, "_detect_page_rotation_osd", wraps=ocr_mod._detect_page_rotation_osd) as osd_spy:
+    with (
+        patch.object(ocr_mod, "_detect_page_rotation_osd", wraps=ocr_mod._detect_page_rotation_osd) as osd_spy,
+        patch.object(ocr_mod, "_ocr_page_tesseract", wraps=ocr_mod._ocr_page_tesseract) as tess_spy,
+    ):
         res = ocr_page(p_rot)
 
-    assert res.quality.get("engine") == "rapid"
-    if res.quality.get("rotation", 0) in (90, 270):
-        assert res.quality["passes"] == 2
-        assert osd_spy.called
+    assert osd_spy.called
+    assert tess_spy.called
+    assert res.quality.get("engine") in (None, "tesseract")
+    assert res.quality.get("psm_chosen") in (3, 6)
+    assert len(res) > 0
     for l in res:
         x0, top, x1, bottom = l["bbox"]
         assert 0.0 <= x0 <= x1 <= 800.1
@@ -362,7 +366,6 @@ def test_explicit_tesseract_unchanged_on_10page_synthetic_corpus(monkeypatch):
     doc.close()
 
 
-@pytest.mark.xfail(reason="RapidOCR lacks orientation correction")
 def test_rapid_rotated_90_and_180_yields_readable_text(monkeypatch):
     """With OCR_ENGINE=rapid, pages rotated 90 and 180 degrees still yield readable text."""
     monkeypatch.setenv("OCR_ENGINE", "rapid")

@@ -351,7 +351,8 @@ def test_join_rules_real_lines_and_standalone_bar():
 
 def test_unreadable_quarantine(monkeypatch):
     """
-    Item 3: A line is unreadable if confidence < 60 or alnum < 60%.
+    Round 3 (Part 2, Task 1): A line is unreadable if confidence < 40 or alnum < 60%.
+    Lines with >= 3 digits and confidence 40-60 return False and set ocr_number_risk=True.
     Unreadable lines are flagged and excluded from embed_text.
     """
     monkeypatch.setenv("OCR_ENGINE", "tesseract")
@@ -364,12 +365,20 @@ def test_unreadable_quarantine(monkeypatch):
     }
     assert is_line_unreadable(readable_line) is False
 
-    # Low confidence line (< 60)
-    low_conf_line = {
+    # Numeric line (>= 3 digits) with confidence 40-60 stays in embed_text with ocr_number_risk=True
+    low_conf_numeric_line = {
         "text": "Total Assets 1,340 1,142",
         "confidence": 54.0
     }
-    assert is_line_unreadable(low_conf_line) is True
+    assert is_line_unreadable(low_conf_numeric_line) is False
+    assert low_conf_numeric_line.get("ocr_number_risk") is True
+
+    # Very low confidence line (< 40)
+    very_low_conf_line = {
+        "text": "Total Assets 1,340 1,142",
+        "confidence": 35.0
+    }
+    assert is_line_unreadable(very_low_conf_line) is True
 
     # Low alphanumeric ratio (< 60%)
     garbage_line = {
