@@ -435,6 +435,9 @@ def run_rapid_ocr_page(
             cropped_img_list, det_res = [], TextDetOutput()
         t_det = time.perf_counter() - t_det_start
 
+        # TODO: RapidOCR lacks reliable 90/180/270 orientation correction:
+        # RAPID_USE_CLS defaults to False (no 0/180 angle classifier), and low-DPI OSD
+        # can misclassify 90 vs 270 or return low confidence on short 180-deg pages.
         # Rotation check (b): share of detected boxes taller than wide after first det pass
         det_boxes = getattr(det_res, "boxes", None)
         tall_share = _tall_box_share(det_boxes)
