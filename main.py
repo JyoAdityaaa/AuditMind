@@ -747,6 +747,35 @@ def confirm_cache(payload: CacheConfirmRequest, request: Request):
         logger.error(f"Failed to write confirmed response to cache: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+def _save_chat_history(
+    user_id: int,
+    question: str,
+    response: str,
+    cached: bool,
+    confidence: Any,
+    citations_map: Optional[Dict[str, Any]] = None,
+    logs: Optional[List[str]] = None,
+    context: str = "chat",
+) -> None:
+    """Persist a completed Q&A entry to chat history; log and swallow save errors."""
+    from core.state_store import append_history as _append_history
+
+    entry: Dict[str, Any] = {
+        "id": str(uuid.uuid4()),
+        "question": question,
+        "response": response,
+        "cached": cached,
+        "confidence": confidence,
+    }
+    if not cached:
+        entry["citations_map"] = citations_map if citations_map is not None else {}
+        entry["logs"] = logs if logs is not None else []
+
+    try:
+        _append_history(user_id, "default", entry)
+    except Exception as _sh_exc:
+        logger.warning("state_store: append_history failed (%s): %s", context, _sh_exc)
+
 @app.post("/ask", response_model=QueryResponse)
 def ask_question(payload: QueryRequest, request: Request):
     """
@@ -793,17 +822,14 @@ def ask_question(payload: QueryRequest, request: Request):
                 except Exception as e:
                     logger.warning("compute_confidence error on cache hit: %s", e)
 
-                from core.state_store import append_history as _append_history
-                try:
-                    _append_history(user_id, "default", {
-                        "id": str(uuid.uuid4()),
-                        "question": question,
-                        "response": cached_response,
-                        "cached": True,
-                        "confidence": cached_conf
-                    })
-                except Exception as _sh_exc:
-                    logger.warning("state_store: append_history failed on cache hit: %s", _sh_exc)
+                _save_chat_history(
+                    user_id=user_id,
+                    question=question,
+                    response=cached_response,
+                    cached=True,
+                    confidence=cached_conf,
+                    context="cache hit",
+                )
                 return QueryResponse(
                     response=cached_response,
                     cached=True,
@@ -972,19 +998,16 @@ def ask_question(payload: QueryRequest, request: Request):
         })
         logger.info(f"Stored pending response response_id={response_id} (awaiting user confirmation to cache)")
             
-        from core.state_store import append_history as _append_history
-        try:
-            _append_history(user_id, "default", {
-                "id": str(uuid.uuid4()),
-                "question": question,
-                "response": formatted_response,
-                "cached": False,
-                "citations_map": citations_map,
-                "logs": logs,
-                "confidence": conf_res
-            })
-        except Exception as _sh_exc:
-            logger.warning("state_store: append_history failed in /ask: %s", _sh_exc)
+        _save_chat_history(
+            user_id=user_id,
+            question=question,
+            response=formatted_response,
+            cached=False,
+            confidence=conf_res,
+            citations_map=citations_map,
+            logs=logs,
+            context="/ask",
+        )
         
         t_post_dur = time.time() - t_post_start
         t_ask_total = time.time() - t_ask_start
@@ -1018,15 +1041,17 @@ async def chat_stream(payload: QueryRequest, request: Request):
 
     user_id = _get_user_id(request)
 
-    async def event_generator():
+    async def _stream_events():
         doc_filter_key = ",".join(sorted(payload.selected_doc_ids)) if payload.selected_doc_ids else payload.document_id
         embeddings = get_embedding_model()
 
         if not (payload.skip_cache or payload.regenerate):
+            cached_response = None
+            cached_conf = None
+            cached_hit_payload = None
             try:
                 cached_response, score = check_cache(embeddings, question, threshold=0.92, document_filter=doc_filter_key)
                 if cached_response:
-                    cached_conf = None
                     try:
                         cached_conf = compute_confidence(
                             answer=cached_response,
@@ -1046,10 +1071,21 @@ async def chat_stream(payload: QueryRequest, request: Request):
                         "logs": [f"System: Answer retrieved directly from semantic cache (similarity: {score:.4f})."],
                         "confidence": cached_conf
                     }
-                    yield f"data: {json.dumps(data)}\n\n"
-                    return
+                    cached_hit_payload = f"data: {json.dumps(data)}\n\n"
             except Exception as e:
                 logger.warning(f"Cache check error in streaming: {e}")
+
+            if cached_hit_payload is not None:
+                _save_chat_history(
+                    user_id=user_id,
+                    question=question,
+                    response=cached_response,
+                    cached=True,
+                    confidence=cached_conf,
+                    context="stream cache hit",
+                )
+                yield cached_hit_payload
+                return
 
         # Stream domain-specific financial audit progress steps
         yield f"data: {json.dumps({'type': 'step', 'step': 1, 'phase': 'scope', 'title': 'Identifying Entity & Fiscal Period', 'details': 'Targeting workspace audit catalog...'})}\n\n"
@@ -1207,6 +1243,17 @@ async def chat_stream(payload: QueryRequest, request: Request):
             logger.warning("compute_confidence failed in chat_stream: %s", e)
 
         response_id = str(uuid.uuid4())
+        result_data = {
+            "type": "result",
+            "response": formatted_response,
+            "cached": False,
+            "logs": logs,
+            "citations_map": citations_map,
+            "response_id": response_id,
+            "confidence": conf_res
+        }
+        result_payload = f"data: {json.dumps(result_data)}\n\n"
+
         _store_pending_response(response_id, {
             "embeddings": embeddings,
             "question": question,
@@ -1217,17 +1264,31 @@ async def chat_stream(payload: QueryRequest, request: Request):
             "confidence_level": conf_res.get("level") if conf_res else None,
             "confidence_score": conf_res.get("score") if conf_res else None,
         })
+        _save_chat_history(
+            user_id=user_id,
+            question=question,
+            response=formatted_response,
+            cached=False,
+            confidence=conf_res,
+            citations_map=citations_map,
+            logs=logs,
+            context="stream",
+        )
+        yield result_payload
 
-        result_data = {
-            "type": "result",
-            "response": formatted_response,
-            "cached": False,
-            "logs": logs,
-            "citations_map": citations_map,
-            "response_id": response_id,
-            "confidence": conf_res
-        }
-        yield f"data: {json.dumps(result_data)}\n\n"
+    async def event_generator():
+        stream = _stream_events()
+        try:
+            async for event_chunk in stream:
+                yield event_chunk
+        except asyncio.CancelledError:
+            logger.info("Streaming chat cancelled.")
+            raise
+        except Exception:
+            logger.exception("Error executing streaming chat pipeline")
+            yield f"data: {json.dumps({'type': 'error', 'message': 'An error occurred while generating the response. Please try again.'})}\n\n"
+        finally:
+            await stream.aclose()
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
@@ -1245,11 +1306,6 @@ def query_endpoint(payload: QueryRequest):
     try:
         state = agent_app.invoke({"question": question, "chat_history": payload.history, "logs": [], "document_id": payload.document_id})
         response_text = state.get("response", "No answer could be generated.")
-        
-        try:
-            save_to_cache(embeddings, question, response_text, document_filter=payload.document_id)
-        except Exception as e:
-            logger.warning(f"Failed to save to cache in evaluation query: {str(e)}")
             
         retrieved_chunks = state.get("retrieved_chunks", [])
         contexts = []
