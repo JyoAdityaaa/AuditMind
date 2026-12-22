@@ -1040,21 +1040,38 @@ async def chat_stream(payload: QueryRequest, request: Request):
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
     user_id = _get_user_id(request)
+    disconnect_event = asyncio.Event()
+
+    async def _is_client_disconnected() -> bool:
+        if disconnect_event.is_set():
+            return True
+        # Yield once so an active disconnect watcher can process a queued http.disconnect
+        await asyncio.sleep(0)
+        if disconnect_event.is_set():
+            return True
+        checker = getattr(request, "is_disconnected", None)
+        if callable(checker) and await checker():
+            disconnect_event.set()
+            return True
+        return False
 
     async def _stream_events():
         doc_filter_key = ",".join(sorted(payload.selected_doc_ids)) if payload.selected_doc_ids else payload.document_id
-        embeddings = get_embedding_model()
 
-        if not (payload.skip_cache or payload.regenerate):
-            cached_response = None
-            cached_conf = None
-            cached_hit_payload = None
+        def _load_and_check_cache():
+            embs = get_embedding_model()
+            if payload.skip_cache or payload.regenerate:
+                return embs, None, None, None
+
+            c_resp = None
+            c_conf = None
+            c_payload = None
             try:
-                cached_response, score = check_cache(embeddings, question, threshold=0.92, document_filter=doc_filter_key)
-                if cached_response:
+                c_resp, score = check_cache(embs, question, threshold=0.92, document_filter=doc_filter_key)
+                if c_resp:
                     try:
-                        cached_conf = compute_confidence(
-                            answer=cached_response,
+                        c_conf = compute_confidence(
+                            answer=c_resp,
                             question=question,
                             citations_map={},
                             scores=None,
@@ -1066,26 +1083,34 @@ async def chat_stream(payload: QueryRequest, request: Request):
 
                     data = {
                         "type": "cached",
-                        "response": cached_response,
+                        "response": c_resp,
                         "cached": True,
                         "logs": [f"System: Answer retrieved directly from semantic cache (similarity: {score:.4f})."],
-                        "confidence": cached_conf
+                        "confidence": c_conf
                     }
-                    cached_hit_payload = f"data: {json.dumps(data)}\n\n"
+                    c_payload = f"data: {json.dumps(data)}\n\n"
             except Exception as e:
                 logger.warning(f"Cache check error in streaming: {e}")
 
-            if cached_hit_payload is not None:
-                _save_chat_history(
-                    user_id=user_id,
-                    question=question,
-                    response=cached_response,
-                    cached=True,
-                    confidence=cached_conf,
-                    context="stream cache hit",
-                )
-                yield cached_hit_payload
+            return embs, c_resp, c_conf, c_payload
+
+        embeddings, cached_response, cached_conf, cached_hit_payload = await asyncio.to_thread(_load_and_check_cache)
+
+        if cached_hit_payload is not None:
+            if await _is_client_disconnected():
+                logger.info("Streaming client disconnected before cache-hit history save; skipping persistence.")
                 return
+            await asyncio.to_thread(
+                _save_chat_history,
+                user_id=user_id,
+                question=question,
+                response=cached_response,
+                cached=True,
+                confidence=cached_conf,
+                context="stream cache hit",
+            )
+            yield cached_hit_payload
+            return
 
         # Stream domain-specific financial audit progress steps
         yield f"data: {json.dumps({'type': 'step', 'step': 1, 'phase': 'scope', 'title': 'Identifying Entity & Fiscal Period', 'details': 'Targeting workspace audit catalog...'})}\n\n"
@@ -1108,6 +1133,10 @@ async def chat_stream(payload: QueryRequest, request: Request):
                 "selected_doc_ids": payload.selected_doc_ids
             })
         )
+
+        if await _is_client_disconnected():
+            logger.info("Streaming client disconnected during generation; skipping persistence.")
+            return
 
         yield f"data: {json.dumps({'type': 'step', 'step': 4, 'phase': 'reranking', 'title': 'Cross-Referencing Disclosures & Financial Figures', 'details': 'Validating exact numbers & Note references...'})}\n\n"
         await asyncio.sleep(0.05)
@@ -1254,17 +1283,31 @@ async def chat_stream(payload: QueryRequest, request: Request):
         }
         result_payload = f"data: {json.dumps(result_data)}\n\n"
 
-        _store_pending_response(response_id, {
-            "embeddings": embeddings,
-            "question": question,
-            "response": formatted_response,
-            "document_filter": doc_filter_key,
-            "top_score": top_score,
-            "user_id": user_id,
-            "confidence_level": conf_res.get("level") if conf_res else None,
-            "confidence_score": conf_res.get("score") if conf_res else None,
-        })
-        _save_chat_history(
+        if await _is_client_disconnected():
+            logger.info("Streaming client disconnected before pending response save; skipping persistence.")
+            return
+
+        await asyncio.to_thread(
+            _store_pending_response,
+            response_id,
+            {
+                "embeddings": embeddings,
+                "question": question,
+                "response": formatted_response,
+                "document_filter": doc_filter_key,
+                "top_score": top_score,
+                "user_id": user_id,
+                "confidence_level": conf_res.get("level") if conf_res else None,
+                "confidence_score": conf_res.get("score") if conf_res else None,
+            },
+        )
+
+        if await _is_client_disconnected():
+            logger.info("Streaming client disconnected before chat history save; skipping persistence.")
+            return
+
+        await asyncio.to_thread(
+            _save_chat_history,
             user_id=user_id,
             question=question,
             response=formatted_response,
@@ -1278,6 +1321,33 @@ async def chat_stream(payload: QueryRequest, request: Request):
 
     async def event_generator():
         stream = _stream_events()
+        watcher_task = None
+        scope = getattr(request, "scope", None)
+        spec_raw = scope.get("asgi", {}).get("spec_version", "2.0") if isinstance(scope, dict) else "2.0"
+        try:
+            spec_version = tuple(int(part) for part in str(spec_raw).split("."))
+        except ValueError:
+            spec_version = (2, 0)
+
+        receive_fn = getattr(request, "receive", None)
+        # Starlette skips listen_for_disconnect when ASGI spec_version >= 2.4, and
+        # BaseHTTPMiddleware's task-group receive wrapper defeats zero-timeout polling
+        # inside Request.is_disconnected(); watch receive() directly for >= 2.4.
+        if spec_version >= (2, 4) and callable(receive_fn):
+            async def _watch_disconnect():
+                try:
+                    while not disconnect_event.is_set():
+                        msg = await receive_fn()
+                        if isinstance(msg, dict) and msg.get("type") == "http.disconnect":
+                            disconnect_event.set()
+                            break
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    pass
+
+            watcher_task = asyncio.create_task(_watch_disconnect())
+
         try:
             async for event_chunk in stream:
                 yield event_chunk
@@ -1288,6 +1358,12 @@ async def chat_stream(payload: QueryRequest, request: Request):
             logger.exception("Error executing streaming chat pipeline")
             yield f"data: {json.dumps({'type': 'error', 'message': 'An error occurred while generating the response. Please try again.'})}\n\n"
         finally:
+            if watcher_task is not None:
+                watcher_task.cancel()
+                try:
+                    await watcher_task
+                except BaseException:
+                    pass
             await stream.aclose()
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")

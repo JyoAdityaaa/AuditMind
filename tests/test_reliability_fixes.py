@@ -15,7 +15,10 @@ import hashlib
 import json
 import logging
 import os
+import socket
 import sys
+import threading
+import time
 import types
 import uuid
 from typing import Any, Dict, List, Tuple
@@ -33,7 +36,6 @@ os.environ["QDRANT_URL"] = "http://127.0.0.1:1"
 os.environ["QDRANT_API_KEY"] = "offline-test-key"
 os.environ["GEMINI_API_KEY"] = "offline-test-key"
 os.environ["GROQ_API_KEY"] = "offline-test-key"
-os.environ["OCR_CACHE_DISABLED"] = "1"
 
 
 class _NullFileHandler(logging.NullHandler):
@@ -119,6 +121,16 @@ def isolated_app_env(tmp_path, monkeypatch):
     monkeypatch.setattr("main.save_to_cache", save_cache_mock, raising=False)
     monkeypatch.setattr("core.semantic_cache.save_to_cache", save_cache_mock, raising=False)
     monkeypatch.setattr("main.agent_app.invoke", lambda *args, **kwargs: mock_state, raising=False)
+
+    orig_connect = socket.socket.connect
+
+    def _guard_external_connect(self, address):
+        host = address[0] if isinstance(address, tuple) and address else None
+        if host not in ("127.0.0.1", "::1", "localhost", None):
+            raise RuntimeError(f"Blocked external network connection during test: {address!r}")
+        return orig_connect(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", _guard_external_connect)
 
     try:
         import core.state_store as live_state_store
@@ -407,3 +419,337 @@ def test_history_save_failure_logged_and_still_returns_answer(
         rec.getMessage() for rec in caplog.records if rec.levelno >= logging.WARNING
     ]
     assert sum("append_history failed" in msg for msg in warning_messages) >= 2
+
+
+@pytest.mark.parametrize(
+    "slow_stage",
+    ["check_cache", "embedding_load", "db_save", "agent_invoke"],
+)
+def test_slow_stream_does_not_block_concurrent_requests(
+    isolated_app_env, monkeypatch, slow_stage
+):
+    """
+    A 5s slow blocking operation in /api/chat/stream must NOT block another request
+    on the single event loop (and check_cache must not serialize other streams).
+    """
+    cookies = isolated_app_env["cookies"]
+    state_store_mod = isolated_app_env["state_store"]
+    mock_state = isolated_app_env["mock_state"]
+
+    slow_seconds = 5.0
+    entered_evt = threading.Event()
+    finished_evt = threading.Event()
+    t_trigger: List[float] = [0.0]
+
+    async def _run_concurrent_check():
+        loop = asyncio.get_running_loop()
+        transport = httpx.ASGITransport(app=main.app)
+
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver", cookies=cookies
+        ) as client:
+            req2_results: Dict[str, Any] = {}
+            req2_future: Dict[str, asyncio.Task] = {}
+
+            async def _second_request():
+                resp2 = await client.get("/history")
+                req2_results["status"] = resp2.status_code
+                req2_results["elapsed"] = time.perf_counter() - t_trigger[0]
+                req2_results["still_running"] = not finished_evt.is_set()
+
+            def _schedule_req2():
+                req2_future["task"] = loop.create_task(_second_request())
+
+            def _block_once():
+                t_trigger[0] = time.perf_counter()
+                entered_evt.set()
+                loop.call_soon_threadsafe(_schedule_req2)
+                time.sleep(slow_seconds)
+                finished_evt.set()
+
+            if slow_stage == "check_cache":
+                first_call = True
+
+                def slow_check_cache(*args, **kwargs):
+                    nonlocal first_call
+                    if first_call:
+                        first_call = False
+                        _block_once()
+                    return (None, 0.0)
+
+                monkeypatch.setattr("main.check_cache", slow_check_cache)
+            elif slow_stage == "embedding_load":
+                dummy = MagicMock()
+                first_call = True
+
+                def slow_get_embeddings():
+                    nonlocal first_call
+                    if first_call:
+                        first_call = False
+                        _block_once()
+                    return dummy
+
+                monkeypatch.setattr("main.get_embedding_model", slow_get_embeddings)
+            elif slow_stage == "db_save":
+                real_save_pending = state_store_mod.save_pending
+                first_call = True
+
+                def slow_save_pending(*args, **kwargs):
+                    nonlocal first_call
+                    if first_call:
+                        first_call = False
+                        _block_once()
+                    return real_save_pending(*args, **kwargs)
+
+                monkeypatch.setattr(state_store_mod, "save_pending", slow_save_pending)
+            elif slow_stage == "agent_invoke":
+                first_call = True
+
+                def slow_invoke(*args, **kwargs):
+                    nonlocal first_call
+                    if first_call:
+                        first_call = False
+                        _block_once()
+                    return mock_state
+
+                monkeypatch.setattr("main.agent_app.invoke", slow_invoke)
+
+            req1_task = asyncio.create_task(
+                client.post(
+                    "/api/chat/stream",
+                    json={"question": f"Slow {slow_stage} concurrency test"},
+                )
+            )
+
+            deadline = time.perf_counter() + 8.0
+            while "task" not in req2_future and time.perf_counter() < deadline:
+                await asyncio.sleep(0.01)
+
+            assert "task" in req2_future, "Second request was never scheduled"
+            await req2_future["task"]
+
+            # Wait for slow first stream to finish cleanly before teardown
+            resp1 = await req1_task
+            assert resp1.status_code == 200
+            return req2_results
+
+    metrics = asyncio.run(_run_concurrent_check())
+    print(
+        f"[METRIC] second_request_elapsed={metrics['elapsed']:.4f}s "
+        f"(slow_stage={slow_stage}, still_running={metrics['still_running']})"
+    )
+    assert metrics["status"] == 200
+    assert metrics["still_running"] is True
+    assert metrics["elapsed"] < 1.0
+
+
+def test_concurrent_check_cache_does_not_queue_other_stream(isolated_app_env, monkeypatch):
+    """
+    Two concurrent /api/chat/stream requests must not queue behind a lock in check_cache.
+    If request 1 stalls for 2.0s in check_cache, request 2's stream completes concurrently.
+    """
+    cookies = isolated_app_env["cookies"]
+    req1_entered = threading.Event()
+    release_req1 = threading.Event()
+
+    def gated_check_cache(_embs, query, **kwargs):
+        if "First slow stream" in query:
+            req1_entered.set()
+            release_req1.wait(timeout=5.0)
+            return ("Cached slow answer", 0.95)
+        return ("Cached fast answer", 0.97)
+
+    monkeypatch.setattr("main.check_cache", gated_check_cache)
+
+    async def _run():
+        transport = httpx.ASGITransport(app=main.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://testserver", cookies=cookies
+        ) as client:
+            t1 = asyncio.create_task(
+                client.post("/api/chat/stream", json={"question": "First slow stream"})
+            )
+            deadline = time.perf_counter() + 2.0
+            while not req1_entered.is_set() and time.perf_counter() < deadline:
+                await asyncio.sleep(0.01)
+            assert req1_entered.is_set(), "First stream blocked event loop before check_cache"
+
+            t2_start = time.perf_counter()
+            resp2 = await client.post(
+                "/api/chat/stream", json={"question": "Second fast stream"}
+            )
+            t2_elapsed = time.perf_counter() - t2_start
+            assert resp2.status_code == 200
+            assert "Cached fast answer" in resp2.text
+            assert not t1.done(), "Second stream queued until first finished"
+            assert t2_elapsed < 1.0
+
+            release_req1.set()
+            resp1 = await t1
+            assert resp1.status_code == 200
+
+    asyncio.run(_run())
+
+
+@pytest.mark.parametrize("spec_version", ["2.3", "2.4"])
+def test_real_asgi_disconnect_during_generation_saves_nothing(
+    isolated_app_env, monkeypatch, spec_version
+):
+    """
+    Sending a real ASGI http.disconnect message while agent_app.invoke runs must prevent
+    writing history, pending responses, or cache even when the background work finishes later,
+    for both ASGI spec < 2.4 and >= 2.4.
+    """
+    user_id = isolated_app_env["user_id"]
+    raw_token = isolated_app_env["cookies"]["auditmind_session"]
+    save_cache_mock = isolated_app_env["save_cache_mock"]
+    mock_state = isolated_app_env["mock_state"]
+
+    agent_started = threading.Event()
+    allow_agent_finish = threading.Event()
+    agent_finished = threading.Event()
+
+    def slow_background_invoke(*args, **kwargs):
+        agent_started.set()
+        allow_agent_finish.wait(timeout=5.0)
+        try:
+            return mock_state
+        finally:
+            agent_finished.set()
+
+    monkeypatch.setattr("main.agent_app.invoke", slow_background_invoke)
+
+    async def _run_asgi_stream():
+        receive_queue: asyncio.Queue = asyncio.Queue()
+        await receive_queue.put(
+            {
+                "type": "http.request",
+                "body": json.dumps({"question": "Generate audit report then disconnect"}).encode("utf-8"),
+                "more_body": False,
+            }
+        )
+        sent_messages: List[Dict[str, Any]] = []
+
+        async def send(message: Dict[str, Any]) -> None:
+            sent_messages.append(message)
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": spec_version},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/chat/stream",
+            "raw_path": b"/api/chat/stream",
+            "query_string": b"",
+            "headers": [
+                (b"host", b"testserver"),
+                (b"content-type", b"application/json"),
+                (b"cookie", f"auditmind_session={raw_token}".encode("utf-8")),
+            ],
+            "client": ("127.0.0.1", 12345),
+            "server": ("127.0.0.1", 80),
+        }
+
+        app_task = asyncio.create_task(main.app(scope, receive_queue.get, send))
+
+        deadline = time.perf_counter() + 5.0
+        while not agent_started.is_set() and time.perf_counter() < deadline:
+            await asyncio.sleep(0.01)
+        assert agent_started.is_set(), "agent_app.invoke did not start in background thread"
+
+        # Send a real ASGI disconnect event while background work is still running
+        await receive_queue.put({"type": "http.disconnect"})
+        await asyncio.sleep(0.05)
+
+        # Let the background agent invocation finish AFTER client disconnect
+        allow_agent_finish.set()
+        await asyncio.wait_for(app_task, timeout=5.0)
+        return sent_messages
+
+    sent = asyncio.run(_run_asgi_stream())
+    assert agent_finished.wait(timeout=5.0), "Background thread failed to complete"
+
+    start_msg = next(m for m in sent if m.get("type") == "http.response.start")
+    assert start_msg["status"] == 200
+    full_body = b"".join(m.get("body", b"") for m in sent if m.get("type") == "http.response.body")
+    assert b'"type": "result"' not in full_body
+
+    assert _history_row_count(user_id) == 0
+    assert _pending_row_count() == 0
+    save_cache_mock.assert_not_called()
+
+
+def test_real_asgi_disconnect_during_cache_check_saves_nothing(isolated_app_env, monkeypatch):
+    """
+    Disconnect during check_cache on ASGI >= 2.4 must skip saving cache-hit history.
+    """
+    user_id = isolated_app_env["user_id"]
+    raw_token = isolated_app_env["cookies"]["auditmind_session"]
+    save_cache_mock = isolated_app_env["save_cache_mock"]
+
+    cache_started = threading.Event()
+    allow_cache_finish = threading.Event()
+    cache_finished = threading.Event()
+
+    def slow_cache_hit(*args, **kwargs):
+        cache_started.set()
+        allow_cache_finish.wait(timeout=5.0)
+        try:
+            return ("Cached audit answer", 0.96)
+        finally:
+            cache_finished.set()
+
+    monkeypatch.setattr("main.check_cache", slow_cache_hit)
+
+    async def _run_asgi_cache_disconnect():
+        receive_queue: asyncio.Queue = asyncio.Queue()
+        await receive_queue.put(
+            {
+                "type": "http.request",
+                "body": json.dumps({"question": "Cached disconnect check"}).encode("utf-8"),
+                "more_body": False,
+            }
+        )
+        sent_messages: List[Dict[str, Any]] = []
+
+        async def send(message: Dict[str, Any]) -> None:
+            sent_messages.append(message)
+
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0", "spec_version": "2.4"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/api/chat/stream",
+            "raw_path": b"/api/chat/stream",
+            "query_string": b"",
+            "headers": [
+                (b"host", b"testserver"),
+                (b"content-type", b"application/json"),
+                (b"cookie", f"auditmind_session={raw_token}".encode("utf-8")),
+            ],
+            "client": ("127.0.0.1", 12345),
+            "server": ("127.0.0.1", 80),
+        }
+
+        app_task = asyncio.create_task(main.app(scope, receive_queue.get, send))
+        deadline = time.perf_counter() + 5.0
+        while not cache_started.is_set() and time.perf_counter() < deadline:
+            await asyncio.sleep(0.01)
+        assert cache_started.is_set()
+
+        await receive_queue.put({"type": "http.disconnect"})
+        await asyncio.sleep(0.02)
+        allow_cache_finish.set()
+        await asyncio.wait_for(app_task, timeout=5.0)
+        return sent_messages
+
+    sent = asyncio.run(_run_asgi_cache_disconnect())
+    assert cache_finished.wait(timeout=5.0)
+    full_body = b"".join(m.get("body", b"") for m in sent if m.get("type") == "http.response.body")
+    assert b'"type": "cached"' not in full_body
+    assert _history_row_count(user_id) == 0
+    assert _pending_row_count() == 0
+    save_cache_mock.assert_not_called()
