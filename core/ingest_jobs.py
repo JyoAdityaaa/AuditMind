@@ -260,15 +260,10 @@ def process_ingest_job(job: Dict[str, Any]) -> None:
         if not _guard_running(job_id, filename):
             return
 
-        pages_to_ocr = []
-        effective_dpis = {}
         if is_pdf and doc:
             from core.page_classifier import classify_page
             for idx in range(pages_total):
-                dec = classify_page(doc[idx])
-                if dec.get("method") == "ocr":
-                    pages_to_ocr.append(idx)
-                    effective_dpis[idx] = dec.get("effective_dpi")
+                classify_page(doc[idx])
                 update_job(job_id, stage="classify", pages_done=idx + 1)
         else:
             update_job(job_id, stage="classify", pages_done=pages_total)
@@ -276,22 +271,7 @@ def process_ingest_job(job: Dict[str, Any]) -> None:
         def ocr_progress_cb(done: int, total: int) -> None:
             update_job(job_id, stage="ocr", pages_done=done, pages_total=pages_total)
 
-        # Stage 2: OCR (if PDF)
-        if not _guard_running(job_id, filename):
-            return
-        update_job(job_id, stage="ocr", pages_done=0)
-
-        if is_pdf and doc and pages_to_ocr:
-            from core.ocr import ocr_document
-            ocr_document(
-                doc=doc,
-                pages_to_ocr=pages_to_ocr,
-                effective_dpis=effective_dpis,
-                progress_callback=ocr_progress_cb
-            )
-        update_job(job_id, stage="ocr", pages_done=pages_total)
-
-        # Stage 3: Chunk
+        # Stage 2/3: Chunk (sole OCR pass runs inside chunk_document via ocr_progress_cb)
         if not _guard_running(job_id, filename):
             return
         update_job(job_id, stage="chunk", pages_done=pages_total)
