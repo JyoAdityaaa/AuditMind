@@ -10,6 +10,7 @@ import gc
 import json
 import logging
 import os
+import re
 import threading
 import time
 import uuid
@@ -229,11 +230,23 @@ def cleanup_partial_qdrant(filename: str) -> None:
                     )
                 ]
             )
-            client.delete(
-                collection_name=collection_name,
-                points_selector=models.FilterSelector(filter=points_filter),
-            )
-            logger.info("Cleaned up partial Qdrant points for '%s' (job=%s).", filename, target_job_id)
+            last_del_err: Optional[Exception] = None
+            for attempt in range(3):
+                try:
+                    client.delete(
+                        collection_name=collection_name,
+                        points_selector=models.FilterSelector(filter=points_filter),
+                    )
+                    logger.info("Cleaned up partial Qdrant points for '%s' (job=%s).", filename, target_job_id)
+                    return
+                except Exception as del_err:
+                    last_del_err = del_err
+                    if _is_transient_qdrant_error(del_err) and attempt < 2:
+                        time.sleep(0.5 * (2 ** attempt))
+                        client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
+                    else:
+                        break
+            logger.info("Qdrant cleanup for '%s' (job=%s) completed or skipped: %s", filename, target_job_id, last_del_err)
             return
 
         if _has_completed_job_for_file(filename):
@@ -614,3 +627,99 @@ def process_ingest_job(job: Dict[str, Any]) -> None:
                 "UPDATE ingest_jobs SET status = 'failed', stage = 'failed', pages_done = ?, pages_total = ?, error = ?, updated_at = ? WHERE job_id = ? AND status = 'running'",
                 (err_pages_done, err_pages_total, err_text, time.time(), job_id)
             )
+
+
+def recover_interrupted_jobs() -> Dict[str, Any]:
+    """
+    Recover safely on server startup after an abrupt mid-ingest process kill:
+    1. Marks any stale 'running'/'queued' jobs from the previous process as 'failed'.
+    2. Deletes partial Qdrant points tagged with their ingest_job_id (preserving existing good chunks).
+    3. Restores .backup_<job_id>_<filename> -> <filename> if not superseded by a newer 'done' job,
+       and removes orphaned .upload_*.tmp / stale .backup_* files.
+    """
+    recovered_jobs: List[str] = []
+    removed_tmp: List[str] = []
+    restored_backups: List[str] = []
+    discarded_backups: List[str] = []
+    now = time.time()
+
+    with get_conn() as conn:
+        stale_rows = conn.execute(
+            "SELECT job_id, filename, pages_done, pages_total FROM ingest_jobs WHERE status IN ('running', 'queued')"
+        ).fetchall()
+
+    for row in stale_rows:
+        jid = row["job_id"]
+        fn = row["filename"]
+        p_done = int(row["pages_done"] or 0)
+        p_total = int(row["pages_total"] or 0)
+        _cleanup_partial_for_job(fn, jid)
+        data_dir = os.path.join(os.getcwd(), "data")
+        if os.path.exists(get_backup_file_path(data_dir, jid, fn)):
+            _restore_file_backup(fn, jid)
+            if not os.path.exists(get_backup_file_path(data_dir, jid, fn)):
+                restored_backups.append(fn)
+        err_msg = (
+            f"Ingestion interrupted by server restart before completion "
+            f"({p_done} of {p_total} pages processed)."
+        )
+        with get_conn() as conn:
+            conn.execute(
+                """
+                UPDATE ingest_jobs
+                SET status = 'failed', stage = 'failed', error = ?, updated_at = ?
+                WHERE job_id = ? AND status IN ('running', 'queued')
+                """,
+                (err_msg, now, jid),
+            )
+        recovered_jobs.append(jid)
+        logger.warning("Recovered interrupted ingest job %s ('%s') on startup.", jid, fn)
+
+    # Clean up orphaned staging .upload_*.tmp files and any leftover .backup_* files
+    data_dir = os.path.join(os.getcwd(), "data")
+    if os.path.isdir(data_dir):
+        backup_re = re.compile(r"^\.backup_([0-9a-fA-F-]+)_(.+)$")
+        for entry in sorted(os.listdir(data_dir)):
+            full_p = os.path.join(data_dir, entry)
+            if entry.startswith(".upload_") and entry.endswith(".tmp") and os.path.isfile(full_p):
+                try:
+                    os.remove(full_p)
+                    removed_tmp.append(entry)
+                except Exception as exc:
+                    logger.warning("Failed to remove orphaned temp upload '%s': %s", entry, exc)
+                continue
+
+            m = backup_re.match(entry)
+            if m and os.path.isfile(full_p):
+                b_jid, b_fn = m.group(1), m.group(2)
+                restore_backup = False
+                with get_conn() as conn:
+                    j_row = conn.execute(
+                        "SELECT status, created_at FROM ingest_jobs WHERE job_id = ?",
+                        (b_jid,),
+                    ).fetchone()
+                    if j_row and j_row["status"] == "done":
+                        restore_backup = False
+                    else:
+                        j_created = float(j_row["created_at"]) if j_row else 0.0
+                        newer_done = conn.execute(
+                            "SELECT 1 FROM ingest_jobs WHERE filename = ? AND status = 'done' AND updated_at > ? LIMIT 1",
+                            (b_fn, j_created),
+                        ).fetchone()
+                        restore_backup = not bool(newer_done)
+
+                if restore_backup:
+                    _restore_file_backup(b_fn, b_jid)
+                    if not os.path.exists(full_p):
+                        restored_backups.append(b_fn)
+                else:
+                    _discard_file_backup(b_fn, b_jid)
+                    if not os.path.exists(full_p):
+                        discarded_backups.append(entry)
+
+    return {
+        "recovered_jobs": recovered_jobs,
+        "removed_tmp": removed_tmp,
+        "restored_backups": restored_backups,
+        "discarded_backups": discarded_backups,
+    }
