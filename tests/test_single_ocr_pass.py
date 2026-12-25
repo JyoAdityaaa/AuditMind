@@ -511,7 +511,8 @@ def test_blank_pdf_never_runs_ocr(isolated_ingest_env):
     spy: ReaderSpy = isolated_ingest_env["spy"]
     job = _run_job(isolated_ingest_env, filename, pages_total=1)
 
-    assert job["status"] == "done"
+    assert job["status"] == "failed"
+    assert "no readable text" in (job.get("error") or "").lower()
     assert spy.dispatch_calls == {}
     assert spy.rapid_exec_calls == {}
     assert spy.tesseract_exec_calls == {}
@@ -669,7 +670,9 @@ def test_page_limit_and_error_cleanup_preserved(isolated_ingest_env, monkeypatch
     monkeypatch.setattr(chunker_mod, "OCR_MAX_PAGES", 1)
     spy: ReaderSpy = isolated_ingest_env["spy"]
     job = _run_job(isolated_ingest_env, filename, pages_total=2)
-    assert job["status"] == "done"  # chunk_pdf returns [] caught by outer handler (unchanged in this branch)
+    assert job["status"] == "failed"
+    assert job["pages_done"] == 0
+    assert "60" in (job.get("error") or "") or "limit" in (job.get("error") or "").lower()
     assert spy.dispatch_calls == {}, f"Expected 0 OCR calls when OCR_MAX_PAGES exceeded, got {spy.dispatch_calls}"
 
     # Verify error cleanup path when chunk_document raises

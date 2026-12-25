@@ -29,6 +29,25 @@ except ImportError:
 from core.ocr import ocr_page, ocr_document, is_tesseract_available, OCR_MAX_PAGES
 from core.page_classifier import classify_page, classify_page_layout, get_page_image_stats
 
+
+class IncompleteExtractionError(ValueError):
+    """Raised when document extraction is incomplete, exceeds OCR limits, or yields no content."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason: Optional[str] = None,
+        pages_processed: int = 0,
+        pages_total: int = 0,
+        failed_pages: Optional[List[int]] = None,
+    ):
+        super().__init__(message)
+        self.reason = reason or message
+        self.pages_processed = int(pages_processed)
+        self.pages_total = int(pages_total)
+        self.failed_pages = list(failed_pages or [])
+
 def is_page_scanned(page, min_chars_threshold: int = 30) -> bool:
     """
     Return True if a PDF page is classified as needing OCR by classify_page.
@@ -89,10 +108,11 @@ def extract_document_metadata(file_path: str) -> Dict[str, Any]:
                 logger.debug(f"Metadata extraction failed (fitz): {e}")
         if not sample_text and pypdf:
             try:
-                reader = pypdf.PdfReader(file_path)
-                page_count = len(reader.pages)
-                pages_to_read = min(3, page_count)
-                sample_text = "\n".join([reader.pages[i].extract_text() or "" for i in range(pages_to_read)])
+                with open(file_path, "rb") as _pf:
+                    reader = pypdf.PdfReader(_pf)
+                    page_count = len(reader.pages)
+                    pages_to_read = min(3, page_count)
+                    sample_text = "\n".join([reader.pages[i].extract_text() or "" for i in range(pages_to_read)])
             except Exception as e:
                 logger.debug(f"Metadata extraction failed (pypdf): {e}")
     else:
@@ -1067,7 +1087,9 @@ def chunk_pdf(
     if not fitz:
         logger.warning(f"PyMuPDF (fitz) is not available. Cannot parse PDF {filename}.")
         return []
-        
+
+    pdf = None
+    plumber_pdf = None
     try:
         file_bytes = None
         try:
@@ -1077,8 +1099,8 @@ def chunk_pdf(
             pass
 
         pdf = fitz.open(file_path)
-        plumber_pdf = pdfplumber.open(file_path) if pdfplumber else None
-        
+        plumber_pdf = None
+
         repeating_margin_blocks = _get_repeating_headers_footers(pdf)
         
         # Step A: Pre-classify all pages using classify_page (pure, deterministic)
@@ -1102,12 +1124,22 @@ def chunk_pdf(
             if dec["method"] == "ocr":
                 pages_to_ocr.append(page_idx)
                 effective_dpis[page_idx] = dec.get("effective_dpi")
+        p = None
+
+        total_pages = len(pdf)
 
         # Step B: Reject documents needing > OCR_MAX_PAGES (default 60)
         if len(pages_to_ocr) > OCR_MAX_PAGES:
-            raise ValueError(
-                f"Document requires {len(pages_to_ocr)} OCR pages, exceeding the maximum limit of {OCR_MAX_PAGES} pages. "
-                "Please split the file into smaller sections."
+            msg = (
+                f"Document requires {len(pages_to_ocr)} OCR pages, exceeding the maximum limit of {OCR_MAX_PAGES} pages "
+                f"(0 of {total_pages} pages processed). Please split the file into smaller sections."
+            )
+            raise IncompleteExtractionError(
+                msg,
+                reason=msg,
+                pages_processed=0,
+                pages_total=total_pages,
+                failed_pages=[],
             )
 
         # Step C: Dispatch parallel OCR via ThreadPoolExecutor
@@ -1126,7 +1158,17 @@ def chunk_pdf(
                 )
             except Exception as e:
                 logger.warning("Parallel ocr_document failed: %s", e)
-                ocr_results = {}
+                msg = f"OCR extraction failed (0 of {total_pages} pages processed): {e}"
+                raise IncompleteExtractionError(
+                    msg,
+                    reason=msg,
+                    pages_processed=0,
+                    pages_total=total_pages,
+                    failed_pages=[idx + 1 for idx in pages_to_ocr],
+                ) from e
+
+        if pdfplumber and any(dec.get("method") == "native" for dec in page_decisions.values()):
+            plumber_pdf = pdfplumber.open(file_path)
 
         # Step D: Detect and mark boilerplate headers/footers across OCR pages (Section 4)
         detect_and_mark_boilerplate(ocr_results, pdf)
@@ -1231,6 +1273,7 @@ def chunk_pdf(
 
         scanned_pages_count = 0
         failed_ocr_pages_count = 0
+        failed_ocr_pages: List[int] = []
         all_ocr_confs = []
         doc_warnings = []
         
@@ -1272,6 +1315,7 @@ def chunk_pdf(
 
                     if not page_res:
                         failed_ocr_pages_count += 1
+                        failed_ocr_pages.append(page_num)
                         continue
 
                     q = getattr(page_res, "quality", {})
@@ -1518,7 +1562,6 @@ def chunk_pdf(
                 if len(chunks) == page_start_chunk_count and dec.get("image_coverage", 0.0) > 0.01:
                     logger.info("Page %d yielded zero native chunks and has images. Executing one-way fallback OCR.", page_num)
                     try:
-                        from core.ocr import ocr_page
                         fb_res = ocr_page(page, file_bytes=file_bytes, effective_dpi=dec.get("effective_dpi"))
                         fb_chars = sum(len(l.get("text", "")) for l in fb_res)
                         if fb_chars < 20:
@@ -1528,6 +1571,37 @@ def chunk_pdf(
                             chunks.extend(fb_chunks)
                     except Exception as fb_err:
                         logger.warning("Page %d fallback OCR failed: %s", page_num, fb_err)
+                        failed_ocr_pages_count += 1
+                        failed_ocr_pages.append(page_num)
+
+            # Fail cleanly on any incomplete OCR extraction rather than returning partial chunks
+            if failed_ocr_pages:
+                pages_processed = max(0, total_pages - len(failed_ocr_pages))
+                shown = ", ".join(str(p) for p in failed_ocr_pages[:10])
+                if len(failed_ocr_pages) > 10:
+                    shown += f", ... (+{len(failed_ocr_pages) - 10} more)"
+                page_word = "page" if len(failed_ocr_pages) == 1 else "pages"
+                msg = (
+                    f"Incomplete extraction: OCR failed on {page_word} {shown} "
+                    f"({pages_processed} of {total_pages} pages processed)."
+                )
+                raise IncompleteExtractionError(
+                    msg,
+                    reason=msg,
+                    pages_processed=pages_processed,
+                    pages_total=total_pages,
+                    failed_pages=failed_ocr_pages,
+                )
+
+            if not chunks:
+                msg = f"Incomplete extraction: no readable text extracted (0 of {total_pages} pages processed)."
+                raise IncompleteExtractionError(
+                    msg,
+                    reason=msg,
+                    pages_processed=0,
+                    pages_total=total_pages,
+                    failed_pages=[],
+                )
 
             # Document-level OCR warnings (Task 5 / Section F)
             if scanned_pages_count > 0:
@@ -1545,11 +1619,31 @@ def chunk_pdf(
                 for c in chunks:
                     c['doc_warnings'] = doc_warnings
         finally:
-            if plumber_pdf:
-                plumber_pdf.close()
-            pdf.close()
+            page = None
+            plumber_page = None
+    except IncompleteExtractionError:
+        raise
     except Exception as e:
         logger.warning(f"PDF parsing failed on {filename}: {e}")
+        raise IncompleteExtractionError(
+            f"PDF parsing failed (0 pages processed): {e}",
+            reason=f"PDF parsing failed: {e}",
+            pages_processed=0,
+            pages_total=0,
+        ) from e
+    finally:
+        if plumber_pdf is not None:
+            try:
+                plumber_pdf.close()
+            except Exception:
+                pass
+            plumber_pdf = None
+        if pdf is not None:
+            try:
+                pdf.close()
+            except Exception:
+                pass
+            pdf = None
         
     return chunks
 
@@ -1653,6 +1747,17 @@ def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 2
         raw_chunks = chunk_pdf(file_path, max_chars, overlap_chars, force_ocr=force_ocr, ocr_progress_callback=ocr_progress_callback)
     else:
         raw_chunks = chunk_plaintext(file_path, max_chars, overlap_chars)
+
+    if not raw_chunks:
+        total_p = meta.get("page_count", 0) or 0
+        msg = f"Incomplete extraction: no readable text extracted from '{meta.get('doc_name', os.path.basename(file_path))}' (0 of {total_p} pages processed)."
+        raise IncompleteExtractionError(
+            msg,
+            reason=msg,
+            pages_processed=0,
+            pages_total=total_p,
+            failed_pages=[],
+        )
         
     for chunk in raw_chunks:
         chunk['doc_id'] = meta['doc_id']
@@ -1687,7 +1792,6 @@ def chunk_document(file_path: str, max_chars: int = 1200, overlap_chars: int = 2
     
     import hashlib
     import json
-    import os
     import time
     
     # Cache the card per document hash and page selection to skip Gemini on re-ingestion
