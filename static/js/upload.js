@@ -399,8 +399,9 @@
           }
 
           const job = await res.json();
-          const pagesTotal = job.pages_total || 1;
-          const pagesDone = job.pages_done || 0;
+          const pagesTotal = (job.pages_total !== undefined && job.pages_total !== null) ? job.pages_total : 0;
+          const pagesDone = (job.pages_done !== undefined && job.pages_done !== null) ? job.pages_done : 0;
+          const pagesProcessed = (job.pages_processed !== undefined && job.pages_processed !== null) ? job.pages_processed : pagesDone;
           const stage = job.stage || 'processing';
 
           if (job.status === 'done') {
@@ -408,7 +409,7 @@
             localStorage.removeItem('auditmind_active_upload_job');
             item.status = 'done';
             item.progress = 100;
-            item.subtitle = `Completed (${pagesTotal} pages) • Stage: done`;
+            item.subtitle = `Completed (${pagesProcessed} of ${pagesTotal || pagesProcessed} pages) • Stage: done`;
             item.warnings = job.warnings || [];
             item.warnings_summary = job.warnings_summary || null;
             renderFileList();
@@ -420,9 +421,14 @@
           if (job.status === 'failed') {
             clearInterval(intervalId);
             localStorage.removeItem('auditmind_active_upload_job');
+            const baseReason = job.reason || job.error || 'Ingestion failed.';
+            const processedLabel = `${pagesProcessed} of ${pagesTotal} pages processed`;
+            const fullError = /pages?\s+processed/i.test(baseReason)
+              ? baseReason
+              : `${baseReason} (${processedLabel})`;
             item.status = 'error';
-            item.error = job.error || 'Ingestion failed.';
-            item.subtitle = `Failed at stage: ${stage}`;
+            item.error = fullError;
+            item.subtitle = `Failed (${processedLabel}) • Stage: ${stage}`;
             item.progress = 0;
             renderFileList();
             resolve(false);
@@ -431,7 +437,7 @@
 
           // Status running or queued
           item.status = 'processing';
-          item.subtitle = `Page ${pagesDone} of ${pagesTotal} • Stage: ${stage}`;
+          item.subtitle = `Page ${pagesDone} of ${Math.max(1, pagesTotal)} • Stage: ${stage}`;
           const pct = Math.max(10, Math.min(95, Math.round((pagesDone / Math.max(1, pagesTotal)) * 100)));
           item.progress = pct;
           renderFileList();

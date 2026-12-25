@@ -970,6 +970,74 @@ def check_34_defect_q_numbered_list_two_sentences_marker_coverage_1_0():
     assert cov == 1.0, f"Expected coverage 1.0 for numbered list line with [1], got {cov}"
 
 
+def check_35_nbsp_and_nnbsp_number_grounding():
+    # Grounded numbers with U+202F (narrow NBSP) and U+00A0 (NBSP) must match comma-grouped source text
+    for sep in ("\u202f", "\u00a0"):
+        ans = f"Operating cost was 552{sep}991 and total was 1{sep}057{sep}659 [1]."
+        res = compute_confidence(
+            answer=ans,
+            question="What were the costs?",
+            citations_map={"1": {"text": "Operating cost 552,991; Total 1,057,659."}},
+            scores=[5.0, 2.0],
+            retrieval_status=None,
+            cached=False,
+        )
+        assert res["level"] == "high", f"Expected high for sep={sep!r}, got {res}"
+        assert res["signals"]["numbers_ungrounded"] == []
+        assert res["signals"]["numbers_total"] == 2
+
+    # Mixed: NBSP in source chunk grounded against comma in answer, plus Indian lakh grouping
+    res_lakh = compute_confidence(
+        answer="Reserve balance stood at 1,00,000 [1].",
+        question="What was the reserve balance?",
+        citations_map={"1": {"text": "Reserve balance 1\u202f00\u202f000 on closing date."}},
+        scores=[5.0, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_lakh["level"] == "high", f"Expected high for lakh grouping, got {res_lakh}"
+    assert res_lakh["signals"]["numbers_ungrounded"] == []
+
+    res_ans_lakh = compute_confidence(
+        answer="Reserve balance stood at 1\u202f00\u202f000 [1].",
+        question="What was the reserve balance?",
+        citations_map={"1": {"text": "Reserve balance 1,00,000 on closing date."}},
+        scores=[5.0, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_ans_lakh["level"] == "high", f"Expected high for ans lakh grouping, got {res_ans_lakh}"
+    assert res_ans_lakh["signals"]["numbers_ungrounded"] == []
+
+    # Question number containing U+202F is recognized as appearing in the question
+    res_q = compute_confidence(
+        answer="For the threshold 552\u202f991, the status is approved [1].",
+        question="Check status for 552\u202f991",
+        citations_map={"1": {"text": "Threshold status: approved."}},
+        scores=[5.0, 2.0],
+        retrieval_status=None,
+        cached=False,
+    )
+    assert res_q["level"] == "high", f"Expected question number with NBSP ignored, got {res_q}"
+
+    # Wrong numbers with U+202F / U+00A0 must still fail as ungrounded ("low")
+    for sep in ("\u202f", "\u00a0"):
+        res_bad = compute_confidence(
+            answer=f"Operating cost was 552{sep}992 and total was 1{sep}057{sep}659 [1].",
+            question="What were the costs?",
+            citations_map={"1": {"text": "Operating cost 552,991; Total 1,057,659."}},
+            scores=[5.0, 2.0],
+            retrieval_status=None,
+            cached=False,
+        )
+        assert res_bad["level"] == "low", f"Wrong NBSP number must stay low, got {res_bad}"
+        assert res_bad["signals"]["numbers_ungrounded"] == ["552,992"], f"Got {res_bad['signals']}"
+        assert any(
+            r["text"] == "Number 552,992 was not found in the cited text" and r["tone"] == "bad"
+            for r in res_bad["reasons"]
+        ), f"Unexpected reasons: {res_bad['reasons']}"
+
+
 CHECKS = [
     (1, "cached gives verified", check_01_cached),
     (2, "Refusal phrase and no_candidates give no_evidence", check_02_refusal_and_no_candidates),
@@ -1005,6 +1073,7 @@ CHECKS = [
     (32, "Defect O: Paragraph of 2 sentences with one cited gives coverage 0.5", check_32_defect_o_paragraph_two_sentences_one_cited_coverage_0_5),
     (33, "Defect P: List line with two sentences and no marker gives coverage 0.0", check_33_defect_p_list_line_two_sentences_no_marker_coverage_0_0),
     (34, "Defect Q: Numbered list line with two sentences and marker gives coverage 1.0", check_34_defect_q_numbered_list_two_sentences_marker_coverage_1_0),
+    (35, "Narrow NBSP (U+202F) and NBSP (U+00A0) inside numbers ground cleanly while wrong numbers still fail", check_35_nbsp_and_nnbsp_number_grounding),
 ]
 
 

@@ -30,7 +30,7 @@ from core.chunker import chunk_document
 # Import our chunker for parsing and scanned PDF detection
 from core.chunker import chunk_document, pdf_has_scanned_pages
 # Ingestion job management
-from core.ingest_jobs import create_job, get_job, start_worker
+from core.ingest_jobs import create_job, get_job, start_worker, get_backup_file_path
 # Auth system
 from core.db import init_db, log_activity, record_answer_confirmation
 from core.auth import get_user_from_token, check_api_key, bootstrap_admin
@@ -1318,14 +1318,16 @@ async def upload_document(request: Request, file: UploadFile = File(...)):
 
     os.makedirs(data_dir, exist_ok=True)
     target_path = os.path.join(data_dir, safe_name)
+    job_id = str(uuid.uuid4())
+    staging_path = os.path.join(data_dir, f".upload_{job_id}.tmp")
 
-    # Stream in chunks (64KB), do not hold whole file in RAM
+    # Stream in chunks (64KB) to staging file so any existing copy stays safe until streamed
     total_size = 0
     max_size = 50 * 1024 * 1024
     chunk_size = 64 * 1024
 
     try:
-        with open(target_path, "wb") as f:
+        with open(staging_path, "wb") as f:
             while True:
                 chunk = await file.read(chunk_size)
                 if not chunk:
@@ -1333,26 +1335,29 @@ async def upload_document(request: Request, file: UploadFile = File(...)):
                 total_size += len(chunk)
                 if total_size > max_size:
                     f.close()
-                    if os.path.exists(target_path):
+                    if os.path.exists(staging_path):
                         try:
-                            os.remove(target_path)
+                            os.remove(staging_path)
                         except Exception:
                             pass
                     raise HTTPException(status_code=400, detail="File exceeds 50MB limit.")
                 f.write(chunk)
+        if os.path.exists(target_path):
+            backup_path = get_backup_file_path(data_dir, job_id, safe_name)
+            os.replace(target_path, backup_path)
+        os.replace(staging_path, target_path)
     except HTTPException:
         raise
     except Exception as e:
-        if os.path.exists(target_path):
+        if os.path.exists(staging_path):
             try:
-                os.remove(target_path)
+                os.remove(staging_path)
             except Exception:
                 pass
         raise HTTPException(status_code=500, detail=f"Failed to save uploaded file: {str(e)}")
 
     user = getattr(request.state, "user", None)
     user_id = user.get("user_id", 0) if user else 0
-    job_id = str(uuid.uuid4())
 
     create_job(job_id=job_id, user_id=user_id, filename=safe_name)
     start_worker()
@@ -1415,17 +1420,30 @@ async def get_upload_status(job_id: str, request: Request):
 
     low_conf_str = ("pages " + ", ".join(str(p) for p in low_conf_pages)) if len(low_conf_pages) > 1 else (f"page {low_conf_pages[0]}" if low_conf_pages else "")
     unrel_str = ("pages " + ", ".join(str(p) for p in unreliable_pages)) if len(unreliable_pages) > 1 else (f"page {unreliable_pages[0]}" if unreliable_pages else "")
-    summary_line = f"{len(low_conf_pages)} pages have low OCR confidence ({low_conf_str}) and {len(unreliable_pages)} pages have unreliable numbers ({unrel_str})."
+    summary_line = (
+        f"{len(low_conf_pages)} pages have low OCR confidence ({low_conf_str}) and {len(unreliable_pages)} pages have unreliable numbers ({unrel_str})."
+        if job["status"] != "failed"
+        else None
+    )
+
+    err_msg = job.get("error")
+    pages_done_val = job.get("pages_done", 0)
+    pages_total_val = job.get("pages_total", 0)
+    reason_val = err_msg
+    if job["status"] == "failed" and err_msg and not re.search(r"pages?\s+processed", err_msg, re.IGNORECASE):
+        reason_val = f"{err_msg} ({pages_done_val} of {pages_total_val} pages processed)"
 
     return {
         "job_id": job["job_id"],
         "status": job["status"],
         "stage": job["stage"],
-        "pages_done": job["pages_done"],
-        "pages_total": job["pages_total"],
+        "pages_done": pages_done_val,
+        "pages_total": pages_total_val,
+        "pages_processed": pages_done_val,
         "warnings": adjusted_warnings,
         "warnings_summary": summary_line,
-        "error": job.get("error")
+        "reason": reason_val,
+        "error": reason_val if job["status"] == "failed" else err_msg,
     }
 
 @app.delete("/documents/{doc_id}")
