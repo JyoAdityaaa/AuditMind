@@ -171,6 +171,16 @@ AuditMind is an agentic Retrieval-Augmented Generation (RAG) system engineered s
 5. **Access the web interface:**
    Visit [http://localhost:7860](http://localhost:7860).
 
+### Optional: Local MiniLM Reranker (`RERANKER_MODEL=minilm`)
+
+By default, AuditMind uses the tracked BGE ONNX Int8 reranker (`models/bge-reranker-base-onnx-int8/`). To use the lighter `cross-encoder/ms-marco-MiniLM-L-6-v2` ONNX Int8 reranker instead, download only the required quantized ONNX and tokenizer files locally (kept untracked under `models/`):
+
+```bash
+python -c "from huggingface_hub import snapshot_download; snapshot_download('cross-encoder/ms-marco-MiniLM-L-6-v2', local_dir='models/ms-marco-MiniLM-L-6-v2-onnx-int8', allow_patterns=['config.json', 'special_tokens_map.json', 'tokenizer.json', 'tokenizer_config.json', 'vocab.txt', 'onnx/model_quint8_avx2.onnx'])"
+```
+
+Then set `RERANKER_MODEL=minilm` in `.env` (missing MiniLM files automatically log a warning and fall back to BGE). While MiniLM confidence thresholds are uncalibrated, non-refusal answers report `unscored` so confirming them to cache requires an explanatory human note (`no_evidence` behavior stays unchanged).
+
 ---
 
 ## Authentication & Role-Based Access Control

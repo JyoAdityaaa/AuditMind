@@ -17,17 +17,23 @@ logger = logging.getLogger("AuditMind")
 load_dotenv()
 
 _reranker_instance = None
+_loaded_reranker_kind = "bge"
 _reranker_lock = threading.Lock()
+
+MINILM_DIR_NAME = "ms-marco-MiniLM-L-6-v2-onnx-int8"
+MINILM_SUBFOLDER = "onnx"
+MINILM_ONNX_FILE = "model_quint8_avx2.onnx"
 
 class RerankResult(list):
     """
     List of (point, score) tuples returned by rerank_candidates.
     Includes metadata flag rerank_fallback=True if scoring failed and
-    fallback to fused (RRF) order occurred.
+    fallback to fused (RRF) order occurred, and reranker_kind ('bge' or 'minilm').
     """
-    def __init__(self, items=(), rerank_fallback: bool = False):
+    def __init__(self, items=(), rerank_fallback: bool = False, reranker_kind: str = "bge"):
         super().__init__(items)
         self.rerank_fallback = rerank_fallback
+        self.reranker_kind = reranker_kind
 
 
 class ONNXCrossEncoder:
@@ -35,11 +41,21 @@ class ONNXCrossEncoder:
     ONNX Runtime Int8 Quantized Cross-Encoder wrapper.
     Exposes an identical .predict(pairs) interface matching SentenceTransformers CrossEncoder.
     """
-    def __init__(self, model_dir: str):
+    def __init__(
+        self,
+        model_dir: str,
+        file_name: str = "model_quantized.onnx",
+        subfolder: str = "",
+        model_kind: str = "bge",
+        local_files_only: bool = False,
+    ):
         import onnxruntime
         from optimum.onnxruntime import ORTModelForSequenceClassification
         from transformers import AutoTokenizer
-        print(f"Loading ONNX Int8 Quantized reranker from '{model_dir}' (intra_op_num_threads=4, inter_op_num_threads=2)...")
+        if model_kind == "minilm":
+            print(f"Loading ONNX Int8 Quantized MiniLM reranker from '{model_dir}' (intra_op_num_threads=4, inter_op_num_threads=2)...")
+        else:
+            print(f"Loading ONNX Int8 Quantized reranker from '{model_dir}' (intra_op_num_threads=4, inter_op_num_threads=2)...")
         
         session_options = onnxruntime.SessionOptions()
         session_options.intra_op_num_threads = 4
@@ -47,11 +63,20 @@ class ONNXCrossEncoder:
         session_options.enable_cpu_mem_arena = True
         session_options.enable_mem_pattern = True
         
-        self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
+        self.model_kind = model_kind
+        tok_kwargs = {"local_files_only": True} if local_files_only else {}
+        self.tokenizer = AutoTokenizer.from_pretrained(model_dir, **tok_kwargs)
+        ort_kwargs = {
+            "file_name": file_name,
+            "session_options": session_options,
+        }
+        if subfolder:
+            ort_kwargs["subfolder"] = subfolder
+        if local_files_only:
+            ort_kwargs["local_files_only"] = True
         self.model = ORTModelForSequenceClassification.from_pretrained(
-            model_dir, 
-            file_name="model_quantized.onnx",
-            session_options=session_options
+            model_dir,
+            **ort_kwargs,
         )
 
     def predict(self, pairs):
@@ -68,31 +93,99 @@ class ONNXCrossEncoder:
         logits = outputs.logits.squeeze(-1).detach().cpu().numpy()
         return logits
 
+def get_active_reranker_kind(model=None) -> str:
+    """
+    Return the active reranker kind ('minilm' or 'bge') based on the loaded model
+    instance, never trusting env configuration alone.
+    """
+    target = _reranker_instance if model is None else model
+    if target is None:
+        return _loaded_reranker_kind
+    kind = getattr(target, "model_kind", None)
+    if kind in ("minilm", "bge"):
+        return kind
+    name = str(getattr(target, "model_name", "") or "").lower()
+    if "minilm" in name:
+        return "minilm"
+    return "bge"
+
+
+def _load_bge_reranker(base_dir: str):
+    """Load the default BGE ONNX Int8 reranker, falling back to PyTorch CrossEncoder."""
+    onnx_dir = os.path.join(base_dir, "models", "bge-reranker-base-onnx-int8")
+    if os.path.exists(onnx_dir) and os.path.exists(os.path.join(onnx_dir, "model_quantized.onnx")):
+        try:
+            inst = ONNXCrossEncoder(onnx_dir)
+            print("ONNX Int8 Quantized CrossEncoder loaded successfully.")
+            return inst
+        except Exception as e:
+            print(f"Could not load ONNX model ({e}), falling back to PyTorch CrossEncoder...")
+            return CrossEncoder("BAAI/bge-reranker-base", max_length=512, device="cpu")
+    print("Loading local PyTorch reranker model (BAAI/bge-reranker-base)...")
+    return CrossEncoder("BAAI/bge-reranker-base", max_length=512, device="cpu")
+
+
 def get_reranker_model():
     """
     Thread-safe lazy loader for the reranker model.
-    Prefers ONNX Int8 quantized model if exported; falls back to PyTorch CrossEncoder.
+    Selects MiniLM or BGE from RERANKER_MODEL ('bge' default, or 'minilm').
+    Falls back to BGE with a clear warning if MiniLM files are missing or fail to load.
     """
-    global _reranker_instance
+    global _reranker_instance, _loaded_reranker_kind
     if _reranker_instance is None:
         with _reranker_lock:
             if _reranker_instance is None:
                 t0 = time.time()
                 base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                onnx_dir = os.path.join(base_dir, "models", "bge-reranker-base-onnx-int8")
-                
-                if os.path.exists(onnx_dir) and os.path.exists(os.path.join(onnx_dir, "model_quantized.onnx")):
-                    try:
-                        _reranker_instance = ONNXCrossEncoder(onnx_dir)
-                        print("ONNX Int8 Quantized CrossEncoder loaded successfully.")
-                    except Exception as e:
-                        print(f"Could not load ONNX model ({e}), falling back to PyTorch CrossEncoder...")
-                        _reranker_instance = CrossEncoder("BAAI/bge-reranker-base", max_length=512, device="cpu")
+                raw_setting = (os.getenv("RERANKER_MODEL") or "bge").strip().lower()
+                if raw_setting not in ("bge", "minilm"):
+                    msg = f"Unknown RERANKER_MODEL='{raw_setting}'; falling back to BGE reranker."
+                    logger.warning(msg)
+                    print(msg)
+                    requested = "bge"
                 else:
-                    print("Loading local PyTorch reranker model (BAAI/bge-reranker-base)...")
-                    _reranker_instance = CrossEncoder("BAAI/bge-reranker-base", max_length=512, device="cpu")
+                    requested = raw_setting
+
+                loaded = None
+                loaded_kind = "bge"
+                if requested == "minilm":
+                    minilm_dir = os.path.join(base_dir, "models", MINILM_DIR_NAME)
+                    minilm_onnx = os.path.join(minilm_dir, MINILM_SUBFOLDER, MINILM_ONNX_FILE)
+                    minilm_cfg = os.path.join(minilm_dir, "config.json")
+                    if os.path.exists(minilm_onnx) and os.path.exists(minilm_cfg):
+                        try:
+                            loaded = ONNXCrossEncoder(
+                                minilm_dir,
+                                file_name=MINILM_ONNX_FILE,
+                                subfolder=MINILM_SUBFOLDER,
+                                model_kind="minilm",
+                                local_files_only=True,
+                            )
+                            loaded_kind = "minilm"
+                            print("ONNX Int8 Quantized MiniLM CrossEncoder loaded successfully.")
+                        except Exception as e:
+                            msg = (
+                                f"Could not load MiniLM ONNX reranker from '{minilm_onnx}' ({e}); "
+                                "falling back to BGE reranker."
+                            )
+                            logger.warning(msg)
+                            print(msg)
+                    else:
+                        msg = (
+                            f"MiniLM reranker requested (RERANKER_MODEL=minilm) but local model files "
+                            f"were not found at '{minilm_onnx}'. Falling back to BGE reranker."
+                        )
+                        logger.warning(msg)
+                        print(msg)
+
+                if loaded is None:
+                    loaded = _load_bge_reranker(base_dir)
+                    loaded_kind = "bge"
+
+                _reranker_instance = loaded
+                _loaded_reranker_kind = loaded_kind
                 t_load = time.time() - t0
-                logger.info("Reranker model loaded in %.2fs", t_load)
+                logger.info("Reranker model loaded in %.2fs (model=%s)", t_load, loaded_kind)
     return _reranker_instance
 
 def __getattr__(name):
@@ -128,7 +221,7 @@ def rerank_candidates(query, candidates, top_n=None):
         top_n = RERANK_TOP_N
 
     if not candidates:
-        return RerankResult([], rerank_fallback=False)
+        return RerankResult([], rerank_fallback=False, reranker_kind=get_active_reranker_kind())
 
     # 1. Prepare input pairs. Split long chunks using a sliding window.
     flat_pairs = []
@@ -162,6 +255,7 @@ def rerank_candidates(query, candidates, top_n=None):
             print(f"  [TOKEN DIAG] Segment {i+1} for Candidate {pair_to_point_idx[i]+1}: {char_len} chars, ~{est_tokens} tokens{flag}")
             
     model = get_reranker_model()
+    active_kind = get_active_reranker_kind(model)
     try:
         batch_size = int(os.getenv("RERANK_BATCH_SIZE", "8"))
     except (ValueError, TypeError):
@@ -187,7 +281,7 @@ def rerank_candidates(query, candidates, top_n=None):
                 type(retry_exc).__name__,
                 retry_exc,
             )
-            return RerankResult(candidates[:top_n], rerank_fallback=True)
+            return RerankResult(candidates[:top_n], rerank_fallback=True, reranker_kind=active_kind)
 
     t_rerank = time.time() - t_rerank_start
     print(f"  [STAGE 4] Cross-Encoder Reranking ({len(candidates)} candidates, {len(flat_pairs)} segments, batch_size={batch_size}): {t_rerank:.3f} s")
@@ -207,10 +301,14 @@ def rerank_candidates(query, candidates, top_n=None):
         scored_results.append((point_obj, float(score)))
         
     if not scored_results:
-        return RerankResult([], rerank_fallback=False)
+        return RerankResult([], rerank_fallback=False, reranker_kind=active_kind)
         
     scored_results.sort(key=lambda x: (x[1], str(x[0].id)), reverse=True)
-    
+
+    # MiniLM is not calibrated to BGE's margin/floor cutoffs: keep the top_n ranked items directly.
+    if active_kind == "minilm":
+        return RerankResult(scored_results[:top_n], rerank_fallback=False, reranker_kind="minilm")
+
     best_score = scored_results[0][1]
     
     reranked_results = []
@@ -220,7 +318,7 @@ def rerank_candidates(query, candidates, top_n=None):
         if len(reranked_results) == 0 or (score >= (best_score - RERANK_MARGIN) and score >= RERANK_FLOOR):
             reranked_results.append(item)
             
-    return RerankResult(reranked_results[:top_n], rerank_fallback=False)
+    return RerankResult(reranked_results[:top_n], rerank_fallback=False, reranker_kind="bge")
 
 if __name__ == "__main__":
     test_query = "What is the penalty risk under Section 194C?"

@@ -175,6 +175,7 @@ def _compute_confidence_impl(
     scores: Optional[Any],
     retrieval_status: Optional[str],
     cached: bool,
+    reranker_kind: Optional[str] = None,
 ) -> Dict[str, Any]:
     # 1. Cached answers
     if cached is True:
@@ -233,6 +234,30 @@ def _compute_confidence_impl(
                 {
                     "text": "The documents contain no matching information",
                     "tone": "bad",
+                }
+            ],
+            "signals": {
+                "top_score": None,
+                "margin": None,
+                "supporting_chunks": 0,
+                "citation_coverage": None,
+                "numbers_total": 0,
+                "numbers_ungrounded": [],
+                "cited_sources": 0,
+                "raw_score": None,
+            },
+            "version": "conf-1",
+        }
+
+    # 3. MiniLM is uncalibrated for BGE logit thresholds -> mark unscored (after no_evidence)
+    if str(reranker_kind or "").strip().lower() == "minilm":
+        return {
+            "level": "unscored",
+            "score": None,
+            "reasons": [
+                {
+                    "text": "Confidence scoring is not yet calibrated for the MiniLM reranker",
+                    "tone": "warn",
                 }
             ],
             "signals": {
@@ -726,6 +751,7 @@ def compute_confidence(
     scores: Optional[Any] = None,
     retrieval_status: Optional[str] = None,
     cached: bool = False,
+    reranker_kind: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Compute confidence badge and diagnostic signals for an AuditMind answer.
@@ -739,6 +765,7 @@ def compute_confidence(
             scores=scores,
             retrieval_status=retrieval_status,
             cached=cached,
+            reranker_kind=reranker_kind,
         )
     except Exception as e:
         logger.warning("compute_confidence internal error: %s", type(e).__name__)

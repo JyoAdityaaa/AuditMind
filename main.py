@@ -8,7 +8,7 @@ import hmac
 import logging
 import asyncio
 from contextlib import asynccontextmanager
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 from fastapi import FastAPI, UploadFile, File, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -747,6 +747,50 @@ def confirm_cache(payload: CacheConfirmRequest, request: Request):
         logger.error(f"Failed to write confirmed response to cache: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
+def _build_confidence_and_store_pending(
+    *,
+    formatted_response: str,
+    question: str,
+    citations_map: Dict[str, Any],
+    scores: List[float],
+    retrieval_status: Optional[str],
+    state: Dict[str, Any],
+    embeddings: Any,
+    doc_filter_key: Optional[str],
+    top_score: Optional[float],
+    user_id: Optional[int],
+    context_label: str,
+) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """Compute answer confidence (forcing unscored for MiniLM except no_evidence) and store pending confirmation entry."""
+    reranker_kind = state.get("reranker_kind") or get_active_reranker_kind()
+    conf_res = None
+    try:
+        conf_res = compute_confidence(
+            answer=formatted_response,
+            question=question,
+            citations_map=citations_map,
+            scores=scores,
+            retrieval_status=retrieval_status,
+            cached=False,
+            reranker_kind=reranker_kind,
+        )
+    except Exception as e:
+        logger.warning("compute_confidence error in %s: %s", context_label, e)
+
+    response_id = str(uuid.uuid4())
+    _store_pending_response(response_id, {
+        "embeddings": embeddings,
+        "question": question,
+        "response": formatted_response,
+        "document_filter": doc_filter_key,
+        "top_score": None if reranker_kind == "minilm" else top_score,
+        "user_id": user_id,
+        "confidence_level": conf_res.get("level") if conf_res else None,
+        "confidence_score": conf_res.get("score") if conf_res else None,
+    })
+    return response_id, conf_res
+
+
 @app.post("/ask", response_model=QueryResponse)
 def ask_question(payload: QueryRequest, request: Request):
     """
@@ -943,33 +987,19 @@ def ask_question(payload: QueryRequest, request: Request):
             response_text
         )
         
-        # Compute confidence badge and diagnostic signals
-        conf_res = None
-        try:
-            conf_res = compute_confidence(
-                answer=formatted_response,
-                question=question,
-                citations_map=citations_map,
-                scores=scores,
-                retrieval_status=retrieval_status,
-                cached=False
-            )
-        except Exception as e:
-            logger.warning("compute_confidence error in /ask: %s", e)
-
-        # Store response in pending store â€” will only be written to semantic cache
-        # if the user explicitly confirms via POST /cache/confirm.
-        response_id = str(uuid.uuid4())
-        _store_pending_response(response_id, {
-            "embeddings": embeddings,
-            "question": question,
-            "response": formatted_response,
-            "document_filter": doc_filter_key,
-            "top_score": top_score,
-            "user_id": user_id,
-            "confidence_level": conf_res.get("level") if conf_res else None,
-            "confidence_score": conf_res.get("score") if conf_res else None,
-        })
+        response_id, conf_res = _build_confidence_and_store_pending(
+            formatted_response=formatted_response,
+            question=question,
+            citations_map=citations_map,
+            scores=scores,
+            retrieval_status=retrieval_status,
+            state=state,
+            embeddings=embeddings,
+            doc_filter_key=doc_filter_key,
+            top_score=top_score,
+            user_id=user_id,
+            context_label="/ask",
+        )
         logger.info(f"Stored pending response response_id={response_id} (awaiting user confirmation to cache)")
             
         from core.state_store import append_history as _append_history
@@ -1193,30 +1223,19 @@ async def chat_stream(payload: QueryRequest, request: Request):
             response_text
         )
 
-        conf_res = None
-        try:
-            conf_res = compute_confidence(
-                answer=formatted_response,
-                question=question,
-                citations_map=citations_map,
-                scores=scores,
-                retrieval_status=retrieval_status,
-                cached=False
-            )
-        except Exception as e:
-            logger.warning("compute_confidence failed in chat_stream: %s", e)
-
-        response_id = str(uuid.uuid4())
-        _store_pending_response(response_id, {
-            "embeddings": embeddings,
-            "question": question,
-            "response": formatted_response,
-            "document_filter": doc_filter_key,
-            "top_score": top_score,
-            "user_id": user_id,
-            "confidence_level": conf_res.get("level") if conf_res else None,
-            "confidence_score": conf_res.get("score") if conf_res else None,
-        })
+        response_id, conf_res = _build_confidence_and_store_pending(
+            formatted_response=formatted_response,
+            question=question,
+            citations_map=citations_map,
+            scores=scores,
+            retrieval_status=retrieval_status,
+            state=state,
+            embeddings=embeddings,
+            doc_filter_key=doc_filter_key,
+            top_score=top_score,
+            user_id=user_id,
+            context_label="chat_stream",
+        )
 
         result_data = {
             "type": "result",
