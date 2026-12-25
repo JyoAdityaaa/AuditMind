@@ -154,12 +154,20 @@ def _is_standalone_marker(stmt: str) -> bool:
     return not bool(re.search(r"[a-zA-Z0-9]", stripped))
 
 
+def _normalize_numeric_spaces(text: str) -> str:
+    """Normalize narrow NBSP (U+202F) and NBSP (U+00A0) between digits to commas."""
+    if not text:
+        return text
+    return re.sub(r"(?<=\d)[\u202f\u00a0]+(?=\d)", ",", text)
+
+
 def _extract_decimals(text: str) -> set:
     """Extract numeric values using (?<![\\w.])\\d[\\d,]*(?:\\.\\d+)? and return as Decimals."""
     results = set()
     if not text:
         return results
-    for m in re.finditer(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", text):
+    normalized = _normalize_numeric_spaces(text)
+    for m in re.finditer(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", normalized):
         raw = m.group(0).replace(",", "")
         try:
             results.add(decimal.Decimal(raw))
@@ -518,8 +526,8 @@ def _compute_confidence_impl(
     for c_text in cited_chunk_texts:
         chunk_decimals.update(_extract_decimals(c_text))
 
-    # Extract numbers from answer (after stripping citation markers)
-    answer_no_cits = re.sub(CITATION_PATTERN, "", clean_answer)
+    # Extract numbers from answer (after stripping citation markers and normalizing NBSP separators)
+    answer_no_cits = _normalize_numeric_spaces(re.sub(CITATION_PATTERN, "", clean_answer))
     candidate_numbers = []
 
     if cited_text_unavailable:
