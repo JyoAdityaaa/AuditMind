@@ -168,6 +168,42 @@ def _extract_decimals(text: str) -> set:
     return results
 
 
+def _build_grounding_reasons(
+    cited_text_unavailable: bool,
+    numbers_total: int,
+    ungrounded_list: List[str],
+    cited_sources: int,
+    cov_signal: Optional[float],
+    conf_coverage_min: float,
+) -> List[Dict[str, str]]:
+    """Build diagnostic reasons shared by BGE and MiniLM for numeric grounding and citations."""
+    reasons: List[Dict[str, str]] = []
+
+    if cited_text_unavailable:
+        reasons.append({"text": "Cited text unavailable for number check", "tone": "warn"})
+    elif numbers_total > 0 and len(ungrounded_list) == 0:
+        if numbers_total == 1:
+            reasons.append({"text": "The number in the answer was found in the cited text", "tone": "ok"})
+        else:
+            reasons.append({"text": f"All {numbers_total} numbers in the answer were found in the cited text", "tone": "ok"})
+    elif numbers_total == 0 and len(ungrounded_list) == 0:
+        reasons.append({"text": "No numbers to verify in the answer", "tone": "ok"})
+
+    if cited_sources > 0 and cov_signal is not None:
+        pct = int(round(cov_signal * 100))
+        if cov_signal >= 1.0:
+            reasons.append({"text": "All statements carry citations", "tone": "ok"})
+        elif cov_signal >= 0.7:
+            reasons.append({"text": f"{pct} percent of statements carry a citation", "tone": "ok"})
+        else:
+            reasons.append({"text": f"Only {pct} percent of statements carry a citation", "tone": "warn"})
+
+    if cov_signal is not None and cov_signal < conf_coverage_min:
+        reasons.append({"text": "Less than half of the statements carry a citation", "tone": "warn"})
+
+    return reasons
+
+
 def _compute_confidence_impl(
     answer: str,
     question: str,
@@ -249,71 +285,7 @@ def _compute_confidence_impl(
             "version": "conf-1",
         }
 
-    # 3. MiniLM is uncalibrated for BGE logit thresholds -> mark unscored (after no_evidence)
-    if str(reranker_kind or "").strip().lower() == "minilm":
-        return {
-            "level": "unscored",
-            "score": None,
-            "reasons": [
-                {
-                    "text": "Confidence scoring is not yet calibrated for the MiniLM reranker",
-                    "tone": "warn",
-                }
-            ],
-            "signals": {
-                "top_score": None,
-                "margin": None,
-                "supporting_chunks": 0,
-                "citation_coverage": None,
-                "numbers_total": 0,
-                "numbers_ungrounded": [],
-                "cited_sources": 0,
-                "raw_score": None,
-            },
-            "version": "conf-1",
-        }
-
-    # Validate scores list
-    valid_scores: List[float] = []
-    if isinstance(scores, (list, tuple)):
-        for s in scores:
-            if s is not None:
-                try:
-                    f = float(s)
-                    if not math.isnan(f) and not math.isinf(f):
-                        valid_scores.append(f)
-                except (ValueError, TypeError):
-                    pass
-
-    # Sort descending so best score is the maximum, margin is non-negative,
-    # and supporting passages are counted on the top 5 scores.
-    valid_scores.sort(reverse=True)
-
-    # 3. Unscored if scores is None or empty
-    if scores is None or len(valid_scores) == 0:
-        return {
-            "level": "unscored",
-            "score": None,
-            "reasons": [
-                {
-                    "text": "Retrieval scores were not available for this answer",
-                    "tone": "warn",
-                }
-            ],
-            "signals": {
-                "top_score": None,
-                "margin": None,
-                "supporting_chunks": 0,
-                "citation_coverage": None,
-                "numbers_total": 0,
-                "numbers_ungrounded": [],
-                "cited_sources": 0,
-                "raw_score": None,
-            },
-            "version": "conf-1",
-        }
-
-    # 4. Read settings at call time
+    is_minilm = str(reranker_kind or "").strip().lower() == "minilm"
     settings = _get_settings()
     conf_low = settings["CONF_LOW_LOGIT"]
     conf_high = settings["CONF_HIGH_LOGIT"]
@@ -323,37 +295,83 @@ def _compute_confidence_impl(
     conf_medium_score = settings["CONF_MEDIUM_SCORE"]
     conf_coverage_min = settings["CONF_COVERAGE_MIN"]
 
-    # --- Signal: s_top ---
-    best_score = valid_scores[0]
-    top_score_signal = round(best_score, 4)
-    if conf_high <= conf_low:
-        s_top = 1.0 if best_score >= conf_high else 0.0
-    else:
-        s_top = (best_score - conf_low) / (conf_high - conf_low)
-    s_top = max(0.0, min(1.0, float(s_top)))
+    valid_scores: List[float] = []
+    if not is_minilm:
+        # Validate scores list for calibrated BGE scoring
+        if isinstance(scores, (list, tuple)):
+            for s in scores:
+                if s is not None:
+                    try:
+                        f = float(s)
+                        if not math.isnan(f) and not math.isinf(f):
+                            valid_scores.append(f)
+                    except (ValueError, TypeError):
+                        pass
 
-    # --- Signal: s_margin ---
-    if len(valid_scores) == 1:
-        s_margin = 0.5
-        margin_signal = 0.5
-    else:
-        second_best = valid_scores[1]
-        margin_val = max(0.0, best_score - second_best)
-        margin_signal = round(margin_val, 4)
-        if conf_margin_full <= 0:
-            s_margin = 1.0 if margin_val >= 0 else 0.0
+        # Sort descending so best score is the maximum, margin is non-negative,
+        # and supporting passages are counted on the top 5 scores.
+        valid_scores.sort(reverse=True)
+
+        # 3. Unscored if scores is None or empty (BGE path)
+        if scores is None or len(valid_scores) == 0:
+            return {
+                "level": "unscored",
+                "score": None,
+                "reasons": [
+                    {
+                        "text": "Retrieval scores were not available for this answer",
+                        "tone": "warn",
+                    }
+                ],
+                "signals": {
+                    "top_score": None,
+                    "margin": None,
+                    "supporting_chunks": 0,
+                    "citation_coverage": None,
+                    "numbers_total": 0,
+                    "numbers_ungrounded": [],
+                    "cited_sources": 0,
+                    "raw_score": None,
+                },
+                "version": "conf-1",
+            }
+
+        # --- Signal: s_top ---
+        best_score = valid_scores[0]
+        top_score_signal = round(best_score, 4)
+        if conf_high <= conf_low:
+            s_top = 1.0 if best_score >= conf_high else 0.0
         else:
-            s_margin = margin_val / conf_margin_full
-        s_margin = max(0.0, min(1.0, float(s_margin)))
+            s_top = (best_score - conf_low) / (conf_high - conf_low)
+        s_top = max(0.0, min(1.0, float(s_top)))
 
-    # --- Signal: s_support ---
-    supporting_chunks = sum(1 for s in valid_scores[:5] if s >= conf_support)
-    if supporting_chunks == 0:
-        s_support = 0.0
-    elif supporting_chunks == 1:
-        s_support = 0.5
+        # --- Signal: s_margin ---
+        if len(valid_scores) == 1:
+            s_margin = 0.5
+            margin_signal = 0.5
+        else:
+            second_best = valid_scores[1]
+            margin_val = max(0.0, best_score - second_best)
+            margin_signal = round(margin_val, 4)
+            if conf_margin_full <= 0:
+                s_margin = 1.0 if margin_val >= 0 else 0.0
+            else:
+                s_margin = margin_val / conf_margin_full
+            s_margin = max(0.0, min(1.0, float(s_margin)))
+
+        # --- Signal: s_support ---
+        supporting_chunks = sum(1 for s in valid_scores[:5] if s >= conf_support)
+        if supporting_chunks == 0:
+            s_support = 0.0
+        elif supporting_chunks == 1:
+            s_support = 0.5
+        else:
+            s_support = 1.0
     else:
-        s_support = 1.0
+        best_score = None
+        top_score_signal = None
+        margin_signal = None
+        supporting_chunks = 0
 
     # --- Signal: s_cov & cited_sources ---
     all_citation_matches = re.findall(rf"\[({CITATION_INNER_REGEX})\]", clean_answer)
@@ -576,7 +594,7 @@ def _compute_confidence_impl(
                 }
             )
 
-    if best_score < conf_low:
+    if not is_minilm and best_score < conf_low:
         hard_rules_fired = True
         bad_reasons.append(
             {
@@ -585,7 +603,44 @@ def _compute_confidence_impl(
             }
         )
 
-    # 6. Composite calculation & level determination
+    # MiniLM: ignore score thresholds; fail to 'low' on missing citations or ungrounded numbers, else 'unscored'.
+    if is_minilm:
+        minilm_level = "low" if hard_rules_fired else "unscored"
+        minilm_reasons: List[Dict[str, str]] = list(bad_reasons)
+        minilm_reasons.extend(
+            _build_grounding_reasons(
+                cited_text_unavailable=cited_text_unavailable,
+                numbers_total=numbers_total,
+                ungrounded_list=ungrounded_list,
+                cited_sources=cited_sources,
+                cov_signal=cov_signal,
+                conf_coverage_min=conf_coverage_min,
+            )
+        )
+        minilm_reasons.append(
+            {
+                "text": "Confidence scoring is not yet calibrated for the MiniLM reranker",
+                "tone": "warn",
+            }
+        )
+        return {
+            "level": minilm_level,
+            "score": None,
+            "reasons": minilm_reasons,
+            "signals": {
+                "top_score": None,
+                "margin": None,
+                "supporting_chunks": 0,
+                "citation_coverage": cov_signal,
+                "numbers_total": numbers_total,
+                "numbers_ungrounded": numbers_ungrounded,
+                "cited_sources": cited_sources,
+                "raw_score": None,
+            },
+            "version": "conf-1",
+        }
+
+    # 6. Composite calculation & level determination (BGE)
     composite = round(
         100
         * (
@@ -621,36 +676,21 @@ def _compute_confidence_impl(
     # 7. Diagnostic Reasons
     reasons: List[Dict[str, str]] = list(bad_reasons)
 
-    # Numeric grounding reason
-    if cited_text_unavailable:
-        reasons.append(
-            {
-                "text": "Cited text unavailable for number check",
-                "tone": "warn",
-            }
-        )
-    elif numbers_total > 0 and len(ungrounded_list) == 0:
-        if numbers_total == 1:
-            reasons.append(
-                {
-                    "text": "The number in the answer was found in the cited text",
-                    "tone": "ok",
-                }
-            )
-        else:
-            reasons.append(
-                {
-                    "text": f"All {numbers_total} numbers in the answer were found in the cited text",
-                    "tone": "ok",
-                }
-            )
-    elif numbers_total == 0 and len(ungrounded_list) == 0:
-        reasons.append(
-            {
-                "text": "No numbers to verify in the answer",
-                "tone": "ok",
-            }
-        )
+    # Numeric grounding reasons (numeric check precedes relevance/support reasons, matching BGE order)
+    all_grounding_reasons = _build_grounding_reasons(
+        cited_text_unavailable=cited_text_unavailable,
+        numbers_total=numbers_total,
+        ungrounded_list=ungrounded_list,
+        cited_sources=cited_sources,
+        cov_signal=cov_signal,
+        conf_coverage_min=conf_coverage_min,
+    )
+    # In BGE, numeric grounding reason comes before top/support reasons, and citation coverage comes after.
+    if cited_text_unavailable or len(ungrounded_list) == 0:
+        reasons.append(all_grounding_reasons[0])
+        cit_reasons = all_grounding_reasons[1:]
+    else:
+        cit_reasons = all_grounding_reasons
 
     # Top passage relevance reason
     if best_score >= conf_low:
@@ -690,32 +730,8 @@ def _compute_confidence_impl(
             }
         )
 
-    # Citation coverage reason
-    if cited_sources > 0:
-        pct = int(round(cov_signal * 100))
-        if cov_signal >= 1.0:
-            reasons.append(
-                {"text": "All statements carry citations", "tone": "ok"}
-            )
-        elif cov_signal >= 0.7:
-            reasons.append(
-                {"text": f"{pct} percent of statements carry a citation", "tone": "ok"}
-            )
-        else:
-            reasons.append(
-                {
-                    "text": f"Only {pct} percent of statements carry a citation",
-                    "tone": "warn",
-                }
-            )
-
-    if cov_signal is not None and cov_signal < conf_coverage_min:
-        reasons.append(
-            {
-                "text": "Less than half of the statements carry a citation",
-                "tone": "warn",
-            }
-        )
+    # Citation coverage reasons
+    reasons.extend(cit_reasons)
 
     # Relevance margin reason (optional helper when alternative passages exist)
     if len(valid_scores) > 1 and s_margin < 0.25:

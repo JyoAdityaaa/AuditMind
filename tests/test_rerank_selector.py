@@ -83,8 +83,8 @@ def _isolate_reranker_singleton_and_network(monkeypatch: pytest.MonkeyPatch):
     orig_connect_ex = socket.socket.connect_ex
 
     def _is_socketpair() -> bool:
-        for fi in inspect.stack()[1:6]:
-            if fi.function == "socketpair" and fi.filename.endswith("socket.py"):
+        for fi in inspect.stack()[1:8]:
+            if fi.function in ("socketpair", "_fallback_socketpair") and fi.filename.endswith("socket.py"):
                 return True
         return False
 
@@ -452,25 +452,88 @@ def test_agent_graph_minilm_separates_siblings_by_origin_not_score_sign(monkeypa
     assert bge_multi_ids.index("d3") > bge_multi_ids.index("t2_4")
 
 
-# ── 5. Rule: Confidence unscored + no_evidence kept + /cache/confirm note ────
+# ── 5. Rule: Confidence grounding + unscored + no_evidence + /ask /stream ────
+
+def test_minilm_confidence_runs_grounding_checks_ignores_score_thresholds():
+    # Grounded + cited with extreme negative/positive or missing scores -> always 'unscored'
+    for test_scores in (None, [], [-10.0, -12.0], [9.8, 9.5]):
+        res = conf_mod.compute_confidence(
+            answer="Total payout was INR 1,340 crore on 31 March 2025 [1].",
+            question="What was payout in Section 138?",
+            citations_map={"1": {"text": "Payout totaled 1340 crore."}},
+            scores=test_scores,
+            retrieval_status="success",
+            cached=False,
+            reranker_kind="minilm",
+        )
+        assert res["level"] == "unscored", f"Expected unscored for scores={test_scores}, got {res}"
+        assert res["score"] is None
+        assert res["signals"]["top_score"] is None
+        assert res["signals"]["cited_sources"] == 1
+        assert res["signals"]["numbers_total"] == 1
+        assert res["signals"]["numbers_ungrounded"] == []
+        assert any("MiniLM" in r["text"] for r in res["reasons"])
+
+    # Ungrounded number + cited, even with high scores or None -> 'low'
+    for test_scores in ([9.8, 9.5], None):
+        res_ungr = conf_mod.compute_confidence(
+            answer="Total payout was INR 9999 crore [1].",
+            question="What was payout?",
+            citations_map={"1": {"text": "Total payout was 842 crore."}},
+            scores=test_scores,
+            retrieval_status="success",
+            cached=False,
+            reranker_kind="minilm",
+        )
+        assert res_ungr["level"] == "low"
+        assert res_ungr["score"] is None
+        assert "9999" in res_ungr["signals"]["numbers_ungrounded"]
+        assert any("9999" in r["text"] and r["tone"] == "bad" for r in res_ungr["reasons"])
+
+    # No citation + grounded number, even with high scores or None -> 'low'
+    for test_scores in ([9.8, 9.5], None):
+        res_nocit = conf_mod.compute_confidence(
+            answer="Total payout was INR 842 crore.",
+            question="What was payout?",
+            citations_map={"1": {"text": "Total payout was 842 crore."}},
+            scores=test_scores,
+            retrieval_status="success",
+            cached=False,
+            reranker_kind="minilm",
+        )
+        assert res_nocit["level"] == "low"
+        assert res_nocit["score"] is None
+        assert res_nocit["signals"]["cited_sources"] == 0
+        assert any("no citations" in r["text"].lower() and r["tone"] == "bad" for r in res_nocit["reasons"])
+
+    # BGE parity guard on weak score (-6.0) and missing scores (None)
+    res_bge_weak = conf_mod.compute_confidence(
+        answer="Total payout was INR 842 crore [1].",
+        question="What was payout?",
+        citations_map={"1": {"text": "Total payout was 842 crore."}},
+        scores=[-6.0, -7.0],
+        retrieval_status="success",
+        cached=False,
+        reranker_kind="bge",
+    )
+    assert res_bge_weak["level"] == "low"
+    assert res_bge_weak["score"] is not None
+
+    res_bge_none = conf_mod.compute_confidence(
+        answer="Total payout was INR 9999 crore.",
+        question="What was payout?",
+        citations_map={},
+        scores=None,
+        retrieval_status="success",
+        cached=False,
+        reranker_kind="bge",
+    )
+    assert res_bge_none["level"] == "unscored"
+
 
 def test_minilm_confidence_unscored_preserves_no_evidence_and_requires_cache_note(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    # Unit checks on compute_confidence
-    c_unscored = conf_mod.compute_confidence(
-        answer="Revenue was INR 842 crore [1].",
-        question="What was revenue?",
-        citations_map={"1": {"text": "Revenue was 842 crore"}},
-        scores=[7.5, 4.2],
-        retrieval_status="success",
-        cached=False,
-        reranker_kind="minilm",
-    )
-    assert c_unscored["level"] == "unscored"
-    assert c_unscored["score"] is None
-    assert "MiniLM" in c_unscored["reasons"][0]["text"]
-
     # Refusal / no_candidates STILL returns no_evidence
     c_no_cand = conf_mod.compute_confidence(
         answer="I don't have relevant information.",
@@ -495,7 +558,10 @@ def test_minilm_confidence_unscored_preserves_no_evidence_and_requires_cache_not
     )
     assert c_cached["level"] == "verified"
 
-    # Integration check: /ask + /cache/confirm with temp SQLite DB & no network/real DB writes
+    # Integration check: /ask + /api/chat/stream (with & without reranker_kind in state)
+    # + /cache/confirm using temp SQLite DB & no network/real DB writes.
+    import asyncio
+    import json
     import core.db as db_mod
     from fastapi import HTTPException
     from starlette.requests import Request
@@ -510,6 +576,10 @@ def test_minilm_confidence_unscored_preserves_no_evidence_and_requires_cache_not
 
     try:
         import main
+        from core.state_store import get_pending
+
+        assert hasattr(main, "get_active_reranker_kind")
+        assert main.get_active_reranker_kind is rerank_mod.get_active_reranker_kind
 
         db_mod.set_db_path(db_file)
         db_mod.init_db()
@@ -523,7 +593,7 @@ def test_minilm_confidence_unscored_preserves_no_evidence_and_requires_cache_not
             "agent_app",
             types.SimpleNamespace(
                 invoke=lambda payload: {
-                    "response": "Total payment was 100 [c1].",
+                    "response": "Total payment was 100 [1].",
                     "logs": ["ok"],
                     "retrieval_status": "success",
                     "reranker_kind": "minilm",
@@ -532,11 +602,11 @@ def test_minilm_confidence_unscored_preserves_no_evidence_and_requires_cache_not
             ),
         )
 
-        def _make_request(user_role: str = "reviewer", user_id: int = 7) -> Request:
+        def _make_request(path: str = "/ask", user_role: str = "reviewer", user_id: int = 7) -> Request:
             scope = {
                 "type": "http",
                 "method": "POST",
-                "path": "/ask",
+                "path": path,
                 "headers": [],
                 "client": ("127.0.0.1", 12345),
             }
@@ -544,7 +614,7 @@ def test_minilm_confidence_unscored_preserves_no_evidence_and_requires_cache_not
             req.state.user = {"user_id": user_id, "username": "rev1", "role": user_role}
             return req
 
-        req = _make_request()
+        req = _make_request("/ask")
         res1 = main.ask_question(main.QueryRequest(question="What was total payment?"), req)
         assert res1.confidence["level"] == "unscored"
         assert res1.response_id
@@ -593,6 +663,81 @@ def test_minilm_confidence_unscored_preserves_no_evidence_and_requires_cache_not
                 req,
             )
         assert empty_exc.value.status_code == 400
+
+        # Test /ask and /api/chat/stream when 'reranker_kind' is ABSENT from agent state
+        rerank_mod._reranker_instance = types.SimpleNamespace(model_kind="minilm")
+        rerank_mod._loaded_reranker_kind = "minilm"
+
+        # 1) Grounded & cited -> 'unscored' via loaded MiniLM fallback
+        monkeypatch.setattr(
+            main,
+            "agent_app",
+            types.SimpleNamespace(
+                invoke=lambda payload: {
+                    "response": "Total payment was 100 [1].",
+                    "logs": ["ok"],
+                    "retrieval_status": "success",
+                    "retrieved_chunks": [(_DummyPoint("c1", "Total payment was 100."), -5.2)],
+                }
+            ),
+        )
+        res_ask_absent = main.ask_question(main.QueryRequest(question="What was total payment?"), _make_request("/ask"))
+        assert res_ask_absent.confidence["level"] == "unscored"
+        pending_ask = get_pending(res_ask_absent.response_id)
+        assert pending_ask is not None and pending_ask["top_score"] is None
+
+        async def _collect_stream_result(q_text: str):
+            resp = await main.chat_stream(main.QueryRequest(question=q_text), _make_request("/api/chat/stream"))
+            events = []
+            async for chunk in resp.body_iterator:
+                text_chunk = chunk.decode("utf-8") if isinstance(chunk, bytes) else chunk
+                for line in text_chunk.splitlines():
+                    if line.startswith("data: "):
+                        events.append(json.loads(line[6:]))
+            return [ev for ev in events if ev.get("type") == "result"][-1]
+
+        res_stream_absent = asyncio.run(_collect_stream_result("What was total payment?"))
+        assert res_stream_absent["confidence"]["level"] == "unscored"
+        pending_stream = get_pending(res_stream_absent["response_id"])
+        assert pending_stream is not None and pending_stream["top_score"] is None
+
+        # 2) Ungrounded number in /api/chat/stream with reranker_kind absent -> 'low'
+        monkeypatch.setattr(
+            main,
+            "agent_app",
+            types.SimpleNamespace(
+                invoke=lambda payload: {
+                    "response": "Total payment was 9999 [1].",
+                    "logs": ["ok"],
+                    "retrieval_status": "success",
+                    "retrieved_chunks": [(_DummyPoint("c1", "Total payment was 100."), 8.5)],
+                }
+            ),
+        )
+        res_stream_ungr = asyncio.run(_collect_stream_result("What was total payment?"))
+        assert res_stream_ungr["confidence"]["level"] == "low"
+        assert "9999" in res_stream_ungr["confidence"]["signals"]["numbers_ungrounded"]
+
+        # 3) BGE loaded with reranker_kind absent -> BGE calibrated scoring works in stream
+        rerank_mod._reranker_instance = types.SimpleNamespace(model_kind="bge")
+        rerank_mod._loaded_reranker_kind = "bge"
+        monkeypatch.setattr(
+            main,
+            "agent_app",
+            types.SimpleNamespace(
+                invoke=lambda payload: {
+                    "response": "Total payment was 100 [1].",
+                    "logs": ["ok"],
+                    "retrieval_status": "success",
+                    "retrieved_chunks": [
+                        (_DummyPoint("c1", "Total payment was 100."), 5.2),
+                        (_DummyPoint("c2", "Payment note 2."), 2.1),
+                    ],
+                }
+            ),
+        )
+        res_stream_bge = asyncio.run(_collect_stream_result("What was total payment?"))
+        assert res_stream_bge["confidence"]["level"] == "high"
     finally:
         db_mod.set_db_path(orig_db_path)
 

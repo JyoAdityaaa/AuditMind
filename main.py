@@ -20,7 +20,7 @@ from qdrant_client.http import models
 
 # Import lazy model getters and search utilities
 from core.search import get_embedding_model, ensure_payload_indexes, QDRANT_COLLECTION
-from core.rerank import get_reranker_model
+from core.rerank import get_reranker_model, get_active_reranker_kind
 # Import our semantic cache functions
 from core.semantic_cache import check_cache, save_to_cache, delete_cache_entry, init_cache_collection, clear_cache
 # Import our agent graph app and catalog cache invalidation
