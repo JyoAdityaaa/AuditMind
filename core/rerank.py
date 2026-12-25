@@ -39,13 +39,13 @@ class ONNXCrossEncoder:
         import onnxruntime
         from optimum.onnxruntime import ORTModelForSequenceClassification
         from transformers import AutoTokenizer
-        print(f"Loading ONNX Int8 Quantized reranker from '{model_dir}' (intra_op_num_threads=2)...")
+        print(f"Loading ONNX Int8 Quantized reranker from '{model_dir}' (intra_op_num_threads=4, inter_op_num_threads=2)...")
         
         session_options = onnxruntime.SessionOptions()
         session_options.intra_op_num_threads = 4
         session_options.inter_op_num_threads = 2
-        session_options.enable_cpu_mem_arena = False
-        session_options.enable_mem_pattern = False
+        session_options.enable_cpu_mem_arena = True
+        session_options.enable_mem_pattern = True
         
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
         self.model = ORTModelForSequenceClassification.from_pretrained(
