@@ -316,7 +316,7 @@ def keyword_search(query, limit=3, document_filter = None):
     if filter_obj:
         query_filter = models.Filter(
             should=should_conditions,
-            must=filter_obj.must or filter_obj.should or []
+            must=[filter_obj],
         )
     else:
         query_filter = models.Filter(should=should_conditions)
@@ -394,12 +394,35 @@ def expand_query_abbreviations(query: str) -> str:
         expanded = re.sub(pattern, replacement, expanded, flags=re.IGNORECASE)
     return expanded
 
-# 4. Hybrid Search (Vector + Keyword merged via RRF)
+DEFAULT_RETRIEVAL_MODE = "vector_only"
+
+
+# 4. Retrieval Entrypoint (Explicit vector-only default; optional RETRIEVAL_MODE=hybrid RRF)
 def hybrid_search(query, limit=3, k=60, document_filter: str = None):
     query = expand_query_abbreviations(query)
     t_start = time.time()
     vec_results = vector_search(query, limit=limit * 2, document_filter=document_filter)
     t_vec = time.time() - t_start
+
+    def _normalise(t: str) -> str:
+        t = t.replace("\r\n", "\n").replace("\r", "\n")
+        t = re.sub(r"\s+", " ", t)
+        return t.strip()
+
+    retrieval_mode = os.getenv("RETRIEVAL_MODE", DEFAULT_RETRIEVAL_MODE).strip().lower()
+    if retrieval_mode != "hybrid":
+        vector_only_results = []
+        seen_normalised = set()
+        for point in vec_results:
+            raw_text = point.payload.get("text", "")
+            normalised = _normalise(raw_text)
+            if normalised not in seen_normalised:
+                seen_normalised.add(normalised)
+                vector_only_results.append((point, float(getattr(point, "score", 0.0) or 0.0)))
+                if len(vector_only_results) >= limit:
+                    break
+        logger.info(f"  [STAGE 2]  Vector Search (vector_only): {t_vec:.3f} s")
+        return vector_only_results
 
     t_key_start = time.time()
     key_results = keyword_search(query, limit=limit * 2, document_filter=document_filter)
@@ -437,11 +460,6 @@ def hybrid_search(query, limit=3, k=60, document_filter: str = None):
         rrf_scores[point_id] = rrf_scores.get(point_id, 0.0) + (w_key / (rank + 1 + k))
         
     sorted_ids = sorted(rrf_scores.items(), key=lambda item: (item[1], str(item[0])), reverse=True)
-    
-    def _normalise(t: str) -> str:
-        t = t.replace("\r\n", "\n").replace("\r", "\n")
-        t = re.sub(r"\s+", " ", t)
-        return t.strip()
 
     hybrid_results = []
     seen_normalised = set()
@@ -458,7 +476,7 @@ def hybrid_search(query, limit=3, k=60, document_filter: str = None):
 
     t_rrf = time.time() - t_rrf_start
     logger.info(f"  [STAGE 2a] Vector Search (Qdrant Cloud): {t_vec:.3f} s")
-    logger.info(f"  [STAGE 2b] Keyword Search (BM25):       {t_key:.3f} s")
+    logger.info(f"  [STAGE 2b] Keyword Search (TF-IDF):     {t_key:.3f} s")
     logger.info(f"  [STAGE 3]  RRF Candidate Fusion:         {t_rrf:.3f} s")
     return hybrid_results
 
