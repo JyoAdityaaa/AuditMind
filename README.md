@@ -23,9 +23,9 @@ AuditMind is an agentic Retrieval-Augmented Generation (RAG) system engineered s
 ## Key Features
 
 - **Layout-Aware PDF Chunking:** Extracts text, tables, and section headers while preserving visual layout and document hierarchy. Tables are converted into naturally serialized row chunks with Markdown representations, keeping column headers coupled with numerical values.
-- **Hybrid Retrieval (Dense + Sparse):** Combines dense semantic vector search (`BAAI/bge-small-en-v1.5`) with full-text keyword retrieval in Qdrant Cloud, merged using Reciprocal Rank Fusion (RRF).
+- **Semantic Vector Retrieval:** Retrieves top dense vector candidates (`BAAI/bge-small-en-v1.5`, Cosine similarity) in Qdrant Cloud before cross-encoder reranking (offline ablation showed keyword RRF added no page or fact gain over vector-only retrieval).
 - **Cross-Encoder Reranking (ONNX Int8 Quantized):** Employs `BAAI/bge-reranker-base` optimized with ONNX Runtime Int8 quantization. Performs deep cross-attention over query-passage pairs on standard CPU infrastructure without requiring an expensive GPU.
-- **Deterministic Retrieval:** Eliminates flaky candidate ranking across repeated runs by enforcing deterministic tie-breaking on Qdrant point IDs during sorting and RRF fusion.
+- **Deterministic Retrieval:** Eliminates flaky candidate ranking across repeated runs by enforcing deterministic tie-breaking on Qdrant point IDs during vector sorting.
 - **Grounded Answer Synthesis with Citations:** Formulates answers strictly grounded in retrieved evidence. Generates sequential citation badges (`[1]`, `[2]`) mapped to document filenames, page numbers, and exact visual bounding boxes.
 - **Semantic Caching:** Hashes query embeddings against a dedicated `search_cache` Qdrant collection (cosine similarity threshold $\ge 0.92$) to deliver sub-second responses and save LLM token costs on repeated or paraphrased questions.
 - **Agentic Query Planning:** Powered by LangGraph to dynamically decompose multi-part questions, expand statutory acronyms (such as CARO, IFCoFR, UDIN), and resolve entity scope across multiple uploaded documents.
@@ -41,7 +41,7 @@ AuditMind is an agentic Retrieval-Augmented Generation (RAG) system engineered s
 [ Layout-Aware Chunking ] ──► (Tables, Section Headers, Bounding Boxes)
         │
         ▼
-[ Embedding & Indexing ]  ──► (BGE-small 384d Dense + Sparse Payloads in Qdrant Cloud)
+[ Embedding & Indexing ]  ──► (BGE-small 384d Dense Vectors + Payload Indexes in Qdrant Cloud)
         │
         ▼
 [ User Audit Query ]
@@ -52,12 +52,7 @@ AuditMind is an agentic Retrieval-Augmented Generation (RAG) system engineered s
 [ LangGraph Query Planner ] ──► (Scope Resolution, Acronym Expansion, Sub-queries)
         │
         ▼
-[ Parallel Hybrid Retrieval ]
-        ├─► Dense Vector Search (Cosine Similarity)
-        └─► Lexical Keyword Search (BM25 / TF-IDF Token Matching)
-        │
-        ▼
-[ Reciprocal Rank Fusion (RRF) ]
+[ Dense Vector Search (Qdrant Cosine Similarity, Top-30/50) ]
         │
         ▼
 [ ONNX Int8 Cross-Encoder Reranker ] ──► (Top Evidence Scored & Filtered)
@@ -77,7 +72,7 @@ AuditMind is an agentic Retrieval-Augmented Generation (RAG) system engineered s
 | :--- | :--- | :--- |
 | **API & Web Server** | FastAPI, Uvicorn, Gunicorn | Async REST endpoints, SSE streaming, static asset serving |
 | **Agent Orchestration** | LangGraph | Multi-step agent graph (Supervisor, Planner, Retrieval nodes) |
-| **Vector Database** | Qdrant Cloud | Dense vector indexing (Cosine, 384d) + full-text payload indexes |
+| **Vector Database** | Qdrant Cloud | Dense vector indexing (Cosine, 384d) + payload indexes |
 | **Embedding Model** | BAAI/bge-small-en-v1.5 | Fast, CPU-friendly dense sentence representations |
 | **Reranker Model** | BAAI/bge-reranker-base | ONNX Runtime Int8 quantized neural cross-encoder (CPU-only) |
 | **Primary LLM** | Groq Cloud (`openai/gpt-oss-120b`) | Ultra-fast inference with temperature `0.0` for factual consistency |
