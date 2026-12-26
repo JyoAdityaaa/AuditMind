@@ -11,7 +11,8 @@ logger = logging.getLogger("AuditMind")
 load_dotenv()
 qdrant_url = os.getenv("QDRANT_URL")
 qdrant_api_key = os.getenv("QDRANT_API_KEY")
-cache_collection_name = "search_cache"
+CACHE_COLLECTION = os.getenv("QDRANT_CACHE_COLLECTION", "search_cache")
+cache_collection_name = CACHE_COLLECTION
 
 client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
 
@@ -49,6 +50,25 @@ def _qdrant_call(fn, *args, max_retries: int = 3, base_delay: float = 1.0, **kwa
 
 BGE_PREFIX = "Represent this sentence for searching relevant passages: "
 
+def ensure_cache_payload_indexes(target_client=None, target_collection: str = None):
+    """Ensure the document_filter keyword payload index exists on the semantic cache collection."""
+    qc = target_client if target_client is not None else client
+    col = target_collection or cache_collection_name
+    if not qc:
+        return
+    try:
+        col_info = qc.get_collection(col)
+        existing_schemas = getattr(col_info, "payload_schema", {}) or {}
+        if "document_filter" not in existing_schemas:
+            qc.create_payload_index(
+                collection_name=col,
+                field_name="document_filter",
+                field_schema="keyword"
+            )
+    except Exception as e:
+        logger.debug(f"Cache payload index creation skipped or failed: {e}")
+
+
 def init_cache_collection():
     """
     Initializes the cache collection in Qdrant with vector size 384 and document_filter keyword index.
@@ -67,17 +87,7 @@ def init_cache_collection():
         )
         logger.info("Semantic cache collection initialized.")
 
-    try:
-        col_info = client.get_collection(cache_collection_name)
-        existing_schemas = getattr(col_info, "payload_schema", {}) or {}
-        if "document_filter" not in existing_schemas:
-            client.create_payload_index(
-                collection_name=cache_collection_name,
-                field_name="document_filter",
-                field_schema="keyword"
-            )
-    except Exception as e:
-        logger.debug(f"Cache payload index creation skipped or failed: {e}")
+    ensure_cache_payload_indexes(client, cache_collection_name)
     logger.info(f"Semantic cache collection '{cache_collection_name}' is ready.")
 
 def check_cache(embeddings, query_text, threshold=0.92, document_filter: str = None):
