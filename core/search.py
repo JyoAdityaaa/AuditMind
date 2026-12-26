@@ -68,7 +68,7 @@ def ensure_payload_indexes(client=None):
     """
     Ensure payload indexes exist for filtering fields in Qdrant.
     Creates keyword indexes on doc_id, doc_name, source_file, source_type, report_type,
-    and an integer index on page. Skips any that already exist.
+    group_id, ingest_job_id, and an integer index on page. Skips any that already exist.
     """
     global _indexes_ensured
     try:
@@ -76,7 +76,10 @@ def ensure_payload_indexes(client=None):
         if not target_client or not qdrant_url or not qdrant_api_key:
             return
 
-        keyword_fields = ["doc_id", "doc_name", "source_file", "source_type", "report_type", "group_id"]
+        keyword_fields = [
+            "doc_id", "doc_name", "source_file", "source_type",
+            "report_type", "group_id", "ingest_job_id",
+        ]
         for field in keyword_fields:
             try:
                 target_client.create_payload_index(
@@ -100,8 +103,6 @@ def ensure_payload_indexes(client=None):
         except Exception as idx_err:
             err_str = str(idx_err).lower()
             if "already exists" not in err_str and "conflict" not in err_str:
-                pass
-            else:
                 logger.warning(f"Payload index creation for 'page' failed: {idx_err}")
 
         _indexes_ensured = True

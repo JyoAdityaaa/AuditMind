@@ -92,6 +92,7 @@ def get_job(job_id: str) -> Optional[Dict[str, Any]]:
     If the job is 'running' and updated_at is older than INGEST_STALE_SECONDS (default 300),
     marks it failed with a clear message and cleans up partial Qdrant points.
     """
+    timed_out_now = False
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM ingest_jobs WHERE job_id = ?", (job_id,)).fetchone()
         if not row:
@@ -112,22 +113,25 @@ def get_job(job_id: str) -> Optional[Dict[str, Any]]:
                 """,
                 (err_msg, now, job_id)
             )
-            _cleanup_partial_for_job(job["filename"], job_id)
-            _restore_file_backup(job["filename"], job_id)
+            timed_out_now = True
             job["status"] = "failed"
             job["stage"] = "failed"
             job["error"] = err_msg
             job["updated_at"] = now
 
-        if job.get("warnings_json"):
-            try:
-                job["warnings"] = json.loads(job["warnings_json"])
-            except Exception:
-                job["warnings"] = []
-        else:
-            job["warnings"] = []
+    if timed_out_now:
+        _cleanup_partial_for_job(job["filename"], job_id)
+        _restore_file_backup(job["filename"], job_id)
 
-        return job
+    if job.get("warnings_json"):
+        try:
+            job["warnings"] = json.loads(job["warnings_json"])
+        except Exception:
+            job["warnings"] = []
+    else:
+        job["warnings"] = []
+
+    return job
 
 
 def update_job(
@@ -206,11 +210,141 @@ def _has_completed_job_for_file(filename: str) -> bool:
         return False
 
 
+def _ensure_pending_cleanups_table(conn) -> None:
+    """Create pending_qdrant_cleanups if opened against a DB created prior to init_db."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pending_qdrant_cleanups (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            cleanup_kind TEXT    NOT NULL CHECK(cleanup_kind IN ('job', 'doc', 'stale')),
+            filename     TEXT    NOT NULL,
+            doc_id       TEXT    NOT NULL,
+            job_id       TEXT    NOT NULL DEFAULT '',
+            attempts     INTEGER NOT NULL DEFAULT 1,
+            last_error   TEXT,
+            created_at   REAL    NOT NULL,
+            updated_at   REAL    NOT NULL,
+            UNIQUE(cleanup_kind, filename, job_id)
+        )
+        """
+    )
+
+
+def _queue_pending_cleanup(
+    cleanup_kind: str,
+    filename: str,
+    doc_id: str,
+    job_id: Optional[str],
+    error_text: str,
+) -> None:
+    """Persist a failed Qdrant cleanup in SQLite so startup or later worker cycles retry it."""
+    now = time.time()
+    norm_jid = job_id or ""
+    with get_conn() as conn:
+        _ensure_pending_cleanups_table(conn)
+        conn.execute(
+            """
+            INSERT INTO pending_qdrant_cleanups (
+                cleanup_kind, filename, doc_id, job_id, attempts, last_error, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, 1, ?, ?, ?)
+            ON CONFLICT(cleanup_kind, filename, job_id) DO UPDATE SET
+                attempts = pending_qdrant_cleanups.attempts + 1,
+                last_error = excluded.last_error,
+                updated_at = excluded.updated_at
+            """,
+            (cleanup_kind, filename, doc_id, norm_jid, error_text, now, now),
+        )
+
+
+def _clear_pending_cleanup_for(cleanup_kind: str, filename: str, job_id: Optional[str] = None) -> None:
+    """Remove resolved pending cleanup entries after a later deletion succeeds."""
+    with get_conn() as conn:
+        _ensure_pending_cleanups_table(conn)
+        if job_id is None:
+            conn.execute(
+                "DELETE FROM pending_qdrant_cleanups WHERE cleanup_kind = ? AND filename = ?",
+                (cleanup_kind, filename),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM pending_qdrant_cleanups WHERE cleanup_kind = ? AND filename = ? AND job_id = ?",
+                (cleanup_kind, filename, job_id),
+            )
+
+
+def _build_qdrant_cleanup_filter(cleanup_kind: str, filename: str, doc_id: str, job_id: str):
+    """Build the Qdrant filter selector matching a job, orphaned doc, or stale prior chunks."""
+    from qdrant_client import models
+
+    if cleanup_kind == "job":
+        return models.Filter(
+            must=[models.FieldCondition(key="ingest_job_id", match=models.MatchValue(value=job_id))]
+        )
+    doc_match = models.Filter(
+        should=[
+            models.FieldCondition(key="source_file", match=models.MatchValue(value=filename)),
+            models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id)),
+        ]
+    )
+    if cleanup_kind == "stale":
+        return models.Filter(
+            must=[doc_match],
+            must_not=[models.FieldCondition(key="ingest_job_id", match=models.MatchValue(value=job_id))],
+        )
+    return doc_match
+
+
+def _execute_qdrant_delete(
+    client,
+    collection_name: str,
+    points_filter,
+    qdrant_url: Optional[str],
+    qdrant_api_key: Optional[str],
+) -> Optional[Exception]:
+    """
+    Delete points matching points_filter with transient retries and automatic index self-heal.
+    Returns None on success or the final Exception on failure.
+    """
+    from qdrant_client import QdrantClient, models
+
+    last_err: Optional[Exception] = None
+    index_repaired = False
+    for attempt in range(3):
+        try:
+            client.delete(
+                collection_name=collection_name,
+                points_selector=models.FilterSelector(filter=points_filter),
+            )
+            return None
+        except Exception as del_err:
+            last_err = del_err
+            err_lower = str(del_err).lower()
+            if ("index required" in err_lower or "ingest_job_id" in err_lower) and not index_repaired:
+                index_repaired = True
+                try:
+                    from core.search import ensure_payload_indexes
+                    ensure_payload_indexes(client)
+                    client.delete(
+                        collection_name=collection_name,
+                        points_selector=models.FilterSelector(filter=points_filter),
+                    )
+                    return None
+                except Exception as retry_idx_err:
+                    last_err = retry_idx_err
+            if _is_transient_qdrant_error(last_err) and attempt < 2:
+                time.sleep(0.5 * (2 ** attempt))
+                client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
+            else:
+                break
+    return last_err
+
+
 def cleanup_partial_qdrant(filename: str) -> None:
     """
     Cleans up partial Qdrant points written by the failing/aborted job.
     When scoped to an active job_id, deletes ONLY points tagged with that ingest_job_id
     so any previously indexed good copy of the document remains untouched.
+    Any cleanup failure is logged as an error and queued in SQLite for retry.
     """
     qdrant_url = os.getenv("QDRANT_URL")
     qdrant_api_key = os.getenv("QDRANT_API_KEY")
@@ -218,55 +352,129 @@ def cleanup_partial_qdrant(filename: str) -> None:
     doc_id = os.path.splitext(filename)[0]
     target_job_id = getattr(_cleanup_ctx, "job_id", None)
 
+    if not target_job_id and _has_completed_job_for_file(filename):
+        logger.info("Skipping broad Qdrant cleanup for '%s' to protect existing indexed copy.", filename)
+        return
+
+    cleanup_kind = "job" if target_job_id else "doc"
     try:
-        from qdrant_client import QdrantClient, models
+        from qdrant_client import QdrantClient
         client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-        if target_job_id:
-            points_filter = models.Filter(
-                must=[
-                    models.FieldCondition(
-                        key="ingest_job_id",
-                        match=models.MatchValue(value=target_job_id),
-                    )
-                ]
-            )
-            last_del_err: Optional[Exception] = None
-            for attempt in range(3):
-                try:
-                    client.delete(
-                        collection_name=collection_name,
-                        points_selector=models.FilterSelector(filter=points_filter),
-                    )
-                    logger.info("Cleaned up partial Qdrant points for '%s' (job=%s).", filename, target_job_id)
-                    return
-                except Exception as del_err:
-                    last_del_err = del_err
-                    if _is_transient_qdrant_error(del_err) and attempt < 2:
-                        time.sleep(0.5 * (2 ** attempt))
-                        client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
-                    else:
-                        break
-            logger.info("Qdrant cleanup for '%s' (job=%s) completed or skipped: %s", filename, target_job_id, last_del_err)
+        points_filter = _build_qdrant_cleanup_filter(cleanup_kind, filename, doc_id, target_job_id or "")
+        del_err = _execute_qdrant_delete(client, collection_name, points_filter, qdrant_url, qdrant_api_key)
+        if del_err is None:
+            _clear_pending_cleanup_for(cleanup_kind, filename, target_job_id or "")
+            if target_job_id:
+                logger.info("Cleaned up partial Qdrant points for '%s' (job=%s).", filename, target_job_id)
+            else:
+                logger.info("Cleaned up partial Qdrant points for '%s'.", filename)
             return
 
-        if _has_completed_job_for_file(filename):
-            logger.info("Skipping broad Qdrant cleanup for '%s' to protect existing indexed copy.", filename)
-            return
-
-        client.delete(
-            collection_name=collection_name,
-            points_selector=models.FilterSelector(
-                filter=models.Filter(
-                    should=[
-                        models.FieldCondition(key="source_file", match=models.MatchValue(value=filename)),
-                        models.FieldCondition(key="doc_id", match=models.MatchValue(value=doc_id))
-                    ]
-                )
-            )
+        logger.error(
+            "Qdrant %s cleanup failed for '%s' (job=%s); queued for retry: %s",
+            cleanup_kind, filename, target_job_id or "-", del_err,
         )
-        logger.info("Cleaned up partial Qdrant points for '%s'.", filename)
+        _queue_pending_cleanup(cleanup_kind, filename, doc_id, target_job_id, str(del_err))
     except Exception as e:
-        logger.info("Qdrant cleanup for '%s' completed or skipped: %s", filename, e)
+        logger.error(
+            "Qdrant %s cleanup error for '%s' (job=%s); queued for retry: %s",
+            cleanup_kind, filename, target_job_id or "-", e,
+        )
+        _queue_pending_cleanup(cleanup_kind, filename, doc_id, target_job_id, str(e))
+
+
+def retry_pending_qdrant_cleanups() -> Dict[str, Any]:
+    """
+    Retry any previously failed Qdrant cleanups recorded in pending_qdrant_cleanups.
+    Returns counts/lists of succeeded and still-failing entries.
+    """
+    with get_conn() as conn:
+        _ensure_pending_cleanups_table(conn)
+        rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM pending_qdrant_cleanups ORDER BY created_at ASC"
+            ).fetchall()
+        ]
+
+    if not rows:
+        return {"succeeded": [], "failed": []}
+
+    succeeded: List[Dict[str, Any]] = []
+    failed: List[Dict[str, Any]] = []
+    qdrant_url = os.getenv("QDRANT_URL")
+    qdrant_api_key = os.getenv("QDRANT_API_KEY")
+    collection_name = QDRANT_COLLECTION
+
+    try:
+        from qdrant_client import QdrantClient
+        client = QdrantClient(url=qdrant_url, api_key=qdrant_api_key)
+    except Exception as init_err:
+        logger.error("Retry pending Qdrant cleanups failed to initialize client (%d pending): %s", len(rows), init_err)
+        now = time.time()
+        with get_conn() as conn:
+            for row in rows:
+                conn.execute(
+                    "UPDATE pending_qdrant_cleanups SET attempts = attempts + 1, last_error = ?, updated_at = ? WHERE id = ?",
+                    (str(init_err), now, row["id"]),
+                )
+                failed.append({"id": row["id"], "kind": row["cleanup_kind"], "filename": row["filename"], "job_id": row["job_id"], "error": str(init_err)})
+        return {"succeeded": succeeded, "failed": failed}
+
+    for row in rows:
+        rid = row["id"]
+        kind = row["cleanup_kind"]
+        fn = row["filename"]
+        doc_id = row["doc_id"]
+        jid = row["job_id"]
+        drop_without_delete = False
+        effective_jid = jid
+
+        with get_conn() as conn:
+            if kind == "job":
+                j_row = conn.execute("SELECT status FROM ingest_jobs WHERE job_id = ?", (jid,)).fetchone()
+                if j_row and j_row["status"] == "done":
+                    drop_without_delete = True
+            elif kind == "doc":
+                if _has_completed_job_for_file(fn):
+                    drop_without_delete = True
+            elif kind == "stale":
+                latest_done = conn.execute(
+                    "SELECT job_id FROM ingest_jobs WHERE filename = ? AND status = 'done' ORDER BY updated_at DESC LIMIT 1",
+                    (fn,),
+                ).fetchone()
+                if not latest_done:
+                    drop_without_delete = True
+                else:
+                    effective_jid = latest_done["job_id"]
+
+        if drop_without_delete:
+            with get_conn() as conn:
+                conn.execute("DELETE FROM pending_qdrant_cleanups WHERE id = ?", (rid,))
+            succeeded.append({"id": rid, "kind": kind, "filename": fn, "job_id": effective_jid, "dropped": True})
+            continue
+
+        points_filter = _build_qdrant_cleanup_filter(kind, fn, doc_id, effective_jid)
+        del_err = _execute_qdrant_delete(client, collection_name, points_filter, qdrant_url, qdrant_api_key)
+        if del_err is None:
+            with get_conn() as conn:
+                conn.execute("DELETE FROM pending_qdrant_cleanups WHERE id = ?", (rid,))
+            logger.info("Retried Qdrant %s cleanup succeeded for '%s' (job=%s).", kind, fn, effective_jid or "-")
+            succeeded.append({"id": rid, "kind": kind, "filename": fn, "job_id": effective_jid})
+        else:
+            now = time.time()
+            logger.error(
+                "Retried Qdrant %s cleanup failed for '%s' (job=%s, attempt=%d): %s",
+                kind, fn, effective_jid or "-", int(row.get("attempts", 1)) + 1, del_err,
+            )
+            with get_conn() as conn:
+                conn.execute(
+                    "UPDATE pending_qdrant_cleanups SET attempts = attempts + 1, last_error = ?, updated_at = ? WHERE id = ?",
+                    (str(del_err), now, rid),
+                )
+            failed.append({"id": rid, "kind": kind, "filename": fn, "job_id": effective_jid, "error": str(del_err)})
+
+    return {"succeeded": succeeded, "failed": failed}
 
 
 def start_worker() -> None:
@@ -305,6 +513,10 @@ def _worker_loop() -> None:
                 break
 
             process_ingest_job(job)
+        try:
+            retry_pending_qdrant_cleanups()
+        except Exception as retry_err:
+            logger.error("Pending Qdrant cleanup retry failed in worker loop: %s", retry_err)
     finally:
         _worker_lock.release()
 
@@ -549,6 +761,7 @@ def process_ingest_job(job: Dict[str, Any]) -> None:
         # Completion guard: set status done ONLY after ALL new Qdrant batches succeed.
         # If 0 rows change (e.g. job timed out while writing), roll back ONLY this job's Qdrant points.
         now = time.time()
+        done_updated = False
         with get_conn() as conn:
             cursor = conn.execute(
                 """
@@ -558,11 +771,13 @@ def process_ingest_job(job: Dict[str, Any]) -> None:
                 """,
                 (pages_total, json.dumps(warnings), now, job_id)
             )
-            if cursor.rowcount == 0:
-                logger.warning("Completion guard: Job %s is no longer running (0 rows updated). Cleaning up Qdrant.", job_id)
-                _cleanup_partial_for_job(filename, job_id)
-                _restore_file_backup(filename, job_id)
-                return
+            done_updated = cursor.rowcount > 0
+
+        if not done_updated:
+            logger.warning("Completion guard: Job %s is no longer running (0 rows updated). Cleaning up Qdrant.", job_id)
+            _cleanup_partial_for_job(filename, job_id)
+            _restore_file_backup(filename, job_id)
+            return
 
         # Only after the new copy is committed & verified done, remove stale older chunks for this doc.
         try:
@@ -587,8 +802,13 @@ def process_ingest_job(job: Dict[str, Any]) -> None:
                     ),
                 ),
             )
+            _clear_pending_cleanup_for("stale", filename)
         except Exception as stale_err:
-            logger.debug("Stale chunk cleanup skipped for '%s': %s", filename, stale_err)
+            logger.error(
+                "Stale Qdrant chunk cleanup failed for '%s' (keeping job=%s); queued for retry: %s",
+                filename, job_id, stale_err,
+            )
+            _queue_pending_cleanup("stale", filename, doc_id, job_id, str(stale_err))
 
         try:
             from core.semantic_cache import clear_cache
@@ -717,9 +937,12 @@ def recover_interrupted_jobs() -> Dict[str, Any]:
                     if not os.path.exists(full_p):
                         discarded_backups.append(entry)
 
+    retried_cleanups = retry_pending_qdrant_cleanups()
+
     return {
         "recovered_jobs": recovered_jobs,
         "removed_tmp": removed_tmp,
         "restored_backups": restored_backups,
         "discarded_backups": discarded_backups,
+        "retried_cleanups": retried_cleanups,
     }

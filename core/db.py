@@ -182,6 +182,20 @@ def init_db() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_ingest_jobs_status
                 ON ingest_jobs(status);
+
+            CREATE TABLE IF NOT EXISTS pending_qdrant_cleanups (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                cleanup_kind TEXT    NOT NULL
+                             CHECK(cleanup_kind IN ('job', 'doc', 'stale')),
+                filename     TEXT    NOT NULL,
+                doc_id       TEXT    NOT NULL,
+                job_id       TEXT    NOT NULL DEFAULT '',
+                attempts     INTEGER NOT NULL DEFAULT 1,
+                last_error   TEXT,
+                created_at   REAL    NOT NULL,
+                updated_at   REAL    NOT NULL,
+                UNIQUE(cleanup_kind, filename, job_id)
+            );
         """)
     logger.info("DB initialised at %s", _DB_PATH)
 
