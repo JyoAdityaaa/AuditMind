@@ -1205,9 +1205,14 @@ async def chat_stream(payload: QueryRequest, request: Request):
         if disconnect_event.is_set():
             return True
         checker = getattr(request, "is_disconnected", None)
-        if callable(checker) and await checker():
-            disconnect_event.set()
-            return True
+        if callable(checker):
+            try:
+                if await checker():
+                    disconnect_event.set()
+                    return True
+            except RuntimeError as exc:
+                if "Receive channel has not been made available" not in str(exc):
+                    raise
         return False
 
     async def _stream_events():
