@@ -647,6 +647,7 @@ def run_single_question(
                 scores=scores,
                 retrieval_status=state.get("retrieval_status"),
                 cached=False,
+                reranker_kind=state.get("reranker_kind"),
             )
             conf_level = conf.get("level", "unscored")
             conf_score = conf.get("score")

@@ -11,7 +11,7 @@ from qdrant_client import QdrantClient
 
 # Import our retrieval and reranking logic
 from core.search import hybrid_search, extract_entity_phrases, resolve_auto_scope, QDRANT_COLLECTION
-from core.rerank import rerank_candidates, RERANK_TOP_N, RERANK_TOP_N_WIDE
+from core.rerank import rerank_candidates, get_active_reranker_kind, RERANK_TOP_N, RERANK_TOP_N_WIDE
 
 # Import our synthesizer logic
 from core.synthesizer import synthesize_answer, client as gemini_client
@@ -46,6 +46,7 @@ class AgentState(TypedDict):
     target_doc_ids: List[str]
     execution_plan: Dict[str, Any]
     retrieval_status: Optional[str]
+    reranker_kind: Optional[str]
 
 # Dynamic Retrieval Constants
 DEFAULT_RETRIEVAL_LIMIT = 30
@@ -436,11 +437,21 @@ def fetch_subtask_candidates(task: Dict[str, Any], resolved_query: str) -> Dict[
 
     candidates = hybrid_search(sub_q, limit=search_limit, document_filter=task_targets)
     if not candidates:
-        return {"candidates": [], "reranked_top": [], "protected": []}
+        return {
+            "candidates": [],
+            "reranked_top": [],
+            "reranked_direct": [],
+            "added_siblings": [],
+            "reranker_kind": get_active_reranker_kind(),
+            "protected": [],
+        }
 
     # Isolated sub-task reranking: score candidates directly against the specific sub-query
     target_top_n = RERANK_TOP_N_WIDE if search_limit == 50 else RERANK_TOP_N
     top_per_task = rerank_candidates(sub_q, candidates[:search_limit], top_n=target_top_n)
+    reranker_kind = getattr(top_per_task, "reranker_kind", "bge")
+    reranked_direct = list(top_per_task)
+    added_siblings = []
 
     # 0. Sibling Expansion (Group ID)
     group_ids = list(set(
@@ -459,7 +470,9 @@ def fetch_subtask_candidates(task: Dict[str, Any], resolved_query: str) -> Dict[
             if chunk_id and chunk_id not in existing_chunk_ids:
                 # Add with a dummy score (0.0) since it didn't pass the reranker directly,
                 # but we want it in the final context block.
-                top_per_task.append((sibling, 0.0))
+                sib_item = (sibling, 0.0)
+                top_per_task.append(sib_item)
+                added_siblings.append(sib_item)
                 existing_chunk_ids.add(chunk_id)
 
     # 1. Structural KAM Protection
@@ -521,8 +534,53 @@ def fetch_subtask_candidates(task: Dict[str, Any], resolved_query: str) -> Dict[
     return {
         "candidates": candidates,
         "reranked_top": top_per_task,
+        "reranked_direct": reranked_direct,
+        "added_siblings": added_siblings,
+        "reranker_kind": reranker_kind,
         "protected": kam_protected + auditor_protected + doc_card_protected
     }
+
+def _attach_sequential_continuations(reranked: List[Any]) -> None:
+    """
+    Attach missing or displaced chunk_index + 1 continuations directly after leading split-table chunks.
+    """
+    try:
+        from core.search import fetch_next_continuation_chunks
+        cont_pairs = fetch_next_continuation_chunks(reranked, max_seeds=2)
+    except Exception as _cont_err:
+        logger.debug("Sequential continuation lookup skipped: %s", _cont_err)
+        return
+
+    def _cid_at(item: Any) -> Optional[str]:
+        pt = item[0] if isinstance(item, (list, tuple)) else item
+        return (getattr(pt, "payload", None) or {}).get("chunk_id")
+
+    for seed_pt, next_pt in cont_pairs:
+        seed_cid = (seed_pt.payload or {}).get("chunk_id")
+        next_cid = (next_pt.payload or {}).get("chunk_id")
+        if not seed_cid or not next_cid:
+            continue
+        s_pos = next((i for i, it in enumerate(reranked) if _cid_at(it) == seed_cid), None)
+        if s_pos is None:
+            continue
+        n_pos = next((i for i, it in enumerate(reranked) if _cid_at(it) == next_cid), None)
+        if n_pos is None:
+            reranked.insert(s_pos + 1, (next_pt, 0.0))
+            if len(reranked) > 40:
+                reranked.pop()
+        elif n_pos != s_pos + 1:
+            existing_item = reranked[n_pos]
+            existing_score = (
+                float(existing_item[1])
+                if isinstance(existing_item, (list, tuple)) and len(existing_item) > 1 and existing_item[1] is not None
+                else 0.0
+            )
+            if existing_score <= 0.0:
+                reranked.pop(n_pos)
+                if n_pos < s_pos:
+                    s_pos -= 1
+                reranked.insert(s_pos + 1, existing_item)
+
 
 def rag_agent_node(state: AgentState) -> Dict[str, Any]:
     """
@@ -561,16 +619,37 @@ def rag_agent_node(state: AgentState) -> Dict[str, Any]:
         reranked_direct = []
         reranked_siblings = []
         for sub_res in all_sub_results:
-            for item in sub_res.get("reranked_top", []):
-                point = item[0] if isinstance(item, (list, tuple)) else item
-                score = item[1] if isinstance(item, (list, tuple)) else 1.0
-                cid = point.payload.get("chunk_id") or point.payload.get("text", "")[:50]
-                if cid not in seen_chunk_ids:
-                    seen_chunk_ids.add(cid)
-                    if score > 0.0:
+            if sub_res.get("reranker_kind") == "minilm" and "reranked_direct" in sub_res:
+                # Separate reranked chunks from added siblings by origin rather than score > 0
+                for item in sub_res.get("reranked_direct", []):
+                    point = item[0] if isinstance(item, (list, tuple)) else item
+                    cid = point.payload.get("chunk_id") or point.payload.get("text", "")[:50]
+                    if cid not in seen_chunk_ids:
+                        seen_chunk_ids.add(cid)
                         reranked_direct.append(item)
-                    else:
+                for item in sub_res.get("added_siblings", []):
+                    point = item[0] if isinstance(item, (list, tuple)) else item
+                    cid = point.payload.get("chunk_id") or point.payload.get("text", "")[:50]
+                    if cid not in seen_chunk_ids:
+                        seen_chunk_ids.add(cid)
                         reranked_siblings.append(item)
+            else:
+                for item in sub_res.get("reranked_top", []):
+                    point = item[0] if isinstance(item, (list, tuple)) else item
+                    score = item[1] if isinstance(item, (list, tuple)) else 1.0
+                    cid = point.payload.get("chunk_id") or point.payload.get("text", "")[:50]
+                    if cid not in seen_chunk_ids:
+                        seen_chunk_ids.add(cid)
+                        if score > 0.0:
+                            reranked_direct.append(item)
+                        else:
+                            reranked_siblings.append(item)
+
+        active_reranker_kind = (
+            "minilm"
+            if any(sub_res.get("reranker_kind") == "minilm" for sub_res in all_sub_results)
+            else (all_sub_results[0].get("reranker_kind") if all_sub_results else get_active_reranker_kind())
+        )
                     
         # Cap combined direct evidence to top 15 high-precision passages
         reranked = reranked_direct[:15]
@@ -581,10 +660,16 @@ def rag_agent_node(state: AgentState) -> Dict[str, Any]:
             reranked.extend(reranked_siblings[:remaining_slots])
     else:
         res = fetch_subtask_candidates(sub_tasks[0], resolved_query)
+        active_reranker_kind = res.get("reranker_kind") or get_active_reranker_kind()
         # Apply the same logic for single sub-task to enforce the 40 hard cap
-        all_items = res.get("reranked_top", [])
-        reranked_direct = [item for item in all_items if (item[1] if isinstance(item, (list, tuple)) else 1.0) > 0.0]
-        reranked_siblings = [item for item in all_items if (item[1] if isinstance(item, (list, tuple)) else 1.0) <= 0.0]
+        if active_reranker_kind == "minilm" and "reranked_direct" in res:
+            # Separate reranked chunks from added siblings by origin rather than score > 0
+            reranked_direct = list(res.get("reranked_direct", []))
+            reranked_siblings = list(res.get("added_siblings", []))
+        else:
+            all_items = res.get("reranked_top", [])
+            reranked_direct = [item for item in all_items if (item[1] if isinstance(item, (list, tuple)) else 1.0) > 0.0]
+            reranked_siblings = [item for item in all_items if (item[1] if isinstance(item, (list, tuple)) else 1.0) <= 0.0]
         
         reranked = reranked_direct
         remaining_slots = 40 - len(reranked)
@@ -598,7 +683,9 @@ def rag_agent_node(state: AgentState) -> Dict[str, Any]:
     if len(reranked) == 0:
         logs.append("Synthesizer: Retrieval returned zero candidates.")
         final_response = "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this."
-        return {"retrieved_chunks": [], "response": final_response, "logs": logs, "retrieval_status": "no_candidates"}
+        return {"retrieved_chunks": [], "response": final_response, "logs": logs, "retrieval_status": "no_candidates", "reranker_kind": active_reranker_kind}
+
+    _attach_sequential_continuations(reranked)
 
     # Force-merge protected section chunks
     protected_cids = { (item[0].payload.get("chunk_id") if isinstance(item, (list, tuple)) else item.payload.get("chunk_id")) for item in reranked }
@@ -621,7 +708,7 @@ def rag_agent_node(state: AgentState) -> Dict[str, Any]:
 
     logs.append("Synthesizer: Answer generated successfully.")
 
-    return {"retrieved_chunks": reranked, "response": final_response, "logs": logs, "retrieval_status": retrieval_status}
+    return {"retrieved_chunks": reranked, "response": final_response, "logs": logs, "retrieval_status": retrieval_status, "reranker_kind": active_reranker_kind}
 
 # 3. Build the Graph
 workflow = StateGraph(AgentState)

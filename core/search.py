@@ -64,23 +64,30 @@ def _qdrant_call(fn, *args, max_retries: int = 3, base_delay: float = 1.0, **kwa
 
 _indexes_ensured = False
 
-def ensure_payload_indexes(client=None):
+def ensure_payload_indexes(client=None, target_collection: Optional[str] = None):
     """
     Ensure payload indexes exist for filtering fields in Qdrant.
     Creates keyword indexes on doc_id, doc_name, source_file, source_type, report_type,
-    and an integer index on page. Skips any that already exist.
+    group_id, ingest_job_id, an integer index on page, and a full-text index on text.
+    Skips any that already exist.
     """
     global _indexes_ensured
     try:
         target_client = client if client is not None else globals().get("client")
-        if not target_client or not qdrant_url or not qdrant_api_key:
+        target_col = target_collection or collection_name
+        if not target_client:
+            return
+        if client is None and (not qdrant_url or not qdrant_api_key):
             return
 
-        keyword_fields = ["doc_id", "doc_name", "source_file", "source_type", "report_type", "group_id"]
+        keyword_fields = [
+            "doc_id", "doc_name", "source_file", "source_type",
+            "report_type", "group_id", "ingest_job_id",
+        ]
         for field in keyword_fields:
             try:
                 target_client.create_payload_index(
-                    collection_name=collection_name,
+                    collection_name=target_col,
                     field_name=field,
                     field_schema="keyword"
                 )
@@ -93,16 +100,32 @@ def ensure_payload_indexes(client=None):
         # Integer index on page
         try:
             target_client.create_payload_index(
-                collection_name=collection_name,
+                collection_name=target_col,
                 field_name="page",
                 field_schema="integer"
             )
         except Exception as idx_err:
             err_str = str(idx_err).lower()
             if "already exists" not in err_str and "conflict" not in err_str:
-                pass
-            else:
                 logger.warning(f"Payload index creation for 'page' failed: {idx_err}")
+
+        # Full-text index on text (WORD tokenizer, lowercase, 2..20 chars)
+        try:
+            target_client.create_payload_index(
+                collection_name=target_col,
+                field_name="text",
+                field_schema=models.TextIndexParams(
+                    type="text",
+                    tokenizer=models.TokenizerType.WORD,
+                    lowercase=True,
+                    min_token_len=2,
+                    max_token_len=20,
+                ),
+            )
+        except Exception as idx_err:
+            err_str = str(idx_err).lower()
+            if "already exists" not in err_str and "conflict" not in err_str:
+                logger.warning(f"Payload index creation for 'text' failed: {idx_err}")
 
         _indexes_ensured = True
     except Exception as e:
@@ -315,7 +338,7 @@ def keyword_search(query, limit=3, document_filter = None):
     if filter_obj:
         query_filter = models.Filter(
             should=should_conditions,
-            must=filter_obj.must or filter_obj.should or []
+            must=[filter_obj],
         )
     else:
         query_filter = models.Filter(should=should_conditions)
@@ -393,12 +416,35 @@ def expand_query_abbreviations(query: str) -> str:
         expanded = re.sub(pattern, replacement, expanded, flags=re.IGNORECASE)
     return expanded
 
-# 4. Hybrid Search (Vector + Keyword merged via RRF)
+DEFAULT_RETRIEVAL_MODE = "vector_only"
+
+
+# 4. Retrieval Entrypoint (Explicit vector-only default; optional RETRIEVAL_MODE=hybrid RRF)
 def hybrid_search(query, limit=3, k=60, document_filter: str = None):
     query = expand_query_abbreviations(query)
     t_start = time.time()
     vec_results = vector_search(query, limit=limit * 2, document_filter=document_filter)
     t_vec = time.time() - t_start
+
+    def _normalise(t: str) -> str:
+        t = t.replace("\r\n", "\n").replace("\r", "\n")
+        t = re.sub(r"\s+", " ", t)
+        return t.strip()
+
+    retrieval_mode = os.getenv("RETRIEVAL_MODE", DEFAULT_RETRIEVAL_MODE).strip().lower()
+    if retrieval_mode != "hybrid":
+        vector_only_results = []
+        seen_normalised = set()
+        for point in vec_results:
+            raw_text = point.payload.get("text", "")
+            normalised = _normalise(raw_text)
+            if normalised not in seen_normalised:
+                seen_normalised.add(normalised)
+                vector_only_results.append((point, float(getattr(point, "score", 0.0) or 0.0)))
+                if len(vector_only_results) >= limit:
+                    break
+        logger.info(f"  [STAGE 2]  Vector Search (vector_only): {t_vec:.3f} s")
+        return vector_only_results
 
     t_key_start = time.time()
     key_results = keyword_search(query, limit=limit * 2, document_filter=document_filter)
@@ -436,11 +482,6 @@ def hybrid_search(query, limit=3, k=60, document_filter: str = None):
         rrf_scores[point_id] = rrf_scores.get(point_id, 0.0) + (w_key / (rank + 1 + k))
         
     sorted_ids = sorted(rrf_scores.items(), key=lambda item: (item[1], str(item[0])), reverse=True)
-    
-    def _normalise(t: str) -> str:
-        t = t.replace("\r\n", "\n").replace("\r", "\n")
-        t = re.sub(r"\s+", " ", t)
-        return t.strip()
 
     hybrid_results = []
     seen_normalised = set()
@@ -457,7 +498,7 @@ def hybrid_search(query, limit=3, k=60, document_filter: str = None):
 
     t_rrf = time.time() - t_rrf_start
     logger.info(f"  [STAGE 2a] Vector Search (Qdrant Cloud): {t_vec:.3f} s")
-    logger.info(f"  [STAGE 2b] Keyword Search (BM25):       {t_key:.3f} s")
+    logger.info(f"  [STAGE 2b] Keyword Search (TF-IDF):     {t_key:.3f} s")
     logger.info(f"  [STAGE 3]  RRF Candidate Fusion:         {t_rrf:.3f} s")
     return hybrid_results
 
@@ -493,6 +534,158 @@ def fetch_siblings_by_group_id(group_ids: List[str], document_filter: Any = None
     except Exception as e:
         logger.error(f"Failed to fetch siblings: {e}")
         return []
+
+
+def chunk_needs_next_continuation(text: str, source_type: str = "prose") -> bool:
+    """
+    Detect whether a chunk ends mid-table or on an orphaned table header stub,
+    indicating critical trailing rows or summary totals may sit in chunk_index + 1.
+    """
+    if source_type == "document_card" or not text:
+        return False
+    body = text.split("]\n\n", 1)[-1] if text.startswith("[Document:") and "]\n\n" in text else text
+    lines = []
+    for ln in body.splitlines():
+        s = ln.strip()
+        if not s:
+            continue
+        if re.search(r"scanned by camscanner", s, re.I):
+            continue
+        lines.append(s)
+
+    while lines and re.match(r"^\d{1,4}(?:\s*\|\s*\d{1,4})?$", lines[-1]):
+        lines.pop()
+    if not lines:
+        return False
+
+    # Case A: Chunk ends directly on a short table column header stub (no row values yet)
+    last = lines[-1]
+    if (
+        len(last) <= 60
+        and not last.endswith((".", "!", "?"))
+        and re.search(r"\b(month|amount|particulars|year|deductor|description|sl\.?\s*no|qty|rate|balance)\b", last, re.I)
+        and re.search(r"\s+\S+", last)
+        and not re.search(r"\d+[.,]\d+|\btotal\b|\d{4}", last, re.I)
+    ):
+        return True
+
+    # Case B: Tail of chunk contains tabular rows without a closing Total / Grand Total row
+    def _is_table_row(ln: str) -> bool:
+        if "|" in ln and re.search(r"\d", ln):
+            return True
+        if re.search(r"\b\d{4}-\d{2}\b.*\d+(?:\.\d{2})?\b", ln):
+            return True
+        if len(re.findall(r"\b\d+(?:\.\d{2})?\b", ln)) >= 2 and re.search(r"\d+\.\d{2}", ln):
+            return True
+        return False
+
+    tail = lines[-6:]
+    if sum(1 for ln in tail if _is_table_row(ln)) >= 2:
+        has_total = any(re.search(r"\b(?:grand\s+)?total\b", ln, re.I) for ln in tail)
+        if not has_total:
+            return True
+    return False
+
+
+def is_table_continuation_chunk(text: str) -> bool:
+    """
+    Validate that a candidate chunk_index + 1 chunk begins with table rows or totals
+    rather than starting a brand-new unrelated observation or note.
+    """
+    if not text:
+        return False
+    body = text.split("]\n\n", 1)[-1] if text.startswith("[Document:") and "]\n\n" in text else text
+    lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+    if not lines:
+        return False
+    if re.match(r"^(?:observation\s*#|note\s+\d+|annexure|independent auditor)", lines[0], re.I):
+        return False
+    head = lines[:4]
+    return any(
+        re.search(r"\b(?:grand\s+)?total\b|\|", ln, re.I)
+        or re.search(r"\b\d{4}-\d{2}\b|\b(?:APR|MAY|JUNE?|JUL|AUG|SEP|OCT|NOV|DEC|JAN|FEB|MAR)-\d{2}\b", ln, re.I)
+        for ln in head
+    )
+
+
+def fetch_next_continuation_chunks(
+    seed_chunks: List[Any],
+    document_filter: Any = None,
+    max_seeds: int = 2,
+) -> List[Any]:
+    """
+    For up to max_seeds leading chunks whose structure suggests a split table or stub,
+    look up chunk_index + 1 on the same or immediately following page via indexed doc_id + page filters.
+    Returns list of (seed_point, next_point) pairs.
+    """
+    if not seed_chunks:
+        return []
+
+    pairs = []
+    checked = 0
+    for item in seed_chunks:
+        if checked >= max_seeds:
+            break
+        pt = item[0] if isinstance(item, (tuple, list)) else item
+        pl = getattr(pt, "payload", None) or {}
+        if pl.get("source_type") == "document_card":
+            continue
+        checked += 1
+
+        if not chunk_needs_next_continuation(pl.get("text", ""), pl.get("source_type", "prose")):
+            continue
+
+        doc_id = pl.get("doc_id") or pl.get("source_file")
+        seed_page = pl.get("page")
+        seed_idx = pl.get("chunk_index")
+        if not doc_id or seed_page is None or seed_idx is None:
+            continue
+
+        try:
+            seed_page_i = int(seed_page)
+            target_idx = int(seed_idx) + 1
+        except (TypeError, ValueError):
+            continue
+
+        must_conditions = [
+            models.FieldCondition(
+                key="page",
+                match=models.MatchAny(any=[seed_page_i, seed_page_i + 1]),
+            )
+        ]
+        doc_filter_obj = build_qdrant_filter([doc_id] if isinstance(doc_id, str) else doc_id)
+        if doc_filter_obj:
+            must_conditions.append(doc_filter_obj)
+
+        try:
+            response = _qdrant_call(
+                client.scroll,
+                collection_name=collection_name,
+                scroll_filter=models.Filter(must=must_conditions),
+                limit=50,
+                with_payload=True,
+                with_vectors=False,
+            )
+            candidates = response[0] if response else []
+        except Exception as e:
+            logger.debug("Failed to fetch continuation chunk: %s", e)
+            continue
+
+        next_pt = next(
+            (
+                c
+                for c in candidates
+                if (getattr(c, "payload", None) or {}).get("chunk_index") == target_idx
+                and (getattr(c, "payload", None) or {}).get("source_type") != "document_card"
+            ),
+            None,
+        )
+        if next_pt is not None:
+            next_text = (getattr(next_pt, "payload", None) or {}).get("text", "")
+            if is_table_continuation_chunk(next_text):
+                pairs.append((pt, next_pt))
+
+    return pairs
 
 if __name__ == "__main__":
     test_query = "Section 194C"
