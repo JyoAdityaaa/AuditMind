@@ -540,6 +540,48 @@ def fetch_subtask_candidates(task: Dict[str, Any], resolved_query: str) -> Dict[
         "protected": kam_protected + auditor_protected + doc_card_protected
     }
 
+def _attach_sequential_continuations(reranked: List[Any]) -> None:
+    """
+    Attach missing or displaced chunk_index + 1 continuations directly after leading split-table chunks.
+    """
+    try:
+        from core.search import fetch_next_continuation_chunks
+        cont_pairs = fetch_next_continuation_chunks(reranked, max_seeds=2)
+    except Exception as _cont_err:
+        logger.debug("Sequential continuation lookup skipped: %s", _cont_err)
+        return
+
+    def _cid_at(item: Any) -> Optional[str]:
+        pt = item[0] if isinstance(item, (list, tuple)) else item
+        return (getattr(pt, "payload", None) or {}).get("chunk_id")
+
+    for seed_pt, next_pt in cont_pairs:
+        seed_cid = (seed_pt.payload or {}).get("chunk_id")
+        next_cid = (next_pt.payload or {}).get("chunk_id")
+        if not seed_cid or not next_cid:
+            continue
+        s_pos = next((i for i, it in enumerate(reranked) if _cid_at(it) == seed_cid), None)
+        if s_pos is None:
+            continue
+        n_pos = next((i for i, it in enumerate(reranked) if _cid_at(it) == next_cid), None)
+        if n_pos is None:
+            reranked.insert(s_pos + 1, (next_pt, 0.0))
+            if len(reranked) > 40:
+                reranked.pop()
+        elif n_pos != s_pos + 1:
+            existing_item = reranked[n_pos]
+            existing_score = (
+                float(existing_item[1])
+                if isinstance(existing_item, (list, tuple)) and len(existing_item) > 1 and existing_item[1] is not None
+                else 0.0
+            )
+            if existing_score <= 0.0:
+                reranked.pop(n_pos)
+                if n_pos < s_pos:
+                    s_pos -= 1
+                reranked.insert(s_pos + 1, existing_item)
+
+
 def rag_agent_node(state: AgentState) -> Dict[str, Any]:
     """
     Step 4: Parallel Pre-filtered Retrieval & Distributed Intent-Aware Reranking (< 3s total latency).
@@ -642,6 +684,8 @@ def rag_agent_node(state: AgentState) -> Dict[str, Any]:
         logs.append("Synthesizer: Retrieval returned zero candidates.")
         final_response = "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this."
         return {"retrieved_chunks": [], "response": final_response, "logs": logs, "retrieval_status": "no_candidates", "reranker_kind": active_reranker_kind}
+
+    _attach_sequential_continuations(reranked)
 
     # Force-merge protected section chunks
     protected_cids = { (item[0].payload.get("chunk_id") if isinstance(item, (list, tuple)) else item.payload.get("chunk_id")) for item in reranked }

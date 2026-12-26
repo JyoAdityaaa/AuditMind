@@ -28,6 +28,11 @@ def _append_timestamp(text: str) -> str:
     timestamp_str = ist_now.strftime("%Y-%m-%d %I:%M:%S %p IST")
     return f"{text}\n\n*Generated at: {timestamp_str}*"
 
+
+def _normalize_output_punctuation(text: str) -> str:
+    """Normalize Unicode non-breaking hyphen (U+2011) emitted by some LLMs to ASCII hyphen."""
+    return text.replace("\u2011", "-") if text else text
+
 def synthesize_answer(query: str, retrieved_chunks: list, doc_catalog: list = None) -> str:
     """
     Takes the user query, a list of retrieved chunk points, and optional document catalog metadata,
@@ -61,29 +66,15 @@ def synthesize_answer(query: str, retrieved_chunks: list, doc_catalog: list = No
             [f"- {d.get('doc_name')} | Entity: {d.get('entity_name')} | Fiscal Year: {d.get('fiscal_year')} | Report Type: {d.get('report_type')}" for d in doc_catalog]
         )
 
+    groq_max_completion_tokens = int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "1500"))
+    groq_reasoning_effort = os.getenv("GROQ_REASONING_EFFORT", "low")
+
     try:
         import tiktoken
         enc = tiktoken.get_encoding("cl100k_base")
         def count_toks(s): return len(enc.encode(s))
     except Exception:
         def count_toks(s): return len(s) // 4
-        
-    overhead = count_toks(query) + count_toks(catalog_str) + 1500 # 1500 tokens for system rules & headroom
-    budget = 6500 - overhead
-    
-    sources = context_block.split("\n--- SOURCE ")
-    if len(sources) > 1:
-        header = sources[0]
-        source_blocks = ["\n--- SOURCE " + s for s in sources[1:]]
-        total = 0
-        kept = []
-        for block in source_blocks:
-            bt = count_toks(block)
-            if total + bt > budget:
-                break
-            kept.append(block)
-            total += bt
-        context_block = header + "".join(kept)
 
     is_enumeration_query = any(k in query.lower() for k in ["which", "list", "what are", "find all", "enumerate", "who are", "all the", "details of each", "every"])
     enum_directive = ""
@@ -98,8 +89,8 @@ The user is asking a "which / list / enumerate" query.
 5. Re-check all source chunks before outputting to ensure zero items were missed.
 """
 
-    # 3. Create the prompt forcing grounding, comparison tables, and smart insufficiency classification
-    prompt = f"""You are AuditMind, an assistant strictly scoped to answering questions about the specific audit, tax, and financial documents provided in Sources. You do not answer general knowledge questions, coding questions, personal advice, or any topic unrelated to the provided documents — even if you know the answer from general training. If the user's question is unrelated to audit/tax/financial document analysis, or if the Sources are empty/insufficient to answer even a related question, respond only with: "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this."
+    def _assemble_prompt(ctx: str) -> str:
+        return f"""You are AuditMind, an assistant strictly scoped to answering questions about the specific audit, tax, and financial documents provided in Sources. You do not answer general knowledge questions, coding questions, personal advice, or any topic unrelated to the provided documents — even if you know the answer from general training. If the user's question is unrelated to audit/tax/financial document analysis, or if the Sources are empty/insufficient to answer even a related question, respond only with: "This assistant only answers questions about the uploaded audit/tax documents. I don't have relevant information to answer this."
 
 {enum_directive}
 Even if Sources contain some weakly related text, do not use your own general knowledge to fill gaps — only state what is explicitly present in the Sources.
@@ -152,18 +143,35 @@ Rules:
 {catalog_str}
 
 --- SOURCES ---
-{context_block}
+{ctx}
 
 --- USER QUESTION ---
 {query}
 
 Answer:"""
 
+    overhead = count_toks(_assemble_prompt("")) + 50
+    budget = max(1500, 6950 - groq_max_completion_tokens - overhead)
+
+    sources = context_block.split("\n--- SOURCE ")
+    if len(sources) > 1:
+        header = sources[0]
+        source_blocks = ["\n--- SOURCE " + s for s in sources[1:]]
+        total = 0
+        kept = []
+        for block in source_blocks:
+            bt = count_toks(block)
+            if total + bt > budget:
+                break
+            kept.append(block)
+            total += bt
+        context_block = header + "".join(kept)
+
+    # 3. Create the prompt forcing grounding, comparison tables, and smart insufficiency classification
+    prompt = _assemble_prompt(context_block)
+
     t_prompt = time.time() - t_start
     logger.info(f"  [STAGE 5] Context Assembly & Prompt Construction: {t_prompt:.3f} s")
-
-    groq_max_completion_tokens = int(os.getenv("GROQ_MAX_COMPLETION_TOKENS", "1500"))
-    groq_reasoning_effort = os.getenv("GROQ_REASONING_EFFORT", "low")
 
     # Verify request fits under 7000 tokens including max_completion_tokens
     prompt_tokens_est = count_toks(prompt)
@@ -272,7 +280,7 @@ Answer:"""
 
                     t_llm = time.time() - t_llm_start
                     logger.info(f"  [STAGE 6] Remote Groq API Call ({groq_model}): {t_llm:.3f} s")
-                    return _append_timestamp(content)
+                    return _append_timestamp(_normalize_output_punctuation(content))
                 except Exception as e:
                     if _is_connection_error(e):
                         logger.warning(
@@ -319,7 +327,7 @@ Answer:"""
             gemini_text = response.text or ""
             gemini_text = gemini_text.strip()
             if gemini_text:
-                return _append_timestamp(gemini_text)
+                return _append_timestamp(_normalize_output_punctuation(gemini_text))
             logger.warning(f"Gemini API returned empty response on model ({target_model}).")
         except Exception as e:
             err_str = str(e).lower()
