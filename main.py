@@ -215,17 +215,96 @@ async def serve_upload():
 async def serve_app():
     return FileResponse("static/app.html")
 
+_MAX_UPLOAD_FILENAME_LEN = 180
+_WINDOWS_RESERVED_STEMS = {
+    "CON", "PRN", "AUX", "NUL",
+    "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+    "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+}
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
+
+def _is_within_dir(base_dir: str, target_path: str) -> bool:
+    """Return True iff target_path resolves strictly inside base_dir."""
+    real_base = os.path.realpath(base_dir)
+    real_target = os.path.realpath(target_path)
+    try:
+        return os.path.commonpath([real_base, real_target]) == real_base
+    except ValueError:
+        return False
+
+
+def _validate_document_filename(raw_name: str, allowed_exts: set, invalid_ext_msg: str) -> str:
+    """Validate an uploaded or served document filename against traversal and OS hazards."""
+    from urllib.parse import unquote
+    decoded_name = unquote(raw_name or "")
+    for candidate in (raw_name, decoded_name):
+        if (
+            not candidate
+            or "/" in candidate
+            or "\\" in candidate
+            or ".." in candidate
+            or "\x00" in candidate
+            or any(ord(ch) < 32 for ch in candidate)
+        ):
+            raise HTTPException(status_code=400, detail="Invalid filename.")
+    safe_name = os.path.basename(raw_name)
+    if (
+        not safe_name
+        or safe_name.startswith(".")
+        or safe_name != safe_name.rstrip(" .")
+        or len(safe_name) > _MAX_UPLOAD_FILENAME_LEN
+        or any(ord(ch) < 32 or ch in '<>:"|?*' for ch in safe_name)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    stem = safe_name.split(".", 1)[0].upper()
+    if stem in _WINDOWS_RESERVED_STEMS:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    ext = os.path.splitext(safe_name)[1].lower()
+    if ext not in allowed_exts:
+        raise HTTPException(status_code=400, detail=invalid_ext_msg)
+    return safe_name
+
+
+def _validate_staged_upload(staging_path: str, ext: str, total_size: int) -> None:
+    """Validate non-empty upload content and header/encoding before replacing target files."""
+    if total_size <= 0:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if ext == ".pdf":
+        with open(staging_path, "rb") as f:
+            head = f.read(1024)
+        stripped = head.lstrip(b"\xef\xbb\xbf \t\r\n")
+        if not stripped.startswith(b"%PDF-"):
+            raise HTTPException(status_code=400, detail="Invalid PDF file content.")
+    elif ext == ".txt":
+        import codecs
+        decoder = codecs.getincrementaldecoder("utf-8")("strict")
+        with open(staging_path, "rb") as f:
+            while True:
+                chunk = f.read(65536)
+                if not chunk:
+                    break
+                if b"\x00" in chunk:
+                    raise HTTPException(status_code=400, detail="Invalid text file content.")
+                try:
+                    decoder.decode(chunk, final=False)
+                except UnicodeDecodeError:
+                    raise HTTPException(status_code=400, detail="Text file must be valid UTF-8.")
+        try:
+            decoder.decode(b"", final=True)
+        except UnicodeDecodeError:
+            raise HTTPException(status_code=400, detail="Text file must be valid UTF-8.")
+
+
 @app.get("/pdf/{filename}")
 async def serve_pdf(filename: str):
     """
     Serves PDF files for front-end PDF.js visual canvas rendering and bounding box highlighting.
     Restricted to verified PDF files inside data/ and temp/ only.
     """
-    if not filename or "/" in filename or "\\" in filename or ".." in filename or "\x00" in filename:
-        raise HTTPException(status_code=400, detail="Invalid filename.")
-    safe_name = os.path.basename(filename)
-    if not safe_name.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files can be viewed.")
+    safe_name = _validate_document_filename(
+        filename, {".pdf"}, "Only PDF files can be viewed."
+    )
 
     allowed_dirs = [
         os.path.realpath(os.path.join(os.getcwd(), "data")),
@@ -233,8 +312,12 @@ async def serve_pdf(filename: str):
     ]
     for d in allowed_dirs:
         target_path = os.path.realpath(os.path.join(d, safe_name))
-        if target_path.startswith(d) and os.path.isfile(target_path):
-            return FileResponse(target_path, media_type="application/pdf")
+        if _is_within_dir(d, target_path) and os.path.isfile(target_path):
+            return FileResponse(
+                target_path,
+                media_type="application/pdf",
+                headers={"X-Content-Type-Options": "nosniff"},
+            )
     raise HTTPException(status_code=404, detail=f"PDF file '{safe_name}' not found.")
 
 @app.get("/document-status")
@@ -332,7 +415,8 @@ async def healthz():
         else:
             qdrant_status = "not_configured"
     except Exception as e:
-        qdrant_status = f"unreachable: {str(e)}"
+        logger.warning(f"Health check Qdrant error: {e}")
+        qdrant_status = "unreachable"
 
     status_code = 200 if qdrant_status in ("ok", "not_configured") else 503
     from fastapi.responses import JSONResponse
@@ -632,7 +716,7 @@ def api_clear_cache(payload: ClearCacheRequest, request: Request):
         return {"status": "success", "message": f"Cache cleared for document_id: {payload.document_id}" if payload.document_id else "Entire cache cleared."}
     except Exception as e:
         logger.error(f"Failed to clear cache: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Failed to clear cache.")
 
 
 @app.post("/cache/confirm")
@@ -754,7 +838,7 @@ def confirm_cache(payload: CacheConfirmRequest, request: Request):
         }
     except Exception as e:
         logger.error(f"Failed to write confirmed response to cache: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Failed to confirm cache entry.")
 
 def _build_confidence_and_store_pending(
     *,
@@ -1304,25 +1388,15 @@ async def upload_document(request: Request, file: UploadFile = File(...)):
     Accepts PDF or Text file uploads in streamed chunks, creates an ingest job,
     and returns HTTP 202 with job_id immediately.
     """
-    # --- Security: validate filename ---
-    raw_name = file.filename or ""
-    safe_name = os.path.basename(raw_name)
-    # Reject path separators, null bytes, and non-pdf/txt extensions
-    _allowed_ext = {".pdf", ".txt"}
+    safe_name = _validate_document_filename(
+        file.filename or "",
+        {".pdf", ".txt"},
+        "Invalid filename. Only .pdf and .txt files are accepted.",
+    )
     _ext = os.path.splitext(safe_name)[1].lower()
-    if (
-        not safe_name
-        or "\x00" in safe_name
-        or "/" in raw_name
-        or "\\" in raw_name
-        or ".." in raw_name
-        or _ext not in _allowed_ext
-    ):
-        raise HTTPException(status_code=400, detail="Invalid filename. Only .pdf and .txt files are accepted.")
-    # Confirm the final write path stays inside data/
     data_dir = os.path.join(os.getcwd(), "data")
     final_path = os.path.realpath(os.path.join(data_dir, safe_name))
-    if not final_path.startswith(os.path.realpath(data_dir)):
+    if not _is_within_dir(data_dir, final_path):
         raise HTTPException(status_code=400, detail="Invalid filename.")
 
     os.makedirs(data_dir, exist_ok=True)
@@ -1330,9 +1404,9 @@ async def upload_document(request: Request, file: UploadFile = File(...)):
     job_id = str(uuid.uuid4())
     staging_path = os.path.join(data_dir, f".upload_{job_id}.tmp")
 
-    # Stream in chunks (64KB) to staging file so any existing copy stays safe until streamed
+    # Stream in chunks (64KB) to staging file so any existing copy stays safe until validated
     total_size = 0
-    max_size = 50 * 1024 * 1024
+    max_size = MAX_UPLOAD_BYTES
     chunk_size = 64 * 1024
 
     try:
@@ -1343,27 +1417,28 @@ async def upload_document(request: Request, file: UploadFile = File(...)):
                     break
                 total_size += len(chunk)
                 if total_size > max_size:
-                    f.close()
-                    if os.path.exists(staging_path):
-                        try:
-                            os.remove(staging_path)
-                        except Exception:
-                            pass
                     raise HTTPException(status_code=400, detail="File exceeds 50MB limit.")
                 f.write(chunk)
+        _validate_staged_upload(staging_path, _ext, total_size)
         if os.path.exists(target_path):
             backup_path = get_backup_file_path(data_dir, job_id, safe_name)
             os.replace(target_path, backup_path)
         os.replace(staging_path, target_path)
     except HTTPException:
-        raise
-    except Exception as e:
         if os.path.exists(staging_path):
             try:
                 os.remove(staging_path)
             except Exception:
                 pass
-        raise HTTPException(status_code=500, detail=f"Failed to save uploaded file: {str(e)}")
+        raise
+    except Exception:
+        logger.exception("Failed to save uploaded file '%s'", safe_name)
+        if os.path.exists(staging_path):
+            try:
+                os.remove(staging_path)
+            except Exception:
+                pass
+        raise HTTPException(status_code=500, detail="Failed to save uploaded file.")
 
     user = getattr(request.state, "user", None)
     user_id = user.get("user_id", 0) if user else 0
@@ -1484,7 +1559,7 @@ async def delete_single_document(doc_id: str, request: Request):
         return {"status": "success", "detail": f"Successfully deleted document '{doc_id}'."}
     except Exception as e:
         logger.error(f"Error deleting document '{doc_id}': {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete document: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to delete document.")
 
 
 @app.delete("/documents")
@@ -1522,7 +1597,7 @@ async def clear_documents(request: Request):
             logger.info(f"Recreated collection '{col_name}'.")
         except Exception as e:
             logger.error(f"Error clearing collection '{col_name}': {str(e)}")
-            raise HTTPException(status_code=500, detail=f"Failed to clear {col_name}: {str(e)}")
+            raise HTTPException(status_code=500, detail="Failed to clear collections.")
     
     from core.state_store import clear_all_history as _clear_all_history
     _clear_all_history()
