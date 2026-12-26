@@ -64,16 +64,20 @@ def _qdrant_call(fn, *args, max_retries: int = 3, base_delay: float = 1.0, **kwa
 
 _indexes_ensured = False
 
-def ensure_payload_indexes(client=None):
+def ensure_payload_indexes(client=None, target_collection: Optional[str] = None):
     """
     Ensure payload indexes exist for filtering fields in Qdrant.
     Creates keyword indexes on doc_id, doc_name, source_file, source_type, report_type,
-    group_id, ingest_job_id, and an integer index on page. Skips any that already exist.
+    group_id, ingest_job_id, an integer index on page, and a full-text index on text.
+    Skips any that already exist.
     """
     global _indexes_ensured
     try:
         target_client = client if client is not None else globals().get("client")
-        if not target_client or not qdrant_url or not qdrant_api_key:
+        target_col = target_collection or collection_name
+        if not target_client:
+            return
+        if client is None and (not qdrant_url or not qdrant_api_key):
             return
 
         keyword_fields = [
@@ -83,7 +87,7 @@ def ensure_payload_indexes(client=None):
         for field in keyword_fields:
             try:
                 target_client.create_payload_index(
-                    collection_name=collection_name,
+                    collection_name=target_col,
                     field_name=field,
                     field_schema="keyword"
                 )
@@ -96,7 +100,7 @@ def ensure_payload_indexes(client=None):
         # Integer index on page
         try:
             target_client.create_payload_index(
-                collection_name=collection_name,
+                collection_name=target_col,
                 field_name="page",
                 field_schema="integer"
             )
@@ -104,6 +108,24 @@ def ensure_payload_indexes(client=None):
             err_str = str(idx_err).lower()
             if "already exists" not in err_str and "conflict" not in err_str:
                 logger.warning(f"Payload index creation for 'page' failed: {idx_err}")
+
+        # Full-text index on text (WORD tokenizer, lowercase, 2..20 chars)
+        try:
+            target_client.create_payload_index(
+                collection_name=target_col,
+                field_name="text",
+                field_schema=models.TextIndexParams(
+                    type="text",
+                    tokenizer=models.TokenizerType.WORD,
+                    lowercase=True,
+                    min_token_len=2,
+                    max_token_len=20,
+                ),
+            )
+        except Exception as idx_err:
+            err_str = str(idx_err).lower()
+            if "already exists" not in err_str and "conflict" not in err_str:
+                logger.warning(f"Payload index creation for 'text' failed: {idx_err}")
 
         _indexes_ensured = True
     except Exception as e:

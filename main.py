@@ -22,7 +22,10 @@ from qdrant_client.http import models
 from core.search import get_embedding_model, ensure_payload_indexes, QDRANT_COLLECTION
 from core.rerank import get_reranker_model, get_active_reranker_kind
 # Import our semantic cache functions
-from core.semantic_cache import check_cache, save_to_cache, delete_cache_entry, init_cache_collection, clear_cache
+from core.semantic_cache import (
+    check_cache, save_to_cache, delete_cache_entry, init_cache_collection,
+    clear_cache, CACHE_COLLECTION, ensure_cache_payload_indexes,
+)
 # Import our agent graph app and catalog cache invalidation
 from core.agent_graph import app as agent_app, invalidate_catalog_cache
 # Import our layout-aware document chunker
@@ -88,7 +91,7 @@ def check_qdrant_documents_status():
             info = qc.get_collection(col_name)
             points_count = info.points_count
             logger.info(f"Qdrant collection '{col_name}' status: {points_count} indexed chunks ready in vector database.")
-            ensure_payload_indexes()
+            ensure_payload_indexes(qc, target_collection=col_name)
         else:
             logger.info(f"Qdrant collection '{col_name}' status: 0 documents indexed yet.")
     except Exception as e:
@@ -1498,7 +1501,7 @@ async def clear_documents(request: Request):
     
     cleared = []
     
-    for col_name in [QDRANT_COLLECTION, "search_cache"]:
+    for col_name in [QDRANT_COLLECTION, CACHE_COLLECTION]:
         try:
             existing = [c.name for c in qdrant_client.get_collections().collections]
             if col_name in existing:
@@ -1511,22 +1514,9 @@ async def clear_documents(request: Request):
             )
             
             if col_name == QDRANT_COLLECTION:
-                qdrant_client.create_payload_index(
-                    collection_name=col_name,
-                    field_name="text",
-                    field_schema=models.TextIndexParams(
-                        type="text",
-                        tokenizer=models.TokenizerType.WORD,
-                        lowercase=True,
-                        min_token_len=2,
-                        max_token_len=20
-                    )
-                )
-                qdrant_client.create_payload_index(
-                    collection_name=col_name,
-                    field_name="source_file",
-                    field_schema="keyword"
-                )
+                ensure_payload_indexes(qdrant_client, target_collection=col_name)
+            elif col_name == CACHE_COLLECTION:
+                ensure_cache_payload_indexes(qdrant_client, target_collection=col_name)
             
             cleared.append(col_name)
             logger.info(f"Recreated collection '{col_name}'.")
