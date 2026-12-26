@@ -30,7 +30,7 @@ from core.chunker import chunk_document
 # Import our chunker for parsing and scanned PDF detection
 from core.chunker import chunk_document, pdf_has_scanned_pages
 # Ingestion job management
-from core.ingest_jobs import create_job, get_job, start_worker, get_backup_file_path
+from core.ingest_jobs import create_job, get_job, start_worker, get_backup_file_path, recover_interrupted_jobs
 # Auth system
 from core.db import init_db, log_activity, record_answer_confirmation
 from core.auth import get_user_from_token, check_api_key, bootstrap_admin
@@ -162,6 +162,12 @@ async def lifespan(app: FastAPI):
         bootstrap_admin()
     except Exception as _db_err:
         logger.warning("DB init warning: %s", _db_err)
+    try:
+        rec = recover_interrupted_jobs()
+        if rec.get("recovered_jobs") or rec.get("removed_tmp") or rec.get("restored_backups"):
+            logger.warning("Startup crash recovery cleaned up interrupted uploads: %s", rec)
+    except Exception as _rec_err:
+        logger.warning("Startup ingest recovery warning: %s", _rec_err)
     warn_missing_permission_routes(app)
     # Run background checks and model pre-warming asynchronously so server starts in <2 sec!
     if os.getenv("TESTING") != "1":
