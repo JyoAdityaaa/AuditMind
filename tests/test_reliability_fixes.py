@@ -753,3 +753,12 @@ def test_real_asgi_disconnect_during_cache_check_saves_nothing(isolated_app_env,
     assert _history_row_count(user_id) == 0
     assert _pending_row_count() == 0
     save_cache_mock.assert_not_called()
+
+
+def test_app_html_guards_pdfjs_worker_init():
+    """app.html must guard pdfjsLib.GlobalWorkerOptions when CDN assets fail to load."""
+    app_html_path = os.path.join(os.path.dirname(__file__), "..", "static", "app.html")
+    with open(app_html_path, "r", encoding="utf-8") as f:
+        html = f.read()
+    assert "GlobalWorkerOptions.workerSrc" in html
+    assert "typeof window.pdfjsLib !== 'undefined'" in html
