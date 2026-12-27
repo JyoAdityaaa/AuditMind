@@ -741,6 +741,7 @@
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      let receivedTerminalEvent = false;
       const stepperBox = createAuditStepper(loadingEl);
 
       while (true) {
@@ -760,6 +761,7 @@
               if (event.type === 'step') {
                 updateAuditStepper(stepperBox, event.step, event.title, event.details);
               } else if (event.type === 'cached') {
+                receivedTerminalEvent = true;
                 loadingEl.remove();
                 appendAIMessage(
                   event.response,
@@ -781,6 +783,7 @@
                   confidence: event.confidence
                 });
               } else if (event.type === 'result') {
+                receivedTerminalEvent = true;
                 loadingEl.remove();
                 appendAIMessage(
                   event.response,
@@ -802,12 +805,27 @@
                   responseId: event.response_id,
                   confidence: event.confidence
                 });
+              } else if (event.type === 'error') {
+                receivedTerminalEvent = true;
+                loadingEl.remove();
+                const errMsg = event.message || 'An error occurred while generating the response.';
+                appendErrorMessage(errMsg);
+                showToast(`Error: ${errMsg}`, 'error');
+                await reader.cancel().catch(() => {});
+                return;
               }
             } catch (e) {
               console.warn('SSE parse error:', e);
             }
           }
         }
+      }
+
+      if (!receivedTerminalEvent) {
+        loadingEl.remove();
+        const errMsg = 'Connection closed before a response was received.';
+        appendErrorMessage(errMsg);
+        showToast(`Error: ${errMsg}`, 'error');
       }
 
     } catch (err) {

@@ -840,7 +840,7 @@ def confirm_cache(payload: CacheConfirmRequest, request: Request):
         logger.error(f"Failed to write confirmed response to cache: {e}")
         raise HTTPException(status_code=500, detail="Failed to confirm cache entry.")
 
-def _build_confidence_and_store_pending(
+def _prepare_confidence_and_pending(
     *,
     formatted_response: str,
     question: str,
@@ -853,8 +853,8 @@ def _build_confidence_and_store_pending(
     top_score: Optional[float],
     user_id: Optional[int],
     context_label: str,
-) -> Tuple[str, Optional[Dict[str, Any]]]:
-    """Compute answer confidence (forcing unscored for MiniLM except no_evidence) and store pending confirmation entry."""
+) -> Tuple[str, Optional[Dict[str, Any]], Dict[str, Any]]:
+    """Compute answer confidence (forcing unscored for MiniLM except no_evidence) and build pending cache payload."""
     reranker_kind = state.get("reranker_kind") or get_active_reranker_kind()
     conf_res = None
     try:
@@ -871,7 +871,7 @@ def _build_confidence_and_store_pending(
         logger.warning("compute_confidence error in %s: %s", context_label, e)
 
     response_id = str(uuid.uuid4())
-    _store_pending_response(response_id, {
+    pending_payload = {
         "embeddings": embeddings,
         "question": question,
         "response": formatted_response,
@@ -880,9 +880,70 @@ def _build_confidence_and_store_pending(
         "user_id": user_id,
         "confidence_level": conf_res.get("level") if conf_res else None,
         "confidence_score": conf_res.get("score") if conf_res else None,
-    })
+    }
+    return response_id, conf_res, pending_payload
+
+
+def _build_confidence_and_store_pending(
+    *,
+    formatted_response: str,
+    question: str,
+    citations_map: Dict[str, Any],
+    scores: List[float],
+    retrieval_status: Optional[str],
+    state: Dict[str, Any],
+    embeddings: Any,
+    doc_filter_key: Optional[str],
+    top_score: Optional[float],
+    user_id: Optional[int],
+    context_label: str,
+) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """Compute answer confidence and store pending confirmation entry."""
+    response_id, conf_res, pending_payload = _prepare_confidence_and_pending(
+        formatted_response=formatted_response,
+        question=question,
+        citations_map=citations_map,
+        scores=scores,
+        retrieval_status=retrieval_status,
+        state=state,
+        embeddings=embeddings,
+        doc_filter_key=doc_filter_key,
+        top_score=top_score,
+        user_id=user_id,
+        context_label=context_label,
+    )
+    _store_pending_response(response_id, pending_payload)
     return response_id, conf_res
 
+
+def _save_chat_history(
+    user_id: int,
+    question: str,
+    response: str,
+    cached: bool,
+    confidence: Any,
+    citations_map: Optional[Dict[str, Any]] = None,
+    logs: Optional[List[str]] = None,
+    context: str = "chat",
+) -> None:
+    """Persist a completed Q&A entry to chat history; log and swallow save errors."""
+    from core.state_store import append_history as _append_history
+
+    entry: Dict[str, Any] = {
+        "id": str(uuid.uuid4()),
+        "question": question,
+        "response": response,
+        "cached": cached,
+        "confidence": confidence,
+    }
+    if not cached:
+        entry["citations_map"] = citations_map if citations_map is not None else {}
+        entry["logs"] = logs if logs is not None else []
+
+    try:
+        _append_history(user_id, "default", entry)
+    except Exception as _sh_exc:
+        logger.warning("state_store: append_history failed (%s): %s", context, _sh_exc)
 
 @app.post("/ask", response_model=QueryResponse)
 def ask_question(payload: QueryRequest, request: Request):
@@ -930,17 +991,14 @@ def ask_question(payload: QueryRequest, request: Request):
                 except Exception as e:
                     logger.warning("compute_confidence error on cache hit: %s", e)
 
-                from core.state_store import append_history as _append_history
-                try:
-                    _append_history(user_id, "default", {
-                        "id": str(uuid.uuid4()),
-                        "question": question,
-                        "response": cached_response,
-                        "cached": True,
-                        "confidence": cached_conf
-                    })
-                except Exception as _sh_exc:
-                    logger.warning("state_store: append_history failed on cache hit: %s", _sh_exc)
+                _save_chat_history(
+                    user_id=user_id,
+                    question=question,
+                    response=cached_response,
+                    cached=True,
+                    confidence=cached_conf,
+                    context="cache hit",
+                )
                 return QueryResponse(
                     response=cached_response,
                     cached=True,
@@ -1095,19 +1153,16 @@ def ask_question(payload: QueryRequest, request: Request):
         )
         logger.info(f"Stored pending response response_id={response_id} (awaiting user confirmation to cache)")
             
-        from core.state_store import append_history as _append_history
-        try:
-            _append_history(user_id, "default", {
-                "id": str(uuid.uuid4()),
-                "question": question,
-                "response": formatted_response,
-                "cached": False,
-                "citations_map": citations_map,
-                "logs": logs,
-                "confidence": conf_res
-            })
-        except Exception as _sh_exc:
-            logger.warning("state_store: append_history failed in /ask: %s", _sh_exc)
+        _save_chat_history(
+            user_id=user_id,
+            question=question,
+            response=formatted_response,
+            cached=False,
+            confidence=conf_res,
+            citations_map=citations_map,
+            logs=logs,
+            context="/ask",
+        )
         
         t_post_dur = time.time() - t_post_start
         t_ask_total = time.time() - t_ask_start
@@ -1140,19 +1195,43 @@ async def chat_stream(payload: QueryRequest, request: Request):
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
     user_id = _get_user_id(request)
+    disconnect_event = asyncio.Event()
 
-    async def event_generator():
-        doc_filter_key = ",".join(sorted(payload.selected_doc_ids)) if payload.selected_doc_ids else payload.document_id
-        embeddings = get_embedding_model()
-
-        if not (payload.skip_cache or payload.regenerate):
+    async def _is_client_disconnected() -> bool:
+        if disconnect_event.is_set():
+            return True
+        # Yield once so an active disconnect watcher can process a queued http.disconnect
+        await asyncio.sleep(0)
+        if disconnect_event.is_set():
+            return True
+        checker = getattr(request, "is_disconnected", None)
+        if callable(checker):
             try:
-                cached_response, score = check_cache(embeddings, question, threshold=0.92, document_filter=doc_filter_key)
-                if cached_response:
-                    cached_conf = None
+                if await checker():
+                    disconnect_event.set()
+                    return True
+            except RuntimeError as exc:
+                if "Receive channel has not been made available" not in str(exc):
+                    raise
+        return False
+
+    async def _stream_events():
+        doc_filter_key = ",".join(sorted(payload.selected_doc_ids)) if payload.selected_doc_ids else payload.document_id
+
+        def _load_and_check_cache():
+            embs = get_embedding_model()
+            if payload.skip_cache or payload.regenerate:
+                return embs, None, None, None
+
+            c_resp = None
+            c_conf = None
+            c_payload = None
+            try:
+                c_resp, score = check_cache(embs, question, threshold=0.92, document_filter=doc_filter_key)
+                if c_resp:
                     try:
-                        cached_conf = compute_confidence(
-                            answer=cached_response,
+                        c_conf = compute_confidence(
+                            answer=c_resp,
                             question=question,
                             citations_map={},
                             scores=None,
@@ -1164,15 +1243,34 @@ async def chat_stream(payload: QueryRequest, request: Request):
 
                     data = {
                         "type": "cached",
-                        "response": cached_response,
+                        "response": c_resp,
                         "cached": True,
                         "logs": [f"System: Answer retrieved directly from semantic cache (similarity: {score:.4f})."],
-                        "confidence": cached_conf
+                        "confidence": c_conf
                     }
-                    yield f"data: {json.dumps(data)}\n\n"
-                    return
+                    c_payload = f"data: {json.dumps(data)}\n\n"
             except Exception as e:
                 logger.warning(f"Cache check error in streaming: {e}")
+
+            return embs, c_resp, c_conf, c_payload
+
+        embeddings, cached_response, cached_conf, cached_hit_payload = await asyncio.to_thread(_load_and_check_cache)
+
+        if cached_hit_payload is not None:
+            if await _is_client_disconnected():
+                logger.info("Streaming client disconnected before cache-hit history save; skipping persistence.")
+                return
+            await asyncio.to_thread(
+                _save_chat_history,
+                user_id=user_id,
+                question=question,
+                response=cached_response,
+                cached=True,
+                confidence=cached_conf,
+                context="stream cache hit",
+            )
+            yield cached_hit_payload
+            return
 
         # Stream domain-specific financial audit progress steps
         yield f"data: {json.dumps({'type': 'step', 'step': 1, 'phase': 'scope', 'title': 'Identifying Entity & Fiscal Period', 'details': 'Targeting workspace audit catalog...'})}\n\n"
@@ -1195,6 +1293,10 @@ async def chat_stream(payload: QueryRequest, request: Request):
                 "selected_doc_ids": payload.selected_doc_ids
             })
         )
+
+        if await _is_client_disconnected():
+            logger.info("Streaming client disconnected during generation; skipping persistence.")
+            return
 
         yield f"data: {json.dumps({'type': 'step', 'step': 4, 'phase': 'reranking', 'title': 'Cross-Referencing Disclosures & Financial Figures', 'details': 'Validating exact numbers & Note references...'})}\n\n"
         await asyncio.sleep(0.05)
@@ -1316,7 +1418,7 @@ async def chat_stream(payload: QueryRequest, request: Request):
             response_text
         )
 
-        response_id, conf_res = _build_confidence_and_store_pending(
+        response_id, conf_res, pending_payload = _prepare_confidence_and_pending(
             formatted_response=formatted_response,
             question=question,
             citations_map=citations_map,
@@ -1329,7 +1431,6 @@ async def chat_stream(payload: QueryRequest, request: Request):
             user_id=user_id,
             context_label="chat_stream",
         )
-
         result_data = {
             "type": "result",
             "response": formatted_response,
@@ -1339,7 +1440,77 @@ async def chat_stream(payload: QueryRequest, request: Request):
             "response_id": response_id,
             "confidence": conf_res
         }
-        yield f"data: {json.dumps(result_data)}\n\n"
+        result_payload = f"data: {json.dumps(result_data)}\n\n"
+
+        if await _is_client_disconnected():
+            logger.info("Streaming client disconnected before pending response save; skipping persistence.")
+            return
+
+        await asyncio.to_thread(_store_pending_response, response_id, pending_payload)
+
+        if await _is_client_disconnected():
+            logger.info("Streaming client disconnected before chat history save; skipping persistence.")
+            return
+
+        await asyncio.to_thread(
+            _save_chat_history,
+            user_id=user_id,
+            question=question,
+            response=formatted_response,
+            cached=False,
+            confidence=conf_res,
+            citations_map=citations_map,
+            logs=logs,
+            context="stream",
+        )
+        yield result_payload
+
+    async def event_generator():
+        stream = _stream_events()
+        watcher_task = None
+        scope = getattr(request, "scope", None)
+        spec_raw = scope.get("asgi", {}).get("spec_version", "2.0") if isinstance(scope, dict) else "2.0"
+        try:
+            spec_version = tuple(int(part) for part in str(spec_raw).split("."))
+        except ValueError:
+            spec_version = (2, 0)
+
+        receive_fn = getattr(request, "receive", None)
+        # Starlette skips listen_for_disconnect when ASGI spec_version >= 2.4, and
+        # BaseHTTPMiddleware's task-group receive wrapper defeats zero-timeout polling
+        # inside Request.is_disconnected(); watch receive() directly for >= 2.4.
+        if spec_version >= (2, 4) and callable(receive_fn):
+            async def _watch_disconnect():
+                try:
+                    while not disconnect_event.is_set():
+                        msg = await receive_fn()
+                        if isinstance(msg, dict) and msg.get("type") == "http.disconnect":
+                            disconnect_event.set()
+                            break
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    pass
+
+            watcher_task = asyncio.create_task(_watch_disconnect())
+
+        try:
+            async for event_chunk in stream:
+                yield event_chunk
+        except asyncio.CancelledError:
+            logger.info("Streaming chat cancelled.")
+            raise
+        except Exception:
+            logger.exception("Error executing streaming chat pipeline")
+            yield f"data: {json.dumps({'type': 'error', 'message': 'An error occurred while generating the response. Please try again.'})}\n\n"
+        finally:
+            if watcher_task is not None:
+                watcher_task.cancel()
+                try:
+                    await watcher_task
+                except BaseException:
+                    pass
+            await stream.aclose()
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
@@ -1357,11 +1528,6 @@ def query_endpoint(payload: QueryRequest):
     try:
         state = agent_app.invoke({"question": question, "chat_history": payload.history, "logs": [], "document_id": payload.document_id})
         response_text = state.get("response", "No answer could be generated.")
-        
-        try:
-            save_to_cache(embeddings, question, response_text, document_filter=payload.document_id)
-        except Exception as e:
-            logger.warning(f"Failed to save to cache in evaluation query: {str(e)}")
             
         retrieved_chunks = state.get("retrieved_chunks", [])
         contexts = []
